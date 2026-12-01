@@ -30,26 +30,26 @@ test("Studio creates, releases, and runs a definition", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "结构化" })).toBeVisible();
   await page.getByLabel("报名生命周期").selectOption("review");
   await page.getByRole("tab", { name: "高级 JSON" }).click();
-  await expect(page.getByLabel("Definition Package JSON")).toHaveValue(/"lifecycle": "review"/);
+  await expect(page.getByLabel("活动定义 JSON")).toHaveValue(/"lifecycle": "review"/);
   await page.getByRole("tab", { name: "结构化" }).click();
 
   await page.getByRole("button", { name: "激活活动" }).first().click();
   // Activation removes the draft-only control instead of rendering a status line.
   await expect(page.getByRole("button", { name: "激活活动" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "编译定义" }).click();
+  await page.getByRole("button", { name: "编译并保存", exact: true }).click();
   await expect(page.getByText(/编译成功/)).toBeVisible();
 
   await page.getByRole("button", { name: "发布当前编译" }).click();
   await expect(page.getByText("ACTIVE", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/活动已就绪/)).toBeVisible();
 
-  await page.getByLabel("Mode").selectOption("rehearsal");
+  await page.getByLabel("模式", { exact: true }).selectOption("rehearsal");
   await page.getByRole("button", { name: "启动会话" }).click();
-  await page.getByRole("button", { name: "确认启动 rehearsal 会话" }).click();
-  await expect(page.getByText(/rehearsal · running/)).toBeVisible();
+  await page.getByRole("button", { name: "确认启动彩排会话" }).click();
+  await expect(page.getByText(/彩排 · 运行中/)).toBeVisible();
   await page.getByRole("button", { name: "关闭" }).first().click();
-  await expect(page.getByText(/rehearsal · closed/)).toBeVisible();
+  await expect(page.getByText(/彩排 · 已关闭/)).toBeVisible();
 
   // A list row must navigate to the detail route (regression: rows rendered
   // the right href but clicks did not change the URL).
