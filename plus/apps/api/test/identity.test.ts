@@ -174,4 +174,29 @@ describe.skipIf(!connectionString)("account identity recovery", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ enabled: false });
   });
+
+  it("rate limits OIDC start and callback before contacting the provider", async () => {
+    vi.stubEnv("ARTFLOW_PLUS_OIDC_ISSUER", "https://issuer.example");
+    vi.stubEnv("ARTFLOW_PLUS_OIDC_CLIENT_ID", "client-id");
+    vi.stubEnv("ARTFLOW_PLUS_OIDC_CLIENT_SECRET", "client-secret");
+    vi.stubEnv("ARTFLOW_PLUS_OIDC_REDIRECT_URI", "http://127.0.0.1/api/auth/oidc/callback");
+    const limiter = { allow: (input: { key: string }) => !input.key.startsWith("auth-oidc-") };
+    const limited = await buildApp({ db, deps, rateLimiter: limiter });
+    await limited.ready();
+    try {
+      const start = await limited.inject({ method: "GET", url: "/api/auth/oidc/start" });
+      expect(start.statusCode).toBe(429);
+      expect(start.json().code).toBe("RATE_LIMITED");
+
+      const callback = await limited.inject({
+        method: "GET",
+        url: "/api/auth/oidc/callback?code=code&state=state",
+      });
+      expect(callback.statusCode).toBe(429);
+      expect(callback.json().code).toBe("RATE_LIMITED");
+    } finally {
+      await limited.close();
+      vi.unstubAllEnvs();
+    }
+  });
 });
