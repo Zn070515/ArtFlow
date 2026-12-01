@@ -125,11 +125,13 @@ export function StudioWizard({ packs }: { readonly packs: readonly ActivityPackS
                   type="button"
                   key={candidate.identity}
                   className={candidate.identity === pack.identity ? "wizard-pack is-selected" : "wizard-pack"}
+                  aria-pressed={candidate.identity === pack.identity}
                   onClick={() => setPackId(candidate.identity)}
                 >
                   <strong>{packCopy(candidate).title}</strong>
                   <span>{packCopy(candidate).description}</span>
                   <span>已包含：{capabilityLabels(candidate.baselineCapabilities)}</span>
+                  {candidate.identity === pack.identity ? <span>✓ 已选择</span> : null}
                 </button>
               ))}
             </div>
@@ -184,6 +186,9 @@ export function StudioWizard({ packs }: { readonly packs: readonly ActivityPackS
             </div>
           ) : null}
           {error === null ? null : <p className="ui-field__error" role="alert">{error}</p>}
+          {step === "basics" && title.trim() === "" ? (
+            <p className="ui-card__description">填写活动标题后才能继续。</p>
+          ) : null}
           <div className="studio-toolbar">
             <Button
               variant="secondary"

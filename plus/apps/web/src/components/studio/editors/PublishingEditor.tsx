@@ -25,7 +25,7 @@ export function PublishingEditor({ payload, onChange }: CapabilityEditorProps) {
       {stages.map((stage, index) => (
         <div className="editor-row" key={index}>
           <Input
-            label={`阶段 ${index + 1} key`}
+            label={`阶段 ${index + 1} 标识`}
             value={text(stage.key)}
             onChange={(event) => {
               const next = [...stages];

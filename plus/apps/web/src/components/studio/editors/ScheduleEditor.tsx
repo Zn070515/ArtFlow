@@ -27,7 +27,7 @@ export function ScheduleEditor({ payload, onChange }: CapabilityEditorProps) {
       {slots.map((slot, index) => (
         <div className="editor-row" key={index}>
           <Input
-            label={`槽位 ${index + 1} key`}
+            label={`槽位 ${index + 1} 标识`}
             value={text(slot.key)}
             onChange={(event) => updateSlot(index, { key: event.target.value })}
           />

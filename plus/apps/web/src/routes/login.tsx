@@ -32,6 +32,10 @@ export function LoginPage() {
   const target = safeNext(next);
 
   useEffect(() => {
+    document.title = "登录 · ArtFlow";
+  }, []);
+
+  useEffect(() => {
     void fetchOidcConfig().then(setOidc).catch(() => setOidc({ enabled: false }));
   }, []);
 

@@ -76,7 +76,7 @@ describe("DefinitionEditor Professional Mode", () => {
     fireEvent.change(screen.getByLabelText("报名生命周期"), { target: { value: "final" } });
 
     fireEvent.click(screen.getByRole("tab", { name: "高级 JSON" }));
-    const json = screen.getByLabelText("Definition Package JSON") as HTMLTextAreaElement;
+    const json = screen.getByLabelText("活动定义 JSON") as HTMLTextAreaElement;
     const parsed = JSON.parse(json.value) as {
       capabilities: { registration: { payload: { lifecycle: string } } };
       futureField: { keep: boolean };
@@ -86,7 +86,7 @@ describe("DefinitionEditor Professional Mode", () => {
     expect(parsed.futureField).toEqual({ keep: true });
     expect(parsed.bindings).toEqual([]);
 
-    fireEvent.click(screen.getByRole("button", { name: "编译定义" }));
+    fireEvent.click(screen.getByRole("button", { name: "编译并保存修改" }));
     await waitFor(() => expect(compileMock).toHaveBeenCalled());
     const call = compileMock.mock.calls[0] as [string, string, unknown, number];
     expect(call[0]).toBe("activity-1");

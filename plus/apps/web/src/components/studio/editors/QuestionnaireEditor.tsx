@@ -42,7 +42,7 @@ export function QuestionnaireEditor({ payload, onChange }: CapabilityEditorProps
           <div className="editor-row editor-row--stacked" key={index}>
             <div className="editor-row">
               <Input
-                label={`问题 ${index + 1} key`}
+                label={`问题 ${index + 1} 标识`}
                 value={text(question.key)}
                 onChange={(event) => updateQuestion(index, { key: event.target.value })}
               />

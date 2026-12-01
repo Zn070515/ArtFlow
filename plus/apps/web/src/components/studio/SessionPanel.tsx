@@ -5,6 +5,12 @@ import {
   startStudioSession,
   type StudioState,
 } from "../../api/studio.js";
+import {
+  EXECUTION_MODE_LABELS,
+  EXECUTION_SCOPE_LABELS,
+  EXECUTION_STATUS_LABELS,
+  label,
+} from "../format/labels.js";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
 import { Select } from "../ui/Select.js";
@@ -69,7 +75,7 @@ export function SessionPanel({
       ) : (
         <div className="session-controls">
           <Select
-            label="Scope"
+            label="范围"
             className="session-control-field"
             value={scope}
             onChange={(event) => {
@@ -79,12 +85,12 @@ export function SessionPanel({
           >
             {active.declaredScopes.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {label(EXECUTION_SCOPE_LABELS, item)}
               </option>
             ))}
           </Select>
           <Select
-            label="Mode"
+            label="模式"
             className="session-control-field"
             value={mode}
             onChange={(event) => {
@@ -92,22 +98,22 @@ export function SessionPanel({
               setConfirming(false);
             }}
           >
-            <option value="test">test</option>
-            <option value="rehearsal">rehearsal</option>
-            <option value="formal">formal</option>
+            <option value="test">{label(EXECUTION_MODE_LABELS, "test")}</option>
+            <option value="rehearsal">{label(EXECUTION_MODE_LABELS, "rehearsal")}</option>
+            <option value="formal">{label(EXECUTION_MODE_LABELS, "formal")}</option>
           </Select>
           {confirming ? (
             <div className="session-confirm" role="group" aria-label="确认启动会话">
               <p className="ui-card__description">
-                将启动 {scope} · {mode} 会话。
+                将启动 {label(EXECUTION_SCOPE_LABELS, scope)} · {label(EXECUTION_MODE_LABELS, mode)} 会话。
                 {mode === "formal"
-                  ? " formal 会话会写入正式事实，不能当作彩排重复运行。"
+                  ? " 正式会话会写入正式事实，不能当作彩排重复运行。"
                   : mode === "rehearsal"
                     ? " 彩排事实与正式事实分开保存。"
-                    : " test 只用于试跑，建议先确认流程。"}
+                    : " 测试只用于试跑，建议先确认流程。"}
               </p>
               <Button variant="primary" disabled={busy} onClick={() => void start()}>
-                {busy ? "正在启动…" : `确认启动 ${mode} 会话`}
+                {busy ? "正在启动…" : `确认启动${label(EXECUTION_MODE_LABELS, mode)}会话`}
               </Button>
               <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
                 取消
@@ -129,7 +135,9 @@ export function SessionPanel({
           {state.sessions.map((session) => (
             <li key={session.id}>
               <span>
-                {session.scope} · {session.mode} · {session.status}
+                {label(EXECUTION_SCOPE_LABELS, session.scope)} ·{" "}
+                {label(EXECUTION_MODE_LABELS, session.mode)} ·{" "}
+                {label(EXECUTION_STATUS_LABELS, session.status)}
               </span>
               {session.status === "running" ? (
                 <Button

@@ -32,6 +32,15 @@
   gap: var(--space-3);
 }
 
+.studio-rail .event-hero__title {
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  overflow-wrap: anywhere;
+}
+
+.studio-rail .event-hero__tagline {
+  font-size: var(--text-2);
+}
+
 .studio-main-column,
 .studio-rail {
   display: grid;

@@ -30,6 +30,9 @@ function StudioContent() {
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   useEffect(() => setPage(1), [searchTerm, statusFilter]);
+  useEffect(() => {
+    document.title = "Studio · ArtFlow";
+  }, []);
   const allowed = hasStudioAccess(session);
   const query = useQuery({
     queryKey: ["studio-activities"],

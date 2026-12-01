@@ -25,7 +25,7 @@ export function CompetitionEditor({ payload, onChange }: CapabilityEditorProps) 
       {rounds.map((round, index) => (
         <div className="editor-row editor-row--stacked" key={index}>
           <div className="editor-row">
-            <Input label={`回合 ${index + 1} key`} value={text(round.key)} readOnly />
+            <Input label={`回合 ${index + 1} 标识`} value={text(round.key)} readOnly />
             <Input
               label={`回合 ${index + 1} 评委人数`}
               type="number"
@@ -92,7 +92,7 @@ export function CompetitionEditor({ payload, onChange }: CapabilityEditorProps) 
       {criteria.map((criterion, index) => (
         <div className="editor-row" key={index}>
           <Input
-            label={`评分项 ${index + 1} key`}
+            label={`评分项 ${index + 1} 标识`}
             value={text(criterion.key)}
             onChange={(event) => {
               const next = [...criteria];
