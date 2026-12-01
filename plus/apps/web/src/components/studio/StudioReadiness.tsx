@@ -45,7 +45,7 @@ export function StudioReadiness({
                 ? "活动已结束；不能重新发布。"
                 : view.ready
                   ? "活动已就绪，可以去 Ops 准备报名、名单和现场。"
-                  : `${view.completed}/${view.total} 步完成`}
+                  : `${view.completed}/${view.total} 个必需步骤完成（另 2 项为建议）`}
           </p>
         </div>
         <Badge tone={view.ready ? "success" : view.terminal === null ? "warning" : "neutral"}>

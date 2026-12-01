@@ -121,7 +121,7 @@ function JudgeContent({
             {context.performance?.contestantName ?? "等待选手"}
           </h1>
           <p className="ui-page-meta">
-            评委席位已认领
+            {context.round === null ? "评分会话已结束" : "评委席位已认领"}
             {context.performance === null ? "" : ` · 第 ${context.performance.sequence} 位`}
           </p>
         </div>
@@ -133,7 +133,11 @@ function JudgeContent({
         <Card className="judge-status-panel">
           <h2 className="ui-card__title">本轮</h2>
           <p className="ui-card__description">
-            {context.performance === null ? "等待下一位选手…" : `当前第 ${context.performance.sequence} 位`}
+            {context.round === null
+              ? "评分会话已结束，等待工作人员重新开始。"
+              : context.performance === null
+                ? "等待下一位选手…"
+                : `当前第 ${context.performance.sequence} 位`}
           </p>
         </Card>
       </div>
@@ -214,7 +218,11 @@ function ScoreCard({
     return (
       <Card className="judge-score-card" data-testid="judge-score-card">
         <h2 className="ui-card__title">等待选手</h2>
-        <p className="ui-card__description">工作人员开表演后会自动出现评分表。</p>
+        <p className="ui-card__description">
+          {context.round === null
+            ? "评分会话已结束，等待工作人员重新开始。"
+            : "工作人员开表演后会自动出现评分表。"}
+        </p>
       </Card>
     );
   }

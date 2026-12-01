@@ -32,7 +32,7 @@ export default defineConfig({
     // The suite only talks to 127.0.0.1. On developer machines with a system
     // proxy (including one that intercepts loopback), Chromium otherwise sends
     // these requests through it and loads hang or return 502.
-    launchOptions: { args: ["--no-proxy-server"] },
+    launchOptions: { args: ["--no-proxy-server", "--proxy-bypass-list=*"] },
     trace: "on-first-retry",
     // Business journeys must not depend on a WebGL renderer. The Aurora scene
     // falls back to a static backdrop under reduced motion; visual coverage of
@@ -42,14 +42,27 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], ...(channel === undefined ? {} : { channel }) },
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(channel === undefined ? {} : { channel }),
+        launchOptions: {
+          args: ["--no-proxy-server", "--proxy-server=direct://", "--proxy-bypass-list=*"],
+        },
+      },
       testIgnore: ["**/mobile.spec.ts"],
     },
     {
       name: "mobile",
       // CI installs Chromium only; the device descriptor otherwise defaults to
       // WebKit. Keep the iPhone viewport and touch emulation on Chromium.
-      use: { ...devices["iPhone 13"], browserName: "chromium", ...(channel === undefined ? {} : { channel }) },
+      use: {
+        ...devices["iPhone 13"],
+        browserName: "chromium",
+        ...(channel === undefined ? {} : { channel }),
+        launchOptions: {
+          args: ["--no-proxy-server", "--proxy-server=direct://", "--proxy-bypass-list=*"],
+        },
+      },
       testMatch: ["**/mobile.spec.ts"],
     },
   ],

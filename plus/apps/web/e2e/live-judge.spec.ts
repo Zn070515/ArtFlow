@@ -80,6 +80,11 @@ test("Live console runs the judging loop with a capability judge", async ({ brow
     await staff.getByRole("dialog").getByRole("button", { name: "关闭会话" }).click();
     // Only a running session is part of the Live state; closing restores the start control.
     await expect(staff.getByRole("button", { name: "启动评分会话" })).toBeVisible();
+    // Closing a session must not turn a completed rehearsal into a false HOLD,
+    // and the locked round's scores/ranking must remain visible.
+    await expect(staff.getByTestId("live-command")).not.toContainText("HOLD");
+    await expect(round.getByTestId("score-count-singer-a")).toHaveText("1/1");
+    await expect(round.getByRole("table", { name: "当前排名" })).toBeVisible();
   } finally {
     await staffContext.close();
     await judgeContext.close();

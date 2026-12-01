@@ -103,6 +103,7 @@ export function PublicProfileEditor({
         disabled={disabled}
         onChange={(event) => onChange({ ...draft, endsAt: event.target.value })}
       />
+      <p className="ui-card__description">时间留空表示暂不设置。</p>
       <Input
         label="主办方"
         value={draft.organizer}

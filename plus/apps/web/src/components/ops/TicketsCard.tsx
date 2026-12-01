@@ -44,6 +44,7 @@ export function TicketsCard({
   const [reason, setReason] = useState("");
   const [issued, setIssued] = useState<IssuedTicket | undefined>();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [credentialCopyState, setCredentialCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const state = useQuery({
     queryKey: ["ops-ticketing", activityId],
     queryFn: () => fetchTicketingState(activityId),
@@ -55,6 +56,21 @@ export function TicketsCard({
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: ["ops-ticketing", activityId] });
   };
+  async function copyCredential(credential: string): Promise<void> {
+    if (navigator.clipboard === undefined) {
+      setCredentialCopyState("failed");
+      window.setTimeout(() => setCredentialCopyState("idle"), 2000);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(credential);
+      setCredentialCopyState("copied");
+    } catch {
+      setCredentialCopyState("failed");
+    }
+    window.setTimeout(() => setCredentialCopyState("idle"), 2000);
+  }
+
   async function copyEntryLink(credential: string): Promise<void> {
     const link = `${window.location.origin}/t#ticket=${encodeURIComponent(credential)}`;
     if (navigator.clipboard === undefined) {
@@ -143,8 +159,12 @@ export function TicketsCard({
             <Button variant="secondary" size="sm" onClick={() => void copyEntryLink(issued.credential)}>
               复制入场链接
             </Button>
+            <Button variant="secondary" size="sm" onClick={() => void copyCredential(issued.credential)}>
+              复制凭证
+            </Button>
             <span role="status">
               {copyState === "copied" ? "入场链接已复制" : copyState === "failed" ? "复制失败，请手动复制" : ""}
+              {credentialCopyState === "copied" ? "凭证已复制" : credentialCopyState === "failed" ? "凭证复制失败" : ""}
             </span>
           </div>
           <p className="ui-card__description">请私下发送给持票人；轮换后旧链接立即失效。</p>

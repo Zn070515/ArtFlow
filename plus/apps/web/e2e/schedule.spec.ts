@@ -27,7 +27,7 @@ test("organizer schedules a stage show and publishes the public program", async 
   expect(publicCode).toBeTruthy();
 
   await page.getByRole("button", { name: "激活活动" }).first().click();
-  await page.getByRole("button", { name: "编译定义" }).click();
+  await page.getByRole("button", { name: "编译并保存", exact: true }).click();
   await expect(page.getByText(/编译成功/)).toBeVisible();
   await page.getByRole("button", { name: "发布当前编译" }).click();
   await expect(page.getByText("ACTIVE", { exact: true }).first()).toBeVisible();

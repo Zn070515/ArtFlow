@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { fetchPublicEvent } from "../api/publicEvent.js";
 import { fetchPublicCurrent } from "../api/tickets-public.js";
+import { formatEventTime } from "../components/portal/EventHero.js";
 
 function programRows(program: readonly { order: number; name: string; song: string; note: string }[]) {
   return program.map((entry) => (
@@ -37,9 +38,12 @@ export function HostCardPage() {
   const siteData = site.data;
   const schedule = siteData?.schedule?.entries ?? [];
   const program = siteData?.program?.entries ?? [];
+  const hasSchedule = schedule.length > 0;
+  const hasProgram = program.length > 0;
   const results = siteData?.results?.results ?? [];
   const now = current.data?.current ?? null;
   const next = current.data?.next ?? [];
+  const startsAt = formatEventTime(siteData?.profile.startsAt ?? null);
 
   return (
     <main className="host-card">
@@ -47,7 +51,7 @@ export function HostCardPage() {
         <p className="eyebrow">ARTFLOW · HOST CARD</p>
         <h1>{siteData?.activity.title ?? publicCode}</h1>
         <p>
-          {[siteData?.profile.venue, siteData?.profile.startsAt].filter((value) => value !== undefined && value !== "").join(" · ")}
+          {[siteData?.profile.venue, startsAt].filter((value) => value !== undefined && value !== "").join(" · ")}
         </p>
         <button type="button" className="ui-button ui-button--secondary no-print" onClick={() => window.print()}>
           打印手卡
@@ -74,16 +78,15 @@ export function HostCardPage() {
       </section>
 
       <section className="host-card__section host-card__break">
-        <h2>流程 / 节目单</h2>
-        {schedule.length === 0 && program.length === 0 ? <p>节目单尚未发布</p> : (
+        <h2>{hasSchedule ? "流程" : "节目单"}</h2>
+        {!hasSchedule && !hasProgram ? <p>节目单尚未发布</p> : (
           <ol>
-            {schedule.map((entry) => (
+            {hasSchedule ? schedule.map((entry) => (
               <li key={`slot-${entry.order}-${entry.title}`}>
                 <strong>{entry.slotLabel}</strong> {entry.title}
                 {entry.note === "" ? null : <span> · {entry.note}</span>}
               </li>
-            ))}
-            {programRows(program)}
+            )) : programRows(program)}
           </ol>
         )}
       </section>

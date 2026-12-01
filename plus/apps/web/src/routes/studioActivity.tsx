@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   activateStudioActivity,
@@ -12,6 +12,7 @@ import {
 import { FormDialog } from "../components/ui/Dialog.js";
 import { RequireSession } from "../auth/RequireSession.js";
 import { hasStudioAccess, useSession } from "../auth/SessionProvider.js";
+import { CAPABILITY_LABELS, label } from "../components/format/labels.js";
 import { DefinitionEditor } from "../components/studio/DefinitionEditor.js";
 import { ReleasePanel } from "../components/studio/ReleasePanel.js";
 import { SessionPanel } from "../components/studio/SessionPanel.js";
@@ -39,15 +40,17 @@ function GuidedSummary({ state }: { readonly state: StudioState }) {
     <Card>
       <h2 className="ui-card__title">组合</h2>
       <p className="ui-card__description">
-        已启用：{state.activity.enabledCapabilities.join(", ")}
+        已启用：{state.activity.enabledCapabilities.map((item) => label(CAPABILITY_LABELS, item)).join("、")}
       </p>
       {manifest?.manifest === undefined ? null : (
         <p className="ui-card__description">
-          Manifest：{manifest.manifest.key} · {manifest.manifest.title}
+          模板：{manifest.manifest.key} · {manifest.manifest.title}
         </p>
       )}
       {state.compiled === null ? null : (
-        <p className="ui-card__description">已编译：{state.compiled.capabilities.join(", ")}</p>
+        <p className="ui-card__description">
+          已编译：{state.compiled.capabilities.map((item) => label(CAPABILITY_LABELS, item)).join("、")}
+        </p>
       )}
     </Card>
   );
@@ -73,6 +76,11 @@ function StudioActivityContent() {
     enabled: allowed,
     retry: false,
   });
+  useEffect(() => {
+    if (query.data !== undefined) {
+      document.title = `${query.data.activity.title} · Studio · ArtFlow`;
+    }
+  }, [query.data]);
 
   function refresh(): void {
     void queryClient.invalidateQueries({ queryKey: ["studio-state", activityId] });

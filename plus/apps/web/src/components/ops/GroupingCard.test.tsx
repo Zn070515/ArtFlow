@@ -126,4 +126,28 @@ describe("GroupingCard", () => {
       expect.any(Array),
     );
   });
+
+  it("offers a fresh stage after the previous stage was cancelled", () => {
+    groupingState.current = {
+      stages: [
+        {
+          id: "stage-1",
+          stageKey: "chorus",
+          name: "分组合唱",
+          status: "cancelled",
+          rosterSource: "all_approved",
+          sourceRoundId: null,
+          materialWindow: "closed",
+          revision: 4,
+          groupCount: null,
+          matchesGroupCount: null,
+          groups: [],
+        },
+      ],
+    };
+    render(<GroupingCard activityId="activity-1" />);
+
+    expect(screen.getByText("上一个分组赛段已取消，可以重新创建。")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "创建分组赛段" })).toBeInTheDocument();
+  });
 });

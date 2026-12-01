@@ -8,10 +8,56 @@ import {
   fetchPublicActivity,
   fetchRegistrationDetail,
   startRegistration,
+  type PublicActivity,
 } from "../api/registrations.js";
+import { REGISTRATION_STATUS_LABELS } from "../components/format/labels.js";
 import { RequireSession } from "../auth/RequireSession.js";
 import { rememberJoinedActivity } from "../components/form/joinedActivities.js";
 import { RegistrationForm } from "../components/form/RegistrationForm.js";
+
+function RegistrationClosedState({
+  activity,
+  registrationStatus,
+}: {
+  readonly activity: PublicActivity;
+  readonly registrationStatus?: string;
+}) {
+  const ended = activity.status === "closed" || activity.status === "archived";
+  const closed = activity.status === "active";
+  const title = ended
+    ? `${activity.title}活动已结束`
+    : closed
+      ? `${activity.title}的报名已截止`
+      : `${activity.title}的报名尚未开放`;
+  return (
+    <section className="console-state">
+      <p className="eyebrow">REGISTRATION</p>
+      <h1 className="console-page-title">{title}</h1>
+      {registrationStatus === undefined ? (
+        <p className="state-copy">
+          {ended ? "活动已结束。" : closed ? "本次活动不再接受新的报名。" : "活动开始报名后再回来。"}
+        </p>
+      ) : (
+        <p className="state-copy">
+          你的报名状态：{REGISTRATION_STATUS_LABELS[registrationStatus] ?? registrationStatus}
+        </p>
+      )}
+      <p className="state-copy">
+        {registrationStatus === undefined ? null : (
+          <>
+            <Link className="table-link" to="/me/$publicCode" params={{ publicCode: activity.publicCode }}>
+              查看我的报名
+            </Link>
+            {" · "}
+          </>
+        )}
+        <Link className="table-link" to="/e/$publicCode" params={{ publicCode: activity.publicCode }}>
+          返回活动主页
+        </Link>
+      </p>
+    </section>
+  );
+}
 
 function RegistrationNotFoundState({ publicCode }: { readonly publicCode: string }) {
   return (
@@ -50,7 +96,7 @@ function JoinActivityContent() {
   const mineQuery = useQuery({
     queryKey: ["registration-mine", activity?.id],
     queryFn: () => fetchMyRegistration(activity?.id ?? ""),
-    enabled: activity !== undefined && activity.registrationOpen,
+    enabled: activity !== undefined,
     retry: false,
   });
 
@@ -92,12 +138,14 @@ function JoinActivityContent() {
   }
   if (activity === undefined) return <p className="console-state auth-loading">正在加载活动…</p>;
   if (!activity.registrationOpen) {
+    if (mineQuery.isPending) {
+      return <p className="console-state auth-loading">正在检查报名状态…</p>;
+    }
     return (
-      <section className="console-state">
-        <p className="eyebrow">REGISTRATION</p>
-        <h1 className="console-page-title">{activity.title}的报名尚未开放</h1>
-        <p className="state-copy">活动开始报名后再回来。</p>
-      </section>
+      <RegistrationClosedState
+        activity={activity}
+        registrationStatus={mineQuery.data?.status}
+      />
     );
   }
   if (startMutation.error !== null && registrationId === undefined) {

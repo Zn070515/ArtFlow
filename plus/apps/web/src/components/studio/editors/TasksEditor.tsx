@@ -24,7 +24,7 @@ export function TasksEditor({ payload, onChange }: CapabilityEditorProps) {
       {templates.map((template, index) => (
         <div className="editor-row" key={index}>
           <Input
-            label={`模板 ${index + 1} key`}
+            label={`模板 ${index + 1} 标识`}
             value={text(template.key)}
             onChange={(event) => updateTemplate(index, { key: event.target.value })}
           />
@@ -39,7 +39,7 @@ export function TasksEditor({ payload, onChange }: CapabilityEditorProps) {
             onChange={(event) => updateTemplate(index, { sourceCapability: event.target.value })}
           />
           <Input
-            label={`模板 ${index + 1} 来源 key`}
+            label={`模板 ${index + 1} 来源标识`}
             value={text(template.sourceKey)}
             onChange={(event) => updateTemplate(index, { sourceKey: event.target.value })}
           />

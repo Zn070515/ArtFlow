@@ -168,8 +168,10 @@ export function LiveSessionPanel({
             readOnly
             value={entry.url}
             aria-label="评委入口链接"
+            title={entry.url}
             onFocus={(event) => event.currentTarget.select()}
           />
+          <p className="judge-entry__url">{entry.url}</p>
           <div className="task-actions">
             <a className="table-link" href={entry.url} target="_blank" rel="noreferrer">
               打开评委页

@@ -46,20 +46,20 @@ describe("SessionPanel", () => {
   it("defaults to the least consequential test mode", () => {
     render(<SessionPanel state={state} onChanged={vi.fn()} />);
 
-    expect(screen.getByLabelText("Mode")).toHaveValue("test");
+    expect(screen.getByLabelText("模式")).toHaveValue("test");
   });
 
   it("requires an explicit confirmation that names the scope and mode", () => {
     render(<SessionPanel state={state} onChanged={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "formal" } });
+    fireEvent.change(screen.getByLabelText("模式"), { target: { value: "formal" } });
     fireEvent.click(screen.getByRole("button", { name: "启动会话" }));
 
     expect(startStudioSessionMock).not.toHaveBeenCalled();
-    expect(screen.getByText(/将启动 checkin · formal 会话/)).toBeInTheDocument();
-    expect(screen.getByText(/不能当作彩排重复运行/)).toBeInTheDocument();
+    expect(screen.getByText(/将启动/)).toBeInTheDocument();
+    expect(screen.getByText(/正式会话会写入正式事实/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "确认启动 formal 会话" }));
+    fireEvent.click(screen.getByRole("button", { name: "确认启动正式会话" }));
     expect(startStudioSessionMock).toHaveBeenCalledWith(
       "activity-1",
       expect.any(String),

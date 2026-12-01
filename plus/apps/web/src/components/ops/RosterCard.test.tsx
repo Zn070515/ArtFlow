@@ -74,6 +74,25 @@ describe("RosterCard", () => {
     expect(finalizeRosterMock).toHaveBeenCalledWith("activity-1", expect.any(String), 2);
   });
 
+  it("requires acknowledging pending required materials before finalizing", () => {
+    render(
+      <RosterCard
+        activityId="activity-1"
+        roster={unknownRoster}
+        summary={{ approved: 1, pending: 0 }}
+        materialAttentionCount={1}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "定稿名单" }));
+    expect(screen.getByText(/还有 1 项必交材料未通过审核/)).toBeInTheDocument();
+    const confirm = screen.getByRole("button", { name: "确认定稿 1 人" });
+    expect(confirm).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /我已确认材料问题/ }));
+    expect(confirm).toBeEnabled();
+  });
+
   it("offers a reasoned reopen path for a final roster", () => {
     render(<RosterCard activityId="activity-1" roster={finalRoster} summary={{ approved: 4, pending: 0 }} />);
 

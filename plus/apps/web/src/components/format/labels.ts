@@ -42,6 +42,19 @@ export const EXECUTION_MODE_LABELS: Readonly<Record<string, string>> = {
   formal: "正式",
 };
 
+export const EXECUTION_SCOPE_LABELS: Readonly<Record<string, string>> = {
+  registration: "报名",
+  questionnaire: "问卷",
+  materials: "材料",
+  competition: "比赛",
+  judging: "评分",
+  voting: "投票",
+  publishing: "发布",
+  checkin: "签到",
+  stage: "舞台",
+  schedule: "排期",
+};
+
 export const EXECUTION_STATUS_LABELS: Readonly<Record<string, string>> = {
   running: "运行中",
   closed: "已关闭",

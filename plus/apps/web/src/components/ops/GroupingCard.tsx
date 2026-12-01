@@ -20,6 +20,12 @@ import { Card } from "../ui/Card.js";
 import { Input } from "../ui/Input.js";
 import { Select } from "../ui/Select.js";
 
+const STAGE_STATUS_LABELS: Readonly<Record<string, string>> = {
+  draft: "草稿",
+  confirmed: "已确认",
+  frozen: "已冻结",
+  cancelled: "已取消",
+};
 const STAGE_KEY = "chorus";
 const STAGE_NAME = "分组合唱";
 
@@ -237,8 +243,11 @@ export function GroupingCard(props: { readonly activityId: string }) {
     <Card className="grouping-card">
       <h2 className="ui-card__title">第一轮分组</h2>
 
-      {stage === undefined ? (
+      {stage === undefined || stage.status === "cancelled" ? (
         <div className="grouping-create">
+          {stage?.status === "cancelled" ? (
+            <p className="ui-card__description">上一个分组赛段已取消，可以重新创建。</p>
+          ) : null}
           <Select
             label="名单来源"
             value={rosterSource}
@@ -279,7 +288,7 @@ export function GroupingCard(props: { readonly activityId: string }) {
       ) : (
         <>
           <p className="ui-card__description">
-            状态：{stage.status} · 已分 {assigned}/{approved.length} 人
+            状态：{STAGE_STATUS_LABELS[stage.status] ?? stage.status} · 已分 {assigned}/{approved.length} 人
             {stage.groupCount === null ? "" : ` · 规则要求 ${stage.groupCount} 组`}
           </p>
 
@@ -391,9 +400,8 @@ export function GroupingCard(props: { readonly activityId: string }) {
           ) : null}
           {stage.status === "frozen" ? <p className="ui-card__description">分组已冻结。</p> : null}
 
-          {stage.status !== "cancelled" ? (
-            <details className="grouping-more">
-              <summary>更多操作</summary>
+          <details className="grouping-more">
+            <summary>更多操作</summary>
               {stage.status === "confirmed" || stage.status === "frozen" ? (
                 <>
                   <Select
@@ -458,8 +466,7 @@ export function GroupingCard(props: { readonly activityId: string }) {
                   取消赛段
                 </Button>
               ) : null}
-            </details>
-          ) : null}
+          </details>
         </>
       )}
 

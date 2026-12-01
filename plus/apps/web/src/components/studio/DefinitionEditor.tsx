@@ -37,6 +37,7 @@ export function DefinitionEditor({
   const [text, setText] = useState(() => defaultText(state));
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState<unknown>(null);
@@ -46,22 +47,39 @@ export function DefinitionEditor({
     setPkg(next);
     setText(JSON.stringify(next, null, 2));
     setJsonError(null);
+    setDirty(false);
   }, [state.activity.id, state.draft?.revision]);
+
+  useEffect(() => {
+    if (!dirty || readOnly) return;
+    const handler = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty, readOnly]);
 
   function updatePackage(next: unknown): void {
     setPkg(next);
     setText(JSON.stringify(next, null, 2));
     setJsonError(null);
+    setDirty(true);
   }
 
   function updateText(next: string): void {
     setText(next);
+    setDirty(true);
     try {
       setPkg(JSON.parse(next));
       setJsonError(null);
     } catch {
       setJsonError("JSON 格式错误，结构化编辑暂不更新。");
     }
+  }
+
+  function focusEditor(): void {
+    document.getElementById("definition-editor")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }
 
   async function compile(): Promise<void> {
@@ -85,10 +103,13 @@ export function DefinitionEditor({
         state.draft?.revision,
       );
       setMessage(`编译成功 · ${result.contentHash.slice(0, 12)}…`);
+      setDirty(false);
       onChanged();
+      focusEditor();
     } catch (caught) {
       setError(apiErrorText(caught, "编译失败，请稍后重试。", "草稿已被更新，请刷新后重新编译。"));
       setDetails(caught instanceof ApiError ? caught.details ?? null : null);
+      focusEditor();
     } finally {
       setBusy(false);
     }
@@ -99,12 +120,27 @@ export function DefinitionEditor({
   return (
     <Card className="studio-editor" id="definition-editor">
       <div className="studio-card-head">
-        <h2 className="ui-card__title">Definition Package</h2>
-        <span className="ui-card__description">
-          draft revision {state.draft?.revision ?? "—"}
-          {state.compiled === null ? "" : ` · compiled ${state.compiled.contentHash.slice(0, 12)}…`}
-        </span>
+        <div>
+          <h2 className="ui-card__title">活动定义</h2>
+          <span className="ui-card__description">
+            草稿版本 {state.draft?.revision ?? "—"}
+            {state.compiled === null ? "" : ` · 已编译 ${state.compiled.contentHash.slice(0, 12)}…`}
+            {dirty ? " · 有未保存修改" : ""}
+          </span>
+        </div>
+        <div className="task-actions">
+          <Button variant="primary" size="sm" disabled={busy || readOnly} onClick={() => void compile()}>
+            {busy ? "正在编译…" : "编译并保存"}
+          </Button>
+        </div>
       </div>
+      {message === null ? null : <p className="form-success" role="status">{message}</p>}
+      {error === null ? null : (
+        <div className="studio-issue" role="alert">
+          <p>{error}</p>
+          {details === null ? null : <pre>{JSON.stringify(details, null, 2)}</pre>}
+        </div>
+      )}
       <div className="studio-tabs" role="tablist" aria-label="定义编辑模式">
         <button
           type="button"
@@ -147,7 +183,7 @@ export function DefinitionEditor({
             spellCheck={false}
             value={text}
             onChange={(event) => updateText(event.target.value)}
-            aria-label="Definition Package JSON"
+            aria-label="活动定义 JSON"
           />
           {jsonError === null ? null : (
             <p className="ui-field__error" role="alert">{jsonError}</p>
@@ -172,19 +208,12 @@ export function DefinitionEditor({
       )}
       <div className="studio-toolbar">
         <Button variant="primary" disabled={busy || readOnly} onClick={() => void compile()}>
-          {busy ? "正在编译…" : "编译定义"}
+          {busy ? "正在编译…" : "编译并保存修改"}
         </Button>
       </div>
       {readOnly ? (
         <p className="ui-card__description">活动已结束或归档，定义只读。</p>
       ) : null}
-      {message === null ? null : <p className="form-success">{message}</p>}
-      {error === null ? null : (
-        <div className="studio-issue" role="alert">
-          <p>{error}</p>
-          {details === null ? null : <pre>{JSON.stringify(details, null, 2)}</pre>}
-        </div>
-      )}
     </Card>
   );
 }

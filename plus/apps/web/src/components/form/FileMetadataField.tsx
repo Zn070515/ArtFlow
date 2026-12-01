@@ -56,9 +56,11 @@ export function FileMetadataField({
       )}
       {material === undefined ? null : (
         <>
-          <span className="ui-button ui-button--secondary ui-button--sm">
-            {busy ? "正在上传…" : "重新选择文件"}
-          </span>
+          {disabled ? null : (
+            <span className="ui-button ui-button--secondary ui-button--sm">
+              {busy ? "正在上传…" : "重新选择文件"}
+            </span>
+          )}
           <p className={material.contentReady ? "file-meta" : "file-warning"}>
             {material.contentReady ? "已上传" : "字节尚未保存"}：{material.originalName} ·{" "}
             {formatBytes(material.byteLength)}

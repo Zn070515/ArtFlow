@@ -125,11 +125,13 @@ export function StudioWizard({ packs }: { readonly packs: readonly ActivityPackS
                   type="button"
                   key={candidate.identity}
                   className={candidate.identity === pack.identity ? "wizard-pack is-selected" : "wizard-pack"}
+                  aria-pressed={candidate.identity === pack.identity}
                   onClick={() => setPackId(candidate.identity)}
                 >
                   <strong>{packCopy(candidate).title}</strong>
                   <span>{packCopy(candidate).description}</span>
                   <span>已包含：{capabilityLabels(candidate.baselineCapabilities)}</span>
+                  {candidate.identity === pack.identity ? <span>✓ 已选择</span> : null}
                 </button>
               ))}
             </div>
@@ -184,6 +186,9 @@ export function StudioWizard({ packs }: { readonly packs: readonly ActivityPackS
             </div>
           ) : null}
           {error === null ? null : <p className="ui-field__error" role="alert">{error}</p>}
+          {step === "basics" && title.trim() === "" ? (
+            <p className="ui-card__description">填写活动标题后才能继续。</p>
+          ) : null}
           <div className="studio-toolbar">
             <Button
               variant="secondary"
@@ -215,14 +220,16 @@ export function StudioWizard({ packs }: { readonly packs: readonly ActivityPackS
               <p className="ui-card__description">
                 已启用：{capabilityLabels(preview.data.enabledCapabilities)}
               </p>
-              <div className="definition-summary">
-                <SummarySection title="报名字段" items={summary.registration} />
-                <SummarySection title="回合与评委" items={summary.rounds} />
-                <SummarySection title="评分方式" items={summary.scoring} />
-                <SummarySection title="材料限制" items={summary.materials} />
-                <SummarySection title="发布阶段" items={summary.publishing} />
-                <SummarySection title="投票" items={summary.voting} />
-              </div>
+              {step === "review" ? null : (
+                <div className="definition-summary">
+                  <SummarySection title="报名字段" items={summary.registration} />
+                  <SummarySection title="回合与评委" items={summary.rounds} />
+                  <SummarySection title="评分方式" items={summary.scoring} />
+                  <SummarySection title="材料限制" items={summary.materials} />
+                  <SummarySection title="发布阶段" items={summary.publishing} />
+                  <SummarySection title="投票" items={summary.voting} />
+                </div>
+              )}
               <details className="definition-raw">
                 <summary>高级：原始 JSON</summary>
                 <pre className="preview-json">{JSON.stringify(preview.data.definition, null, 2)}</pre>

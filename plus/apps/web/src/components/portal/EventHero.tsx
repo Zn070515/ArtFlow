@@ -31,8 +31,9 @@ export function EventHero(props: EventHeroProps) {
   if (props.compact === true) {
     return (
       <header className="event-hero event-hero--compact">
-        <p className="eyebrow">LIVE · 进行中</p>
+        <p className="eyebrow">EVENT · 活动进行中</p>
         <h1 className="event-hero__title">{props.title}</h1>
+        {props.tagline === "" ? null : <p className="event-hero__tagline">{props.tagline}</p>}
         {meta.length === 0 ? null : <p className="event-hero__meta">{meta.join(" · ")}</p>}
       </header>
     );

@@ -46,8 +46,8 @@ export function deriveReadiness(state: StudioState): ReadinessView {
       title: "定义已保存",
       status: definitionDone ? "done" : "current",
       detail: definitionDone
-        ? `draft revision ${state.draft?.revision ?? "—"}`
-        : "在下方 Definition Package 保存草稿。",
+        ? `草稿版本 ${state.draft?.revision ?? "—"}`
+        : "在下方「活动定义」保存草稿。",
       href: "#definition-editor",
     },
     {
@@ -55,7 +55,7 @@ export function deriveReadiness(state: StudioState): ReadinessView {
       title: "活动已激活",
       status: activatedDone ? "done" : "current",
       detail: activatedDone
-        ? "活动已进入 active/closed/archived。"
+        ? "活动已进入进行中/已结束/已归档。"
         : "激活后才可以发布定义。",
     },
     {
@@ -63,10 +63,10 @@ export function deriveReadiness(state: StudioState): ReadinessView {
       title: "当前草稿已编译",
       status: compiledDone ? "done" : terminal !== null ? "blocked" : "current",
       detail: compiledDone
-        ? `compiled ${state.compiled?.contentHash.slice(0, 12) ?? ""}…`
+        ? `已编译 ${state.compiled?.contentHash.slice(0, 12) ?? ""}…`
         : terminal !== null
           ? "活动已结束/归档，不能重新编译。"
-          : "点击“编译定义”生成可发布的版本。",
+          : "点击「编译并保存」生成可发布的版本。",
       href: "#definition-editor",
     },
     {
@@ -74,7 +74,7 @@ export function deriveReadiness(state: StudioState): ReadinessView {
       title: "已发布当前定义",
       status: releaseStatus,
       detail: releasedCurrent
-        ? `active release v${activeRelease?.version ?? "—"}`
+        ? `已发布版本 v${activeRelease?.version ?? "—"}`
         : terminal !== null
           ? "活动已结束/归档，不能重新发布。"
           : hasRunningSession

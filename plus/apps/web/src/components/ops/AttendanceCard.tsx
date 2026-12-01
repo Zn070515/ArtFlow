@@ -274,7 +274,7 @@ export function AttendanceCard({
             <option value="formal">正式</option>
             <option value="test">测试</option>
           </select>
-          <p className="ui-card__description">彩排不写入签到；正式签到请显式选择“正式”。</p>
+          <p className="ui-card__description">测试或彩排不写入正式签到；正式签到请显式选择「正式」。</p>
           {session === undefined ? (
             <Button variant="primary" size="sm" onClick={() => sessionMutation.mutate("open")} disabled={sessionMutation.isPending}>
               打开签到
@@ -413,7 +413,7 @@ export function AttendanceCard({
       {tab === "ticket" && canManage ? (
         <div className="attendance-ticket-credential">
           <Select label="票据签到点" value={ticketPoint} onChange={(event) => setTicketPoint(event.target.value)}>
-            <option value="">使用当前签到点</option>
+            <option value="">使用上方筛选的签到点</option>
             {data.points.map((item) => <option key={item.key} value={item.key}>{item.name}</option>)}
           </Select>
           <Input
@@ -430,6 +430,11 @@ export function AttendanceCard({
           >
             按凭证签到
           </Button>
+          {ticketPoint === "" && point === "" ? (
+            <p className="ui-card__description">
+              当前筛选为「全部」；请在上方选择签到点，或在这里指定票据签到点。
+            </p>
+          ) : null}
         </div>
       ) : null}
 

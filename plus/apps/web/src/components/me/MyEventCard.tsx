@@ -39,7 +39,9 @@ export function MyEventCard({ event }: { readonly event: MyEvent }) {
         <p className="me-event-card__note">审核备注：{event.registration.reviewNote}</p>
       ) : null}
       <p className="ui-card__description">
-        材料 {approved}/{total}{needsSupplement ? " · 有材料需要补交" : ""}
+        材料已通过 {approved}/{total}
+        {approved < total ? ` · 待审核 ${total - approved}` : ""}
+        {needsSupplement ? " · 有材料需要补交" : ""}
       </p>
       {event.schedule.length === 0 ? null : (
         <ul className="me-event-card__mini" aria-label="我的赛程">

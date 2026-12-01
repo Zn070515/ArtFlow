@@ -42,15 +42,18 @@ export function RosterCard({
   activityId,
   roster,
   summary,
+  materialAttentionCount,
 }: {
   readonly activityId: string;
   readonly roster: OpsRoster;
   /** `null` while the registration list is still loading or failed. */
   readonly summary: RosterRegistrationSummary | null;
+  readonly materialAttentionCount?: number;
 }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [reopening, setReopening] = useState(false);
+  const [acknowledgeMaterials, setAcknowledgeMaterials] = useState(false);
   const [reason, setReason] = useState("");
   const finalize = useMutation({
     mutationFn: () => finalizeRoster(activityId, crypto.randomUUID(), roster.revision),
@@ -58,6 +61,8 @@ export function RosterCard({
       setConfirming(false);
       queryClient.setQueryData(["ops-roster", activityId], saved);
       void queryClient.invalidateQueries({ queryKey: ["ops-registrations", activityId] });
+      void queryClient.invalidateQueries({ queryKey: ["ops-analytics", activityId] });
+      void queryClient.invalidateQueries({ queryKey: ["ops-activities"] });
     },
   });
   const reopen = useMutation({
@@ -68,6 +73,8 @@ export function RosterCard({
       setReason("");
       queryClient.setQueryData(["ops-roster", activityId], saved);
       void queryClient.invalidateQueries({ queryKey: ["ops-registrations", activityId] });
+      void queryClient.invalidateQueries({ queryKey: ["ops-analytics", activityId] });
+      void queryClient.invalidateQueries({ queryKey: ["ops-activities"] });
     },
   });
 
@@ -131,10 +138,36 @@ export function RosterCard({
           <p className="ui-card__description">
             将定稿 {approved} 名已通过者。定稿后审核会被冻结，未审核的报名必须先处理。
           </p>
-          <Button variant="primary" disabled={finalize.isPending} onClick={() => finalize.mutate()}>
+          {(materialAttentionCount ?? 0) > 0 ? (
+            <>
+              <p className="ui-field__error" role="alert">
+                还有 {materialAttentionCount} 项必交材料未通过审核。定稿不会自动排除这些参与者。
+              </p>
+              <label className="ui-field__label">
+                <input
+                  type="checkbox"
+                  checked={acknowledgeMaterials}
+                  onChange={(event) => setAcknowledgeMaterials(event.target.checked)}
+                />{" "}
+                我已确认材料问题，仍要定稿
+              </label>
+            </>
+          ) : null}
+          <Button
+            variant="primary"
+            disabled={finalize.isPending || ((materialAttentionCount ?? 0) > 0 && !acknowledgeMaterials)}
+            onClick={() => finalize.mutate()}
+          >
             {finalize.isPending ? "正在定稿…" : `确认定稿 ${approved} 人`}
           </Button>
-          <Button variant="secondary" disabled={finalize.isPending} onClick={() => setConfirming(false)}>
+          <Button
+            variant="secondary"
+            disabled={finalize.isPending}
+            onClick={() => {
+              setConfirming(false);
+              setAcknowledgeMaterials(false);
+            }}
+          >
             取消
           </Button>
         </div>
@@ -149,7 +182,10 @@ export function RosterCard({
             variant="primary"
             disabled={blockedReason !== null}
             title={blockedReason ?? undefined}
-            onClick={() => setConfirming(true)}
+            onClick={() => {
+              setAcknowledgeMaterials(false);
+              setConfirming(true);
+            }}
           >
             定稿名单
           </Button>

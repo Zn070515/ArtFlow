@@ -189,6 +189,14 @@ describe("AttendanceCard", () => {
     await waitFor(() => expect(screen.getByText("当前筛选下没有主体。")).toBeInTheDocument());
   });
 
+  it("explains why ticket check-in is disabled when no filter point is selected", async () => {
+    renderCard();
+    await screen.findByTestId("attendance-card");
+    fireEvent.click(screen.getByRole("tab", { name: "票据" }));
+
+    expect(await screen.findByText(/当前筛选为「全部」/)).toBeInTheDocument();
+  });
+
   it("disables stale row actions while a new filter loads", async () => {
     let resolveSecond: ((value: AttendanceListResponse) => void) | undefined;
     fetchAttendanceMock.mockResolvedValueOnce(list);
