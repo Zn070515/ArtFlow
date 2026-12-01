@@ -144,7 +144,14 @@ function OpsActivityContent() {
               </Card>
             ) : (
               <div id="roster">
-                <RosterCard activityId={activityId} roster={roster.data!} summary={rosterSummary} />
+                <RosterCard
+                activityId={activityId}
+                roster={roster.data!}
+                summary={rosterSummary}
+                materialAttentionCount={
+                  analytics.data?.attention.find((item) => item.code === "REQUIRED_MATERIALS_PENDING")?.count ?? 0
+                }
+              />
               </div>
             )}
           </>

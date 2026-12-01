@@ -74,6 +74,10 @@ test("participant submits and Ops approves the registration", async ({ browser }
 
     await ops.goto("/ops/act-e2e-registration");
     await ops.getByRole("button", { name: "定稿名单" }).click();
+    const materialAcknowledgement = ops.getByRole("checkbox", { name: /我已确认材料问题/ });
+    if (await materialAcknowledgement.count()) {
+      await materialAcknowledgement.check();
+    }
     await ops.getByRole("button", { name: "确认定稿 1 人" }).click();
     await expect(ops.getByText(/已定稿 · 1 人/)).toBeVisible();
 
