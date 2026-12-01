@@ -274,7 +274,7 @@ export function AttendanceCard({
             <option value="formal">正式</option>
             <option value="test">测试</option>
           </select>
-          <p className="ui-card__description">彩排不写入签到；正式签到请显式选择“正式”。</p>
+          <p className="ui-card__description">测试或彩排不写入正式签到；正式签到请显式选择「正式」。</p>
           {session === undefined ? (
             <Button variant="primary" size="sm" onClick={() => sessionMutation.mutate("open")} disabled={sessionMutation.isPending}>
               打开签到

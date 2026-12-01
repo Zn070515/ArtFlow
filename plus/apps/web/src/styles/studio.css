@@ -202,6 +202,13 @@
   gap: var(--space-4);
 }
 
+.judge-entry__url {
+  margin: 6px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  word-break: break-all;
+}
+
 .judge-entry,
 .panel-form,
 .performance-form {

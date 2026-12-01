@@ -78,6 +78,7 @@ export function QuestionnaireEditor({ payload, onChange }: CapabilityEditorProps
               <label className="inline-check">
                 <input
                   type="checkbox"
+                  aria-label={`问题 ${index + 1} 必填`}
                   checked={question.required === true}
                   onChange={(event) => updateQuestion(index, { required: event.target.checked })}
                 />

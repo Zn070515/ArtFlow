@@ -20,6 +20,12 @@ import { Card } from "../ui/Card.js";
 import { Input } from "../ui/Input.js";
 import { Select } from "../ui/Select.js";
 
+const STAGE_STATUS_LABELS: Readonly<Record<string, string>> = {
+  draft: "草稿",
+  confirmed: "已确认",
+  frozen: "已冻结",
+  cancelled: "已取消",
+};
 const STAGE_KEY = "chorus";
 const STAGE_NAME = "分组合唱";
 
@@ -282,7 +288,7 @@ export function GroupingCard(props: { readonly activityId: string }) {
       ) : (
         <>
           <p className="ui-card__description">
-            状态：{stage.status} · 已分 {assigned}/{approved.length} 人
+            状态：{STAGE_STATUS_LABELS[stage.status] ?? stage.status} · 已分 {assigned}/{approved.length} 人
             {stage.groupCount === null ? "" : ` · 规则要求 ${stage.groupCount} 组`}
           </p>
 
