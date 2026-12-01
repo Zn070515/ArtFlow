@@ -178,7 +178,7 @@ describe.skipIf(!connectionString)("account identity recovery", () => {
   it("rate limits OIDC start and callback before contacting the provider", async () => {
     vi.stubEnv("ARTFLOW_PLUS_OIDC_ISSUER", "https://issuer.example");
     vi.stubEnv("ARTFLOW_PLUS_OIDC_CLIENT_ID", "client-id");
-    vi.stubEnv("ARTFLOW_PLUS_OIDC_CLIENT_SECRET", "client-secret");
+    vi.stubEnv("ARTFLOW_PLUS_OIDC_CLIENT_SECRET", randomUUID());
     vi.stubEnv("ARTFLOW_PLUS_OIDC_REDIRECT_URI", "http://127.0.0.1/api/auth/oidc/callback");
     const limiter = { allow: (input: { key: string }) => !input.key.startsWith("auth-oidc-") };
     const limited = await buildApp({ db, deps, rateLimiter: limiter });
