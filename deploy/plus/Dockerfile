@@ -5,16 +5,20 @@
 
 ARG NODE_IMAGE=node:24-bookworm-slim
 ARG NGINX_IMAGE=nginx:1.27-alpine
+ARG NPM_REGISTRY=https://registry.npmjs.org
 ARG ARTFLOW_BUILD_SHA=""
 
 FROM ${NODE_IMAGE} AS build
+ARG NPM_REGISTRY
 ARG ARTFLOW_BUILD_SHA
+ENV npm_config_registry=${NPM_REGISTRY}
+ENV COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
 RUN corepack enable && corepack prepare pnpm@12.14.0 --activate
 WORKDIR /src
 COPY plus/package.json plus/pnpm-lock.yaml plus/pnpm-workspace.yaml ./
 COPY plus/packages ./packages
 COPY plus/apps ./apps
-RUN pnpm install --frozen-lockfile
+RUN pnpm config set registry "$NPM_REGISTRY" && pnpm install --frozen-lockfile
 RUN pnpm run build:prod
 RUN printf '%s\n' "${ARTFLOW_BUILD_SHA}" > /src/ARTFLOW_RELEASE_SHA
 
