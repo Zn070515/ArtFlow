@@ -447,6 +447,14 @@
   font-size: 0.85rem;
 }
 
+.risk-summary td {
+  vertical-align: top;
+}
+
+.risk-summary td[data-label="风险项"] {
+  min-width: 320px;
+}
+
 .risk-cell {
   display: grid;
   gap: 4px;

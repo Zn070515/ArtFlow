@@ -290,7 +290,7 @@ function OpsContent() {
                             <span className="risk-counts">
                               {risk.critical > 0 ? `阻塞 ${risk.critical}` : ""}
                               {risk.critical > 0 && risk.warning > 0 ? " · " : ""}
-                              {risk.warning > 0 ? `· ${risk.warning} 项` : ""}
+                              {risk.warning > 0 ? `${risk.warning} 项` : ""}
                             </span>
                           </div>
                         )}

@@ -220,14 +220,16 @@ export function StudioWizard({ packs }: { readonly packs: readonly ActivityPackS
               <p className="ui-card__description">
                 已启用：{capabilityLabels(preview.data.enabledCapabilities)}
               </p>
-              <div className="definition-summary">
-                <SummarySection title="报名字段" items={summary.registration} />
-                <SummarySection title="回合与评委" items={summary.rounds} />
-                <SummarySection title="评分方式" items={summary.scoring} />
-                <SummarySection title="材料限制" items={summary.materials} />
-                <SummarySection title="发布阶段" items={summary.publishing} />
-                <SummarySection title="投票" items={summary.voting} />
-              </div>
+              {step === "review" ? null : (
+                <div className="definition-summary">
+                  <SummarySection title="报名字段" items={summary.registration} />
+                  <SummarySection title="回合与评委" items={summary.rounds} />
+                  <SummarySection title="评分方式" items={summary.scoring} />
+                  <SummarySection title="材料限制" items={summary.materials} />
+                  <SummarySection title="发布阶段" items={summary.publishing} />
+                  <SummarySection title="投票" items={summary.voting} />
+                </div>
+              )}
               <details className="definition-raw">
                 <summary>高级：原始 JSON</summary>
                 <pre className="preview-json">{JSON.stringify(preview.data.definition, null, 2)}</pre>
