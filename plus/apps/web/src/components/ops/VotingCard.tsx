@@ -81,7 +81,10 @@ export function VotingCard(props: {
   const [preview, setPreview] = useState<VoteResultCandidateView | null>(null);
   const [stageKey, setStageKey] = useState("vote_result");
   const [note, setNote] = useState("");
-  const [startMode, setStartMode] = useState<"rehearsal" | "formal">("rehearsal");
+  const [startModes, setStartModes] = useState<Record<"voting" | "publishing", "rehearsal" | "formal">>({
+    voting: "rehearsal",
+    publishing: "rehearsal",
+  });
   const [closeExecutionTarget, setCloseExecutionTarget] = useState<{ readonly id: string; readonly revision: number } | null>(null);
   const [closeSessionTarget, setCloseSessionTarget] = useState<{ readonly id: string; readonly revision: number } | null>(null);
 
@@ -121,7 +124,8 @@ export function VotingCard(props: {
     executions.find((session) => session.scope === scope && session.status === "running");
 
   const start = useMutation({
-    mutationFn: (scope: string) => startExecution(props.activityId, scope, startMode),
+    mutationFn: (scope: "voting" | "publishing") =>
+      startExecution(props.activityId, scope, startModes[scope]),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["executions", props.activityId] });
     },
@@ -143,7 +147,6 @@ export function VotingCard(props: {
           .filter(Boolean),
       ),
     onSuccess: () => {
-      setCandidateText("");
       void queryClient.invalidateQueries({ queryKey: ["voting-sessions", props.activityId] });
     },
   });
@@ -214,8 +217,11 @@ export function VotingCard(props: {
                     <select
                       className="ui-select"
                       aria-label="启动模式"
-                      value={startMode}
-                      onChange={(event) => setStartMode(event.target.value as "rehearsal" | "formal")}
+                      value={startModes[scope]}
+                      onChange={(event) => setStartModes((current) => ({
+                        ...current,
+                        [scope]: event.target.value as "rehearsal" | "formal",
+                      }))}
                     >
                       <option value="rehearsal">彩排</option>
                       <option value="formal">正式</option>
@@ -254,7 +260,9 @@ export function VotingCard(props: {
           开启投票
         </Button>
         {voteSession === undefined ? (
-          <p className="ui-card__description">先启动 voting 会话。</p>
+          <p className="ui-card__description">先启动投票会话。</p>
+        ) : candidateText.trim() === "" ? (
+          <p className="ui-card__description">请先填写候选（每行一个），再开启投票。</p>
         ) : null}
       </div>
 

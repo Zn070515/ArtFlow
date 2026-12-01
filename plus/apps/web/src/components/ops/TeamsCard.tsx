@@ -239,6 +239,12 @@ export function TeamsCard({
             {view.rosterFrozen ? " · 名册已冻结" : ""}
           </p>
 
+          {activeTeams.length === 0 && view.definition.source === "manual" && !view.rosterFrozen ? (
+            <p className="ui-card__description">
+              还没有队伍。填写队伍 key 和队伍名称后点「添加队伍」。
+            </p>
+          ) : null}
+
           {view.definition.source === "grouping" && activeTeams.length === 0 ? (
             <div className="auth-form">
               <Input label="分组 stage key" value={stageKey} onChange={(event) => setStageKey(event.target.value)} maxLength={100} />
@@ -256,7 +262,12 @@ export function TeamsCard({
             <div className="auth-form">
               <Input label="队伍 key" value={teamKey} onChange={(event) => setTeamKey(event.target.value)} maxLength={40} />
               <Input label="队伍名称" value={teamName} onChange={(event) => setTeamName(event.target.value)} maxLength={80} />
-              <Button variant="secondary" onClick={() => create.mutate()} disabled={create.isPending || !canCreate}>
+              <Button
+                variant="secondary"
+                onClick={() => create.mutate()}
+                disabled={create.isPending || !canCreate}
+                title={canCreate ? undefined : "请先填写队伍 key 和队伍名称"}
+              >
                 添加队伍
               </Button>
             </div>
@@ -485,6 +496,7 @@ export function TeamsCard({
                 variant="secondary"
                 onClick={() => freeze.mutate()}
                 disabled={freeze.isPending || activeTeams.length === 0}
+                title={activeTeams.length === 0 ? "至少需要一支队伍才能冻结名册" : undefined}
               >
                 冻结名册
               </Button>

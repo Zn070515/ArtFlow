@@ -4,6 +4,28 @@
   max-width: 1100px;
 }
 
+/* Narrow Ops cards keep Chinese labels readable: wrap controls instead of
+   squeezing text into one-character columns. */
+.ops-grid .seat-list li {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.ops-grid .seat-list li > .ui-field {
+  flex: 1 1 100%;
+}
+
+.ops-grid .voting-session-row {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.ops-grid .voting-session-row > span {
+  white-space: nowrap;
+}
+
 .ops-header {
   display: flex;
   align-items: baseline;

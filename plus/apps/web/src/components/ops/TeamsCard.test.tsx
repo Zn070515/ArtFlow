@@ -34,6 +34,7 @@ vi.mock("../../api/teams.js", () => ({
   importTeamsFromGrouping: vi.fn(),
 }));
 
+import { fetchTeams } from "../../api/teams.js";
 import { TeamsCard } from "./TeamsCard.js";
 
 function renderCard(permissions: readonly string[]) {
@@ -54,6 +55,21 @@ describe("TeamsCard", () => {
     expect(await screen.findByText(/名册已冻结/)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "修正名册" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "冻结名册" })).toBeNull();
+  });
+
+  it("explains an empty manual roster instead of showing a blank card", async () => {
+    vi.mocked(fetchTeams).mockResolvedValueOnce({
+      activityId: "act-1",
+      definitionVersion: 1,
+      definition: { schemaVersion: 1, minSize: 1, maxSize: 3, requireCaptain: false, source: "manual" },
+      rosterFingerprint: "",
+      rosterFrozen: false,
+      teams: [],
+      participants: [],
+    });
+    renderCard(["teams.manage"]);
+
+    expect(await screen.findByText(/还没有队伍/)).toBeInTheDocument();
   });
 
   it("renders nothing without a teams permission", () => {

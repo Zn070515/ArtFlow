@@ -237,8 +237,11 @@ export function GroupingCard(props: { readonly activityId: string }) {
     <Card className="grouping-card">
       <h2 className="ui-card__title">第一轮分组</h2>
 
-      {stage === undefined ? (
+      {stage === undefined || stage.status === "cancelled" ? (
         <div className="grouping-create">
+          {stage?.status === "cancelled" ? (
+            <p className="ui-card__description">上一个分组赛段已取消，可以重新创建。</p>
+          ) : null}
           <Select
             label="名单来源"
             value={rosterSource}
@@ -391,9 +394,8 @@ export function GroupingCard(props: { readonly activityId: string }) {
           ) : null}
           {stage.status === "frozen" ? <p className="ui-card__description">分组已冻结。</p> : null}
 
-          {stage.status !== "cancelled" ? (
-            <details className="grouping-more">
-              <summary>更多操作</summary>
+          <details className="grouping-more">
+            <summary>更多操作</summary>
               {stage.status === "confirmed" || stage.status === "frozen" ? (
                 <>
                   <Select
@@ -458,8 +460,7 @@ export function GroupingCard(props: { readonly activityId: string }) {
                   取消赛段
                 </Button>
               ) : null}
-            </details>
-          ) : null}
+          </details>
         </>
       )}
 
