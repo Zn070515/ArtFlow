@@ -21,3 +21,19 @@ description = "RFC 6455 sample WebSocket nonce in an archived verification plan.
 condition = "AND"
 paths = ['''^docs/archive/v2/superpowers/plans/2026-11-10-k8s-deployment-verification\.md$''']
 regexes = ['''dGhlIHNhbXBsZSBub25jZQ==''']
+
+# Kubernetes Secret examples use replace-with-... placeholders. They are
+# documentation, not credentials; keep the exception to that file and value.
+[[allowlists]]
+description = "Placeholder S3 secret in the Kubernetes Secret example."
+condition = "AND"
+paths = ['''^deploy/k8s/cnpg/backup-credentials\.example\.yaml$''']
+regexes = ['''replace-with-s3-secret-key''']
+
+# The TOTP unit test uses the public RFC 6238 SHA-1 test vector, not a
+# credential.
+[[allowlists]]
+description = "RFC 6238 public TOTP test vector."
+condition = "AND"
+paths = ['''^plus/packages/runtime/test/totp\.test\.ts$''']
+regexes = ['''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''']
