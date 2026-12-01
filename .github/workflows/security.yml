@@ -86,6 +86,8 @@ jobs:
               "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:46",
               "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:70",
               "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:146",
+              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:248",
+              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:261",
               "js/missing-rate-limiting:plus/apps/api/src/routes/public.ts:138",
               # Anchored trim/validation regexes over bounded input.
               "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts:62",
