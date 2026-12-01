@@ -245,7 +245,8 @@ export function registerAuthRoutes(ctx: ApiContext): void {
       : { enabled: true, label: config.label };
   });
 
-  app.get("/api/auth/oidc/start", { config: { access: "public" } }, async (_request, reply) => {
+  app.get("/api/auth/oidc/start", { config: { access: "public" } }, async (request, reply) => {
+    await requirePublicRateLimit(request, "auth-oidc-start", 30);
     const config = oidcConfigFromEnv();
     if (config === null) throw new DomainError("OIDC_UNAVAILABLE", "Single sign-on is not configured.");
     const start = await beginOidcLogin(config);
@@ -259,6 +260,7 @@ export function registerAuthRoutes(ctx: ApiContext): void {
   });
 
   app.get("/api/auth/oidc/callback", { config: { access: "public" } }, async (request, reply) => {
+    await requirePublicRateLimit(request, "auth-oidc-callback", 30);
     const config = oidcConfigFromEnv();
     if (config === null) throw new DomainError("OIDC_UNAVAILABLE", "Single sign-on is not configured.");
     const query = request.query as { code?: string; state?: string; error?: string };
