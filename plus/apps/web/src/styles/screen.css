@@ -319,6 +319,17 @@
   font-size: 0.85rem;
 }
 
+.print-pack__warning {
+  margin: 1rem 0 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid #b8860b;
+  border-radius: 0.5rem;
+  background: #fff4d6;
+  color: #6b4a00;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .presentation-card__links {
   margin: 0.8rem 0 0;
   padding: 0;

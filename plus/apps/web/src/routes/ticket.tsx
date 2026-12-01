@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as QRCode from "qrcode";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ApiError } from "../api/client.js";
 import {
@@ -9,6 +9,7 @@ import {
   lookupTicket,
   type PublicTicketLookup,
 } from "../api/tickets-public.js";
+import { formatEventTime } from "../components/portal/EventHero.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
 
@@ -77,11 +78,23 @@ export function TicketPage() {
     }
   }
 
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+
   useEffect(() => {
     const value = readCredential();
     if (value !== "") void submit(value);
     // The fragment is read once on mount; manual retries use submit().
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = (): void => {
+      const value = readCredential();
+      if (value !== "") void submitRef.current(value);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
   useEffect(() => {
@@ -103,15 +116,24 @@ export function TicketPage() {
     window.setTimeout(() => setCopyState("idle"), 2000);
   }
 
+  const eventMeta = lookup === undefined
+    ? ""
+    : [formatEventTime(lookup.activity.startsAt), lookup.activity.venue]
+        .filter((value) => value !== "")
+        .join(" · ");
+
   return (
     <section className="ticket-page">
       <header className="ticket-header">
         <p className="eyebrow">E-TICKET · 入场票</p>
         <h1 className="ticket-title">{lookup?.activity.title ?? "电子票"}</h1>
         {lookup === undefined ? null : (
-          <p className="ticket-meta">
-            {lookup.activity.status === "closed" ? "已结束" : "入场凭证"} · 票号 {lookup.ticket.publicCode}
-          </p>
+          <>
+            <p className="ticket-meta">
+              {lookup.activity.status === "closed" ? "已结束" : "入场凭证"} · 票号 {lookup.ticket.publicCode}
+            </p>
+            {eventMeta === "" ? null : <p className="ticket-meta">{eventMeta}</p>}
+          </>
         )}
       </header>
       {error === null ? null : <p className="ticket-error" role="alert">{error}</p>}

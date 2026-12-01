@@ -29,6 +29,11 @@
   font-size: 0.8rem;
 }
 
+.event-hero--compact .event-hero__tagline,
+.event-hero--compact .event-hero__meta {
+  flex-basis: 100%;
+}
+
 .event-hero__title {
   margin: 0;
   font-family: var(--display);

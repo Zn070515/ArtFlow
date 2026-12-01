@@ -14,7 +14,7 @@ vi.mock("../api/publicEvent.js", () => ({
     },
     participants: null,
     schedule: { entries: [{ order: 1, slotLabel: "第 1 个", title: "开场", note: "", startsAt: null }] },
-    program: null,
+    program: { entries: [{ order: 1, name: "开场", song: "林晓", note: "" }] },
     results: {
       activityTitle: "春季十佳",
       results: [{
@@ -45,7 +45,8 @@ describe("HostCardPage", () => {
     );
     expect(await screen.findByText("春季十佳")).toBeInTheDocument();
     expect(await screen.findByText("夜空中最亮的星")).toBeInTheDocument();
-    expect(await screen.findByText("开场")).toBeInTheDocument();
+    expect(screen.getAllByText("开场")).toHaveLength(1);
+    expect(screen.queryByText(/2026-11-18T19:00:00/)).toBeNull();
     expect(await screen.findByText("决赛结果")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "打印手卡" })).toBeInTheDocument();
   });

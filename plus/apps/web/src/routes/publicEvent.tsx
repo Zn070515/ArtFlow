@@ -180,7 +180,7 @@ export function PublicEventPage() {
         resultsAvailable={hasResults}
         compact={isActive}
       />
-      {isActive ? (
+      {isActive && (current !== null || hasProgram) ? (
         current === null ? (
           <section className="event-now event-now--idle" id="live" aria-labelledby="event-live-title">
             <h2 className="event-section__title" id="event-live-title">现场</h2>

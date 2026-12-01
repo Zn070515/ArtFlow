@@ -57,14 +57,14 @@ export function PrintPackPage() {
           打印这一页
         </button>
       </header>
+      <p className="print-pack__warning" role="alert">
+        二维码应只从正式 HTTPS 域名打印；localhost、内网 IP 或临时隧道生成的码在活动现场无法打开。
+      </p>
       <section className="print-pack__grid">
         {entries.map((entry) => (
           <QrCard key={entry.title} {...entry} />
         ))}
       </section>
-      <p className="print-pack__footnote">
-        二维码应只从正式 HTTPS 域名打印；localhost、内网 IP 或临时隧道生成的码在活动现场无法打开。
-      </p>
     </main>
   );
 }
