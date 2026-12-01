@@ -1,14 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { useTheme } from "../../theme/ThemeProvider.js";
 import { ThemeToggle } from "../../theme/ThemeToggle.js";
 
 /** A judge is not an organizer: no Console navigation, no account switcher,
  * no participant links. The page keeps only the brand, the judgment context,
  * and the theme control. */
 export function JudgeShell({ children }: { readonly children: ReactNode }) {
+  const { theme } = useTheme();
   return (
-    <div className="judge-shell" data-shell="judge">
+    <div className="judge-shell" data-shell="judge" data-theme={theme}>
       <header className="console-topbar">
         <Link to="/" className="console-brand" aria-label="ArtFlow 首页">
           <span className="console-brand-mark" aria-hidden="true">

@@ -8,6 +8,12 @@ interface PrimaryAction {
   readonly label: string;
 }
 
+const PANEL_STATE_LABELS: Readonly<Record<string, string>> = {
+  active: "评委组已激活",
+  hold: "评委组 HOLD",
+  superseded: "评委组已替换",
+};
+
 function statusText(state: LiveState, view: LiveCommandView): string {
   if (view.phase === "inactive") {
     if (state.activity.status === "archived") return "活动已归档";
@@ -74,7 +80,7 @@ function phaseDetail(view: LiveCommandView): string {
   if (view.phase === "round_scored") return "本轮表演已全部评分，等待锁定回合。";
   if (view.phase === "round_hold") return "排名存在并列或尚未解析，下一轮被阻塞。";
   if (view.phase === "round_resolved") {
-    return view.next === null ? "本轮排名已就绪，等待结果发布。" : "本轮已解析，可以进入下一轮。";
+    return view.next === null ? "本轮排名已就绪。" : "本轮已解析，可以进入下一轮。";
   }
   return "全部轮次已完成。";
 }
@@ -141,7 +147,11 @@ export function LiveCommandBar({
         <div className="live-command__block">
           <span className="live-command__label">下一</span>
           <strong>{view.next?.label ?? "—"}</strong>
-          <span className="live-command__detail">{focusRound?.panel?.state ?? ""}</span>
+          <span className="live-command__detail">
+            {focusRound?.panel === null || focusRound?.panel === undefined
+              ? ""
+              : label(PANEL_STATE_LABELS, focusRound.panel.state)}
+          </span>
         </div>
         <div className="live-command__block">
           <span className="live-command__label">关联</span>
@@ -164,7 +174,7 @@ export function LiveCommandBar({
             href={`#round-${round.key}`}
           >
             第 {round.index + 1} 轮 · {round.state === "none" ? "未准备" : label(ROUND_STATE_LABELS, round.state)}
-            {round.totalPerformances > 0 ? ` · ${round.lockedPerformances}/${round.totalPerformances}` : ""}
+            {round.totalPerformances > 0 ? ` · 已锁 ${round.lockedPerformances}/${round.totalPerformances}` : ""}
             {round.hold ? " · HOLD" : ""}
           </a>
         ))}

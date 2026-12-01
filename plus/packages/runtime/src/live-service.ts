@@ -28,6 +28,7 @@ import {
   listRegistrations,
   listRoundPerformances,
   listRoundsForActivity,
+  listSessionRecords,
 } from "@artflow-plus/db";
 import type {
   CompiledCompetitionArtifact,
@@ -134,7 +135,13 @@ export async function getLiveState(
     ? (plan.artifact as CompiledCompetitionArtifact)
     : EMPTY_COMPETITION;
   const session = await findRunningSessionByScope(db, activityId, "judging");
-  const mode = session?.mode ?? "formal";
+  // After a session closes, the round, scores and ranking still belong to that
+  // session's mode. Falling back to "formal" would hide a rehearsal's locked
+  // ranking and make the round look unresolved.
+  const closedSessions = session === null ? await listSessionRecords(db, activityId) : [];
+  const judgingSessions = closedSessions.filter((item) => item.scope === "judging");
+  const latestJudging = session ?? judgingSessions[judgingSessions.length - 1] ?? null;
+  const mode = latestJudging?.mode ?? "formal";
   const roundRows = await listRoundsForActivity(db, activityId);
   const rounds: LiveRoundState[] = [];
 

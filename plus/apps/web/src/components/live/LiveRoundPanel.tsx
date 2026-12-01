@@ -357,7 +357,11 @@ export function LiveRoundPanel({
 
       {round !== null && canManageSetup && (round.state !== "scoring" || !allLocked) ? (
         <p className="ui-card__description">
-          {round.state !== "scoring" ? "回合进入评分后才能锁轮。" : "先锁定所有表演，再锁轮。"}
+          {round.state === "locked"
+            ? "本轮已锁定。"
+            : round.state !== "scoring"
+              ? "回合进入评分后才能锁轮。"
+              : "先锁定所有表演，再锁轮。"}
         </p>
       ) : null}
       {round !== null && canResolve && (live.performances.length === 0 || openPerformanceRow !== undefined) ? (
