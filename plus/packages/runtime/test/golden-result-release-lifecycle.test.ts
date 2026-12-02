@@ -159,6 +159,7 @@ async function seed(): Promise<string> {
     })),
     sourceRoundIds: ["round-final"],
     sourceScoreVersions: [{ roundId: "round-final", sourceScoreVersion: 1 }],
+    sourceRankings: [],
     revision: fixture.facts.stage_result.candidate_revision,
   });
   return activityId;

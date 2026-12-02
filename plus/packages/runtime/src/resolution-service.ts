@@ -3,6 +3,7 @@ import type {
   RankingDependency,
   StoredAdvancementDecision,
   StoredPodiumCandidate,
+  StoredPodiumSourceRanking,
   StoredRankingSnapshot,
   StoredRound,
 } from "@artflow-plus/db";
@@ -181,12 +182,24 @@ async function componentValues(
     if (snapshot.status !== "ready") {
       throw new DomainError("RANKING_ROUND_TIED", `Round ${roundKey} still has unresolved ties.`);
     }
+    if (!(await rankingDependenciesCurrent(trx, snapshot, mode))) {
+      throw new DomainError(
+        "STALE_RESOLUTION_INPUT",
+        `Round ${roundKey} has a stale upstream input; resolve it again before ranking this round.`,
+      );
+    }
     const priorDefinition = roundDefinitions.get(roundKey);
     if (priorDefinition === undefined) {
       throw new DomainError("RELEASE_SNAPSHOT_INCOMPLETE", `Round ${roundKey} is missing from the frozen definition.`);
     }
     const priorComponents = roundRankingComponents(priorDefinition);
     const priorIsWeighted = !(priorComponents.length === 1 && priorComponents[0]?.source === "own" && priorComponents[0].weight === 1);
+    if (priorIsWeighted && snapshot.dependencies.length === 0) {
+      throw new DomainError(
+        "STALE_RESOLUTION_INPUT",
+        `Round ${roundKey} was ranked before weighted inputs were normalized; resolve it again.`,
+      );
+    }
     return {
       component,
       values: new Map((snapshot.rows as readonly ScoreRow[]).map((row) => [row.contestantId, row.total])),
@@ -321,7 +334,10 @@ export async function rankingDependenciesCurrent(
   trx: Kysely<Database>,
   snapshot: StoredRankingSnapshot,
   mode: ExecutionMode,
+  seen: Set<string> = new Set(),
 ): Promise<boolean> {
+  if (seen.has(snapshot.roundId)) return true;
+  seen.add(snapshot.roundId);
   for (const dependency of snapshot.dependencies) {
     if (dependency.kind === "round") {
       const prior = await getRoundForUpdate(trx, dependency.roundId);
@@ -331,6 +347,7 @@ export async function rankingDependenciesCurrent(
       if (current === null) return false;
       if (current.sourceScoreVersion !== dependency.scoreVersion) return false;
       if (current.inputFingerprint !== dependency.inputFingerprint) return false;
+      if (!(await rankingDependenciesCurrent(trx, current, mode, seen))) return false;
     } else if (dependency.kind === "vote") {
       const session = await getVoteSession(trx, dependency.sessionId);
       if (session === null || session.status !== "closed") return false;
@@ -717,6 +734,7 @@ export async function recomputePodiumCandidate(
     const requiredRoundKeys = artifact.rounds.map((round) => round.key);
     const requiredRoundIds = requiredRoundKeys.map((roundKey) => idFromCommand("round", `${activity.id}:${roundKey}`));
     const rounds: PodiumRoundInput[] = [];
+    const sourceRankings: StoredPodiumSourceRanking[] = [];
     for (const [index, roundKey] of requiredRoundKeys.entries()) {
       const round = await getRoundByKeyForUpdate(trx, activity.id, roundKey);
       const roundId = requiredRoundIds[index] ?? idFromCommand("round", `${activity.id}:${roundKey}`);
@@ -743,6 +761,14 @@ export async function recomputePodiumCandidate(
         locked: round.state === "locked" && rankingReady,
         ranking: rankingReady && ranking !== null ? rankingFromSnapshot(ranking) : { status: "hold", rows: [], tieGroups: [], inputFingerprint: holdReason },
       });
+      if (rankingReady && ranking !== null) {
+        sourceRankings.push({
+          roundId: round.id,
+          rankingSnapshotId: ranking.id,
+          sourceScoreVersion: ranking.sourceScoreVersion,
+          inputFingerprint: ranking.inputFingerprint,
+        });
+      }
     }
     const candidate = buildPodiumCandidate({ requiredRoundIds, rounds });
     if (
@@ -760,6 +786,7 @@ export async function recomputePodiumCandidate(
       placements: candidate.placements,
       sourceRoundIds: candidate.sourceRoundIds,
       sourceScoreVersions: candidate.sourceScoreVersions,
+      sourceRankings,
       revision: (previous?.revision ?? 0) + 1,
     };
     await insertPodiumCandidate(trx, stored);

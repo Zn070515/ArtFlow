@@ -117,6 +117,13 @@ export interface StoredPodiumPlacement {
   readonly total: string;
 }
 
+export interface StoredPodiumSourceRanking {
+  readonly roundId: string;
+  readonly rankingSnapshotId: string;
+  readonly sourceScoreVersion: number;
+  readonly inputFingerprint: string;
+}
+
 export interface StoredPodiumCandidate {
   readonly id: string;
   readonly activityId: string;
@@ -125,6 +132,7 @@ export interface StoredPodiumCandidate {
   readonly placements: readonly StoredPodiumPlacement[];
   readonly sourceRoundIds: readonly string[];
   readonly sourceScoreVersions: readonly { readonly roundId: string; readonly sourceScoreVersion: number }[];
+  readonly sourceRankings: readonly StoredPodiumSourceRanking[];
   readonly revision: number;
 }
 
@@ -244,6 +252,20 @@ function podium(row: Selectable<PodiumCandidateRow>): StoredPodiumCandidate {
     sourceScoreVersions: arrayValue(row.source_score_versions).map((value) => {
       const item = value as { roundId?: unknown; sourceScoreVersion?: unknown };
       return { roundId: String(item.roundId), sourceScoreVersion: Number(item.sourceScoreVersion) };
+    }),
+    sourceRankings: arrayValue(row.source_rankings).map((value) => {
+      const item = value as {
+        roundId?: unknown;
+        rankingSnapshotId?: unknown;
+        sourceScoreVersion?: unknown;
+        inputFingerprint?: unknown;
+      };
+      return {
+        roundId: String(item.roundId),
+        rankingSnapshotId: String(item.rankingSnapshotId),
+        sourceScoreVersion: Number(item.sourceScoreVersion),
+        inputFingerprint: String(item.inputFingerprint),
+      };
     }),
     revision: row.revision,
   };
@@ -623,6 +645,7 @@ export async function insertPodiumCandidate(db: Kysely<Database>, value: StoredP
     placements: JSON.stringify(value.placements),
     source_round_ids: JSON.stringify(value.sourceRoundIds),
     source_score_versions: JSON.stringify(value.sourceScoreVersions),
+    source_rankings: JSON.stringify(value.sourceRankings),
     revision: value.revision,
     created_at: new Date(),
   }).execute();

@@ -45,7 +45,10 @@ interface CompetitionRankingComponent {
 - **统一量纲**：每个组件先换算成「自身满分的百分比」，再加权。`own` 与未加权的 `round` 用 rubric 满分（`Σ weight × maximum`）归一；已加权的 `round` 本身已是 0–100；`vote` 用 `scoringRule.scale` 归一。最终总分固定为 0–100，权重才表示真实占比。rubric 满分不是 100 时不再直接与投票百分比相加。
 - 每个回合必须恰好有一个 `own` 组件；最多一个 `vote` 组件。
 - 未知字段直接编译失败（此前 `weight` 会被静默保留但不生效）。
-- **上游依赖失效**：排名快照记录它消费的 `round` / `vote` 依赖（回合快照 fingerprint 与 scoreVersion、投票场次与有效票数）。`finalizeAdvancement`、`recordTieDecision`、`recomputePodiumCandidate`、`confirmStageResult` 在消费前重新校验这些依赖；上游重算、评分更正或票据吊销导致有效票数变化时返回 `STALE_RESOLUTION_INPUT`（Podium 生成记为 `upstream-changed` HOLD），必须重新生成排名与候选。
+- **上游依赖失效**：排名快照记录它消费的 `round` / `vote` 依赖（回合快照 fingerprint 与 scoreVersion、投票场次与有效票数），并**递归**校验前序快照自己的依赖；`resolveRound` 构建排名前、`finalizeAdvancement`、`recordTieDecision`、`recomputePodiumCandidate`、`confirmStageResult` 在消费前都重新校验。上游重算、评分更正或票据吊销导致有效票数变化时返回 `STALE_RESOLUTION_INPUT`（Podium 生成记为 `upstream-changed` HOLD），必须重新生成排名与候选。
+- **候选与快照绑定**：`podium_candidate.source_rankings` 记录候选实际读取的每个回合排名快照 id 与 fingerprint；确认时若该回合已被重新排名（即使 `scoreVersion` 未变），候选失效。旧候选该字段为空时只做现有版本校验。
+- **升级兼容**：加权排名快照在本轮之前没有依赖指纹，无法证明其总分的量纲；当它作为前序回合被引用时返回 `STALE_RESOLUTION_INPUT`，要求重新生成，而不是按新量纲误读。
+- **畸形键**：`nodes` / `rounds` / `rubric.criteria` 的元素必须带字符串 `key`；缺失或非字符串同样返回 `CompileIssue`（`NODE_INVALID` / `ROUND_INVALID` / `CRITERION_INVALID`），不再 `TypeError`。
 - 畸形输入（`rounds`、`nodes`、`ranking` 数组中的 `null`）返回 `CompileIssue`，不再抛 `TypeError` 导致 HTTP 500。
 
 ### 晋级

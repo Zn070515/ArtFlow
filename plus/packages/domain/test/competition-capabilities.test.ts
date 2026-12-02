@@ -156,6 +156,43 @@ it("rejects ranking weights that do not sum to one", () => {
   });
 });
 
+it("reports a node without a string key instead of throwing", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({ nodes: [{ type: "roster" }] }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([
+      expect.objectContaining({ code: "NODE_INVALID" }),
+    ]),
+  });
+});
+
+it("reports a round without a string key instead of throwing", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({
+    rounds: [{ minimumJudges: 3, judgeCount: 5, completion: "minimum_valid" }],
+  }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([
+      expect.objectContaining({ code: "ROUND_INVALID" }),
+    ]),
+  });
+});
+
+it("reports a rubric criterion without a string key instead of throwing", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({
+    rubric: { criteria: [{ weight: 1, maximum: 100 }] },
+  }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([
+      expect.objectContaining({ code: "CRITERION_INVALID" }),
+    ]),
+  });
+});
+
 it("reports a malformed rubric criterion instead of throwing", () => {
   const result = compileCompetitionDefinition(configuredDefinition({ rubric: { criteria: [null] } }));
 

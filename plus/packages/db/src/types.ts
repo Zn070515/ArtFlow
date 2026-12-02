@@ -542,6 +542,7 @@ export interface PodiumCandidateRow {
   revision: ColumnType<number, number | undefined, number>;
   created_at: ColumnType<Date, Date | string | undefined, never>;
   source_score_versions: ColumnType<unknown, string, string>;
+  source_rankings: ColumnType<unknown, string, string>;
 }
 
 export interface PublicArticleRow {

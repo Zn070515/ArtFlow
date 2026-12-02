@@ -44,6 +44,7 @@ import { migration as m0040_teams } from "./migrations/0040_teams.js";
 import { migration as m0041_manual_advancement } from "./migrations/0041_manual_advancement.js";
 import { migration as m0042_activity_cover } from "./migrations/0042_activity_cover.js";
 import { migration as m0043_ranking_dependencies } from "./migrations/0043_ranking_dependencies.js";
+import { migration as m0044_podium_source_rankings } from "./migrations/0044_podium_source_rankings.js";
 
 import type { Database } from "./types.js";
 
@@ -91,6 +92,7 @@ const migrations: Record<string, Migration> = {
   "0041_manual_advancement": m0041_manual_advancement,
   "0042_activity_cover": m0042_activity_cover,
   "0043_ranking_dependencies": m0043_ranking_dependencies,
+  "0044_podium_source_rankings": m0044_podium_source_rankings,
 };
 
 class StaticMigrationProvider implements MigrationProvider {

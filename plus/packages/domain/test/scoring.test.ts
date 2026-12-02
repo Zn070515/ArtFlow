@@ -97,6 +97,15 @@ it("normalizes each weighted input to its own scale before combining", () => {
   ])).toBe("87.70");
 });
 
+it("reports a weighted input without a positive maximum as a domain refusal", () => {
+  try {
+    weightedPercentageTotal([{ value: "10", weight: 1, maximum: "0" }]);
+    throw new Error("expected a domain refusal");
+  } catch (error) {
+    expect(error).toMatchObject({ code: "RELEASE_SNAPSHOT_INCOMPLETE" });
+  }
+});
+
 it("rejects a score outside the frozen criterion range", () => {
   expect(() => normalizeScoreSubmission(
     { criteria: { technique: 101, stage: 0, emotion: 0 }, notes: "" },
