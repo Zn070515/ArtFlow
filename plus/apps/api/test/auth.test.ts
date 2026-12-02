@@ -135,6 +135,9 @@ describe.skipIf(!connectionString)("cookie auth and CSRF", () => {
     });
     expect(me.statusCode).toBe(200);
     expect(me.json()).toMatchObject({ actor: { actorId: "staff-1" } });
+    // The resumed session must derive the same CSRF token as login; otherwise
+    // every write after a page reload would be rejected.
+    expect(me.json().csrfToken).toBe(loggedIn.json().csrfToken);
 
     const loggedOut = await app.inject({
       method: "POST",

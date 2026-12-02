@@ -8,7 +8,7 @@ import {
   getMaterial,
   getMaterialByIdForUpdate,
   getMaterialForUpdate,
-  listStaleMaterialStaging,
+  listStaleMaterialStagingForUpdate,
   getRegistration,
   getRegistrationForUpdate,
   getRelease,
@@ -527,21 +527,23 @@ export async function sweepStaleMaterialStaging(
 ): Promise<MaterialStagingSweepResult> {
   const retentionMs = Math.max(options.retentionMs ?? 7 * 24 * 60 * 60_000, 0);
   const dueBefore = new Date((options.now ?? new Date()).getTime() - retentionMs);
-  const rows = await listStaleMaterialStaging(
-    db,
-    dueBefore,
-    Math.min(Math.max(options.limit ?? 100, 1), 500),
-  );
-  let removed = 0;
-  let failed = 0;
-  for (const row of rows) {
-    try {
-      await storage.remove(row.storageKey);
-      await deleteMaterialRow(db, row.id);
-      removed += 1;
-    } catch {
-      failed += 1;
+  return db.transaction().execute(async (trx) => {
+    const rows = await listStaleMaterialStagingForUpdate(
+      trx,
+      dueBefore,
+      Math.min(Math.max(options.limit ?? 100, 1), 500),
+    );
+    let removed = 0;
+    let failed = 0;
+    for (const row of rows) {
+      try {
+        await storage.remove(row.storageKey);
+        await deleteMaterialRow(trx, row.id);
+        removed += 1;
+      } catch {
+        failed += 1;
+      }
     }
-  }
-  return { removed, failed };
+    return { removed, failed };
+  });
 }

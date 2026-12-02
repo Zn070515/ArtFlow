@@ -6,6 +6,7 @@ import type { Database } from "@artflow-plus/db";
 import {
   deleteCoverOrphan,
   findActivityCover,
+  getActivity,
   getActivityByPublicCode,
   getActivityForUpdate,
   insertCoverOrphan,
@@ -77,17 +78,29 @@ export async function saveActivityCover(
     throw new DomainError("INVALID_INPUT", "The cover bytes do not match the declared image type.");
   }
   const storageKey = `private/${input.activityId}/cover-${randomUUID()}.${ext}`;
+  // Authorize before the write-ahead mutation, not only inside the command.
+  requirePermission(actor, "studio.manage");
+  if ((await getActivity(db, input.activityId)) === null) {
+    throw new DomainError("NOT_FOUND", "The activity was not found.");
+  }
   // Write-ahead intent: a crash between the object write and the commit leaves
   // this row, and the GC removes the unreferenced object after the retention.
   const intentId = `cover-orphan-${randomUUID()}`;
-  await db.transaction().execute(async (trx) => {
-    await insertCoverOrphan(trx, {
-      id: intentId,
-      activityId: input.activityId,
-      storageKey,
-      replacedAt: deps.now(),
+  try {
+    await db.transaction().execute(async (trx) => {
+      await insertCoverOrphan(trx, {
+        id: intentId,
+        activityId: input.activityId,
+        storageKey,
+        replacedAt: deps.now(),
+      });
     });
-  });
+  } catch (error) {
+    if ((error as { readonly code?: string }).code === "23503") {
+      throw new DomainError("NOT_FOUND", "The activity was not found.");
+    }
+    throw error;
+  }
   let writtenKey: string | null = null;
   try {
     const outcome = await executeCommand(db, {

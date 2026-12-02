@@ -152,7 +152,6 @@ export async function getLocalSessionWithAccount(
     .selectFrom("local_session as s")
     .innerJoin("local_account as a", "a.actor_id", "s.actor_id")
     .select([
-      "s.token as token",
       "s.expires_at as expires_at",
       "a.actor_id as actor_id",
       "a.actor_type as actor_type",
@@ -167,7 +166,9 @@ export async function getLocalSessionWithAccount(
     .executeTakeFirst();
   if (row === undefined) return null;
   return {
-    token: row.token,
+    // Callers need the raw bearer/cookie value for sliding renewal and CSRF
+    // derivation; the digest only exists inside this lookup.
+    token,
     expiresAt: iso(row.expires_at),
     actor: {
       actorId: row.actor_id,

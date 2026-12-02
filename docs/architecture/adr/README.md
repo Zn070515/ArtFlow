@@ -56,6 +56,7 @@ ArtFlow-Plus 的架构决策。状态：`proposed`（规划中）、`accepted`�
 | [0049](0049-notification-reconcile-and-cover-intent.md) | 1 小时滞后 reconcile 补发乱序 outbox；封面上传先写意图行；GC 保护当前引用；投递默认 100/轮 | accepted |
 | [0050](0050-audit-followups-program-reconcile-material.md) | 未发布节目单 404；reconcile 游标只进不退；材料晚到 attach 拒绝 | accepted |
 | [0051](0051-audit-residual-closure.md) | 会话 token 只存摘要；TOTP 防重放；归档/材料崩溃回收；反馈权限下沉；登录来源校验；CSP 收紧 | accepted |
+| [0052](0052-review-fixes-session-mfa-storage.md) | 会话返回原始 token 供续期/CSRF；关闭 MFA 消费步；GC 加锁；封面预检；补索引与毫秒规范化 | accepted |
 
 新增 ADR 的规则：
 
