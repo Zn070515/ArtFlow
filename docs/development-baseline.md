@@ -166,7 +166,12 @@ cursors are monotonic and reconciled; storage GC locks the rows/keys it deletes;
 authorization precedes a write-ahead mutation; session-creating routes check the login
 origin; login/disable TOTP paths consume a step; the session lookup returns the raw
 token; readiness uses the migration registry; and the E2E API knows the web origin.
-The same file checks realtime revalidation (session + subscriptions), that no migration
+The same file scans the whole surface by pattern, not only the files named in an
+audit: every `storage.put/putFile` in `plus/**`, every `insert*Orphan` and
+`export async function sweep*` under runtime, every `getPublic*` reader, every
+`advance*Cursor` in the DB package, every `verifyTotp(` call site, every route that
+sets a session cookie, every migration, and the worker's three storage sweeps. It
+also checks realtime revalidation (session + subscriptions), that no migration
 rewrites a session token in place or drops the raw column outside a contract file,
 that cover/archive keep their intent when deletion cannot be confirmed, that material
 staging order uses a DB sequence, and that the backup barrier is documented as opt-in.

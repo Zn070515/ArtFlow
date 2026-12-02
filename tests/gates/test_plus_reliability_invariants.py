@@ -30,7 +30,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = ROOT / "plus" / "packages" / "runtime" / "src"
 DB = ROOT / "plus" / "packages" / "db" / "src"
-AUTH_ROUTE = ROOT / "plus" / "apps" / "api" / "src" / "routes" / "auth.ts"
 PLAYWRIGHT = ROOT / "plus" / "apps" / "web" / "playwright.config.ts"
 SECURITY = ROOT / ".github" / "workflows" / "security.yml"
 
@@ -56,16 +55,125 @@ def function_span(text: str, marker: str) -> str:
     return text[start:end if end >= 0 else len(text)]
 
 
+def enclosing_export(text: str, index: int) -> str:
+    """Return the exported async function that contains `index`."""
+    start = text.rfind("export async function", 0, index)
+    if start < 0:
+        return ""
+    end = text.find("\nexport ", index)
+    return text[start:end if end >= 0 else len(text)]
+
+
+def source_files(root: Path) -> list[Path]:
+    return [
+        path
+        for path in sorted(root.rglob("*.ts"))
+        if not any(
+            part in {"test", "tests", "node_modules", "dist", "coverage", ".next", "build"}
+            for part in path.parts
+        )
+    ]
+
+
 def test_external_object_writes_have_a_compensation_path() -> None:
     failures: list[str] = []
-    for path in sorted(RUNTIME.glob("*.ts")):
+    for path in source_files(ROOT / "plus"):
         text = read(path)
         if WRITE_SINK.search(text) and not any(marker in text for marker in COMPENSATION):
-            failures.append(path.name)
+            failures.append(str(path.relative_to(ROOT)))
     assert not failures, (
         "an external object write needs a compensation or write-ahead intent/GC "
         f"in the same service: {failures}"
     )
+
+
+def test_every_orphan_intent_is_authorized_first() -> None:
+    for path in source_files(RUNTIME):
+        text = read(path)
+        for match in re.finditer(r"insert\w+Orphan\(", text):
+            function_start = text.rfind("export async function", 0, match.start())
+            assert function_start >= 0, (
+                f"{path.name}: an orphan intent must live in an exported command path"
+            )
+            span = enclosing_export(text, match.start())
+            offset = match.start() - function_start
+            permission = span.find("requirePermission(")
+            assert permission >= 0 and permission < offset, (
+                f"{path.name}: {match.group(0)} must be preceded by requirePermission"
+            )
+
+
+def test_every_sweep_has_a_locking_or_reference_guard() -> None:
+    markers = (
+        ".forUpdate()",
+        ".skipLocked()",
+        "pg_advisory_xact_lock",
+        "ForUpdate(",
+        "findActivityCover(",
+    )
+    for path in source_files(RUNTIME):
+        text = read(path)
+        for match in re.finditer(r"export async function (sweep\w+)", text):
+            span = function_span(text, match.group(0))
+            assert any(marker in span for marker in markers), (
+                f"{path.name}: {match.group(1)} deletes without a row lock, key lock, "
+                "or reference guard"
+            )
+
+
+def test_every_public_reader_is_release_or_visibility_gated() -> None:
+    for path in source_files(RUNTIME):
+        text = read(path)
+        for match in re.finditer(r"export async function (getPublic\w+)", text):
+            span = function_span(text, match.group(0))
+            if "listRegistrations(" not in span:
+                continue
+            name = match.group(1)
+            if name == "getPublicParticipants" and path.name == "registration-read-service.ts":
+                # public-event-service gates the call on participantsVisible;
+                # the dedicated test below keeps that caller contract.
+                continue
+            assert "participantsVisible" in span, (
+                f"{path.name}: {name} reads raw registrations without a visibility gate"
+            )
+
+
+def test_worker_sweeps_every_storage_kind() -> None:
+    worker = read(ROOT / "plus" / "apps" / "worker" / "src" / "worker.ts")
+    for sweep in ("sweepCoverOrphans", "sweepArchiveOrphans", "sweepStaleMaterialStaging"):
+        assert sweep in worker, f"the worker GC loop must run {sweep}"
+    assert "stopStorageGc" in worker or "clearInterval" in worker, (
+        "the storage GC loop must be drainable on shutdown"
+    )
+
+
+def test_every_cursor_advance_is_monotonic() -> None:
+    for path in source_files(DB):
+        text = read(path)
+        for match in re.finditer(r"export async function (advance\w*Cursor)", text):
+            span = function_span(text, match.group(0))
+            assert "greatest(" in span or "reconciled_through <" in span, (
+                f"{path.name}: {match.group(1)} can move a cursor backwards"
+            )
+
+
+def test_every_totp_session_path_consumes_a_step() -> None:
+    for path in source_files(RUNTIME):
+        if path.name == "totp.ts":
+            continue  # the verifier itself does not own a session
+        text = read(path)
+        for match in re.finditer(r"verifyTotp\(", text):
+            span = enclosing_export(text, match.start())
+            name_match = re.search(r"export async function (\w+)", span)
+            name = name_match.group(1) if name_match else ""
+            if name == "confirmMfaEnrollment":
+                # Enrollment confirmation is already authenticated and is not
+                # a login path; the code proves possession, not a new session.
+                continue
+            assert "consumeMfaStep(" in span, (
+                f"{path.name}: {name or 'a TOTP path'} verifies a code without "
+                "consuming its step"
+            )
 
 
 def test_public_program_has_no_raw_registration_fallback() -> None:
@@ -146,15 +254,20 @@ def test_totp_verifiers_consume_a_step() -> None:
 
 
 def test_session_creating_routes_check_origin() -> None:
-    text = read(AUTH_ROUTE)
-    matches = list(ROUTE_CALL.finditer(text))
-    assert matches
+    routes = ROOT / "plus" / "apps" / "api" / "src" / "routes"
     offenders: list[str] = []
-    for index, match in enumerate(matches):
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-        block = text[match.start():end]
-        if "setSessionCookies(" in block and "requireSameOrigin(request)" not in block:
-            offenders.append(text[match.start():match.start() + 80].splitlines()[0])
+    saw_session_route = False
+    for path in sorted(routes.glob("*.ts")):
+        text = read(path)
+        matches = list(ROUTE_CALL.finditer(text))
+        for index, match in enumerate(matches):
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+            block = text[match.start():end]
+            if "setSessionCookies(" in block:
+                saw_session_route = True
+                if "requireSameOrigin(request)" not in block:
+                    offenders.append(f"{path.name}: {block.splitlines()[0]}")
+    assert saw_session_route, "setSessionCookies routes disappeared; check the route scanner"
     assert not offenders, (
         "every route that sets a session cookie must check the login Origin: "
         f"{offenders}"
