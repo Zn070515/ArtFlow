@@ -5,6 +5,7 @@ import {
   applyTieDecision,
   computeRanking,
   normalizeScoreSubmission,
+  weightedScoreTotal,
 } from "../src/index.js";
 
 const rubric = {
@@ -86,6 +87,14 @@ it("keeps other unresolved tie groups on hold after one tie decision", () => {
     expect.objectContaining({ total: "88.00", contestants: ["c", "d"] }),
   ]);
   expect(decided.rows.map((item) => item.contestantId)).toEqual(["b", "a", "c", "d"]);
+});
+
+it("combines round weights and an audience-vote share into one total", () => {
+  expect(weightedScoreTotal([
+    { value: "88.50", weight: 0.6 },
+    { value: "92.00", weight: 0.3 },
+    { value: "70.00", weight: 0.1 },
+  ])).toBe("87.70");
 });
 
 it("rejects a score outside the frozen criterion range", () => {

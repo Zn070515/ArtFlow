@@ -72,11 +72,15 @@ export async function fetchMyRegistration(activityId: string): Promise<Registrat
   }
 }
 
-export function startRegistration(activityId: string, commandId: string): Promise<RegistrationState> {
+export function startRegistration(
+  activityId: string,
+  commandId: string,
+  participantId?: string,
+): Promise<RegistrationState> {
   return apiFetch<RegistrationState>(`/api/activities/${activityId}/registrations`, {
     method: "POST",
     headers: { "idempotency-key": commandId },
-    body: "{}",
+    body: JSON.stringify(participantId === undefined ? {} : { participantId }),
   });
 }
 

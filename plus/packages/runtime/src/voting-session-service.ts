@@ -5,12 +5,14 @@ import {
   getActivityForUpdate,
   getTicketAccessSessionForUpdate,
   getTicketForUpdate,
+  getRosterForUpdate,
   getVoteSession,
   getVoteSessionForUpdate,
   insertBallot,
   insertVoteOptions,
   insertVoteRecords,
   insertVoteSession,
+  listApprovedParticipantIds,
   listVoteOptions,
   readValidVoteTally,
   updateVoteSessionStatus,
@@ -70,6 +72,21 @@ export async function openVoteSession(
     const candidateIds = [...new Set(input.candidateIds.map((candidate) => candidate.trim()).filter(Boolean))];
     if (candidateIds.length === 0) throw new DomainError("INVALID_INPUT", "A voting session needs at least one candidate.");
     if (candidateIds.length !== input.candidateIds.length) throw new DomainError("INVALID_INPUT", "Candidate ids must be non-empty and unique.");
+    // A score-component ballot feeds a round total, so its candidates must be
+    // real contestants. Popularity votes may name anything (shows, booths).
+    if (artifact.purpose === "score_component") {
+      const roster = await getRosterForUpdate(trx, activity.id);
+      if (roster.status === "final") {
+        const approved = new Set(await listApprovedParticipantIds(trx, activity.id));
+        const unknown = candidateIds.filter((candidate) => !approved.has(candidate));
+        if (unknown.length > 0) {
+          throw new DomainError(
+            "CANDIDATE_NOT_IN_ROSTER",
+            `Score-component candidates must be on the final roster: ${unknown.join(", ")}.`,
+          );
+        }
+      }
+    }
     const voteSession: StoredVoteSession = {
       id: input.sessionId,
       activityId: input.activityId,

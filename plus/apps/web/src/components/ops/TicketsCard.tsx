@@ -14,6 +14,7 @@ import { apiErrorText } from "../ui/apiError.js";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
 import { Input } from "../ui/Input.js";
+import { Textarea } from "../ui/Textarea.js";
 
 const TICKET_TONES: Readonly<Record<TicketView["state"], BadgeTone>> = {
   issued: "info",
@@ -43,6 +44,7 @@ export function TicketsCard({
   const queryClient = useQueryClient();
   const [reason, setReason] = useState("");
   const [issued, setIssued] = useState<IssuedTicket | undefined>();
+  const [issueCount, setIssueCount] = useState("1");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [credentialCopyState, setCredentialCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const state = useQuery({
@@ -87,7 +89,11 @@ export function TicketsCard({
     window.setTimeout(() => setCopyState("idle"), 2000);
   }
   const issue = useMutation({
-    mutationFn: () => issueTicket(activityId, crypto.randomUUID()),
+    mutationFn: () => issueTicket(
+      activityId,
+      crypto.randomUUID(),
+      Math.min(500, Math.max(1, Number(issueCount) || 1)),
+    ),
     onSuccess: (result) => {
       setIssued(result);
       refresh();
@@ -144,6 +150,14 @@ export function TicketsCard({
       </div>
       {canManage ? (
         <div className="task-actions">
+          <Input
+            label="签发数量"
+            type="number"
+            min={1}
+            max={500}
+            value={issueCount}
+            onChange={(event) => setIssueCount(event.target.value)}
+          />
           <Button variant="primary" disabled={issue.isPending} onClick={() => issue.mutate()}>
             签发新票据
           </Button>
@@ -155,6 +169,17 @@ export function TicketsCard({
             请立即记录：{issued.ticket.publicCode} · 凭证版本 {issued.ticket.credentialVersion}
           </p>
           <code className="ticket-credential__value">{issued.credential}</code>
+          {(issued.tickets?.length ?? 0) > 1 ? (
+            <Textarea
+              label={`本批 ${issued.tickets?.length} 张（公共码 · 凭证）`}
+              rows={6}
+              readOnly
+              value={(issued.tickets ?? [])
+                .map((item) => `${item.ticket.publicCode} · ${item.credential ?? ""}`)
+                .join("\n")}
+              onChange={() => undefined}
+            />
+          ) : null}
           <div className="task-actions">
             <Button variant="secondary" size="sm" onClick={() => void copyEntryLink(issued.credential)}>
               复制入场链接

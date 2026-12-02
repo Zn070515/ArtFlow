@@ -168,6 +168,11 @@ export function TasksCard({ activityId, canManage }: { readonly activityId: stri
       )}
       {canManage ? (
         <div className="task-command-fields">
+          {reason.trim() === "" ? (
+            <p className="ui-card__description">
+              完成、阻塞或重新打开之前，先在下方填写「操作说明」。
+            </p>
+          ) : null}
           <Input label="负责人" value={assignee} onChange={(event) => setAssignee(event.target.value)} placeholder="actor id（可留空取消分配）" />
           <Input label="截止时间" type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} />
           <Input label="操作说明" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="阻塞、完成或重新打开时必填" />

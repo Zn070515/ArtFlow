@@ -46,6 +46,7 @@ export function ResultActions({
 }) {
   const queryClient = useQueryClient();
   const [note, setNote] = useState("");
+  const [awardNames, setAwardNames] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<string | null>(null);
   const [confirmedRevision, setConfirmedRevision] = useState<number | undefined>();
   const [confirmAction, setConfirmAction] = useState<"close" | "archive" | "unarchive" | null>(null);
@@ -98,7 +99,13 @@ export function ResultActions({
   const confirm = useMutation({
     mutationFn: () => {
       if (stageKey === undefined || candidate === null) throw new Error("没有可确认的赛果候选。");
-      return confirmPodiumResult(activityId, stageKey, candidate);
+      const awards = candidate.placements
+        .map((placement) => ({
+          award: (awardNames[placement.contestantId] ?? "").trim(),
+          contestantId: placement.contestantId,
+        }))
+        .filter((award) => award.award !== "");
+      return confirmPodiumResult(activityId, stageKey, candidate, awards);
     },
     onSuccess: (result) => {
       setConfirmedRevision(result.candidateRevision);
@@ -182,6 +189,22 @@ export function ResultActions({
           </ol>
         </>
       )}
+      {candidate?.status === "candidate" ? (
+        <div className="editor-row">
+          {candidate.placements.map((placement) => (
+            <Input
+              key={placement.contestantId}
+              label={`第 ${placement.place} 名奖项`}
+              value={awardNames[placement.contestantId] ?? ""}
+              placeholder="冠军 / 亚军 / 季军 / 十佳，留空不设奖"
+              onChange={(event) => setAwardNames((current) => ({
+                ...current,
+                [placement.contestantId]: event.target.value,
+              }))}
+            />
+          ))}
+        </div>
+      ) : null}
       <div className="task-actions">
         <Button variant="secondary" disabled={busy || !formal || roundIds.length === 0} onClick={() => recompute.mutate()}>
           生成领奖候选

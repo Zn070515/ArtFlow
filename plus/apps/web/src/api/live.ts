@@ -21,13 +21,22 @@ export interface LiveRubricCriterion {
   readonly minimum?: number;
 }
 
+export interface LiveRankingComponent {
+  readonly source: "own" | "round" | "vote";
+  readonly roundKey?: string;
+  readonly weight: number;
+}
+
 export interface LiveRoundConfig {
   readonly key: string;
+  readonly label?: string;
   readonly judgeCount: number;
   readonly minimumJudges: number;
   readonly completion: string;
   readonly advanceCount: number;
   readonly scoringMethod: string;
+  readonly advanceMode?: "auto" | "manual";
+  readonly ranking?: readonly LiveRankingComponent[];
 }
 
 export interface LiveConfig {
@@ -323,13 +332,20 @@ export function resetRehearsal(
   });
 }
 
-export function resolveRound(activityId: string, roundKey: string): Promise<LiveRanking> {
+export function resolveRound(
+  activityId: string,
+  roundKey: string,
+  voteSessionId?: string,
+): Promise<LiveRanking> {
   return apiFetch<LiveRanking>(
     `/api/activities/${activityId}/competition/rounds/${roundKey}/resolve`,
     {
       method: "POST",
       headers: commandHeaders(crypto.randomUUID()),
-      body: JSON.stringify({ scope: JUDGING_SCOPE }),
+      body: JSON.stringify({
+        scope: JUDGING_SCOPE,
+        ...(voteSessionId === undefined ? {} : { voteSessionId }),
+      }),
     },
   );
 }
@@ -490,13 +506,18 @@ export function finalizeAdvancement(
   activityId: string,
   roundKey: string,
   expectedRankingRevision: number,
+  advancedContestantIds?: readonly string[],
 ): Promise<unknown> {
   return apiFetch(
     `/api/activities/${activityId}/competition/rounds/${roundKey}/advancement/finalize`,
     {
       method: "POST",
       headers: commandHeaders(crypto.randomUUID()),
-      body: JSON.stringify({ scope: JUDGING_SCOPE, expectedRankingRevision }),
+      body: JSON.stringify({
+        scope: JUDGING_SCOPE,
+        expectedRankingRevision,
+        ...(advancedContestantIds === undefined ? {} : { advancedContestantIds }),
+      }),
     },
   );
 }

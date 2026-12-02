@@ -51,6 +51,121 @@ it("rejects a round whose minimum judge count exceeds its panel size", () => {
   });
 });
 
+it("preserves declaration order and compiles weighted ranking components", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({
+    nodes: [
+      { key: "roster", type: "roster" },
+      { key: "z_prelim", type: "round" },
+      { key: "a_final", type: "round" },
+      { key: "result", type: "output" },
+    ],
+    edges: [
+      { from: "roster", to: "z_prelim" },
+      { from: "z_prelim", to: "a_final" },
+      { from: "a_final", to: "result" },
+    ],
+    rounds: [
+      { key: "z_prelim", minimumJudges: 1, judgeCount: 3, completion: "minimum_valid", advanceCount: 5 },
+      {
+        key: "a_final",
+        label: "决赛",
+        minimumJudges: 1,
+        judgeCount: 3,
+        completion: "minimum_valid",
+        ranking: [
+          { source: "own", weight: 0.6 },
+          { source: "round", roundKey: "z_prelim", weight: 0.3 },
+          { source: "vote", weight: 0.1 },
+        ],
+      },
+    ],
+  }));
+
+  expect(result).toMatchObject({ ok: true });
+  if (!result.ok) return;
+  const artifact = result.artifact as {
+    readonly rounds: readonly { readonly key: string; readonly label?: string; readonly advanceMode?: string; readonly ranking?: unknown }[];
+  };
+  expect(artifact.rounds.map((round) => round.key)).toEqual(["z_prelim", "a_final"]);
+  expect(artifact.rounds[1]).toMatchObject({
+    label: "决赛",
+    advanceMode: "auto",
+    ranking: [
+      { source: "own", weight: 0.6 },
+      { source: "round", roundKey: "z_prelim", weight: 0.3 },
+      { source: "vote", weight: 0.1 },
+    ],
+  });
+});
+
+it("rejects ranking weights that do not sum to one", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({
+    rounds: [{
+      key: "final",
+      minimumJudges: 1,
+      judgeCount: 3,
+      completion: "minimum_valid",
+      ranking: [{ source: "own", weight: 0.6 }, { source: "vote", weight: 0.2 }],
+    }],
+  }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([expect.objectContaining({ code: "RANKING_WEIGHT_SUM" })]),
+  });
+});
+
+it("rejects an unknown round field instead of silently keeping it", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({
+    rounds: [{
+      key: "final",
+      minimumJudges: 1,
+      judgeCount: 3,
+      completion: "minimum_valid",
+      weight: 0.6,
+    }],
+  }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([expect.objectContaining({ code: "UNKNOWN_ROUND_FIELD" })]),
+  });
+});
+
+it("rejects a ranking that references a later round", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({
+    nodes: [
+      { key: "roster", type: "roster" },
+      { key: "early", type: "round" },
+      { key: "late", type: "round" },
+      { key: "result", type: "output" },
+    ],
+    edges: [
+      { from: "roster", to: "early" },
+      { from: "early", to: "late" },
+      { from: "late", to: "result" },
+    ],
+    rounds: [
+      {
+        key: "early",
+        minimumJudges: 1,
+        judgeCount: 3,
+        completion: "minimum_valid",
+        ranking: [
+          { source: "own", weight: 0.5 },
+          { source: "round", roundKey: "late", weight: 0.5 },
+        ],
+      },
+      { key: "late", minimumJudges: 1, judgeCount: 3, completion: "minimum_valid" },
+    ],
+  }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([expect.objectContaining({ code: "RANKING_ROUND_UNKNOWN" })]),
+  });
+});
+
 it("keeps the empty competition definition compilable", () => {
   const result = compileCompetitionDefinition(createCompetitionDefinition(
     [

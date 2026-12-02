@@ -189,7 +189,12 @@ export function registerVotingRoutes(ctx: ApiContext): void {
     async (request, reply) => {
       const commandId = requireIdempotency(request);
       const { id } = request.params as { id: string };
-      const outcome = await issueTicket(db, await requestDeps(request), { commandId, activityId: id });
+      const body = (request.body ?? {}) as { count?: number };
+      const outcome = await issueTicket(db, await requestDeps(request), {
+        commandId,
+        activityId: id,
+        ...(typeof body.count === "number" ? { count: body.count } : {}),
+      });
       reply.header("cache-control", "no-store");
       return reply.status(outcome.status).send(outcome.body);
     },
