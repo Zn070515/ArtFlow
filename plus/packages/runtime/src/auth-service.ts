@@ -238,7 +238,10 @@ export async function disableMfa(
   if (account === null || !account.active || !(await verifyPassword(input.password, account.passwordDigest))) {
     throw new DomainError("UNAUTHENTICATED", "Invalid credentials.");
   }
-  if (account.mfaSecret === undefined || !verifyTotp(account.mfaSecret, input.code, now.getTime())) {
+  const step = account.mfaSecret === undefined
+    ? null
+    : verifyTotpStep(account.mfaSecret, input.code, now.getTime());
+  if (step === null || !(await consumeMfaStep(db, account.username, step))) {
     throw new DomainError("MFA_INVALID", "The verification code is invalid.");
   }
   await setLocalAccountMfa(db, account.username, null, false);

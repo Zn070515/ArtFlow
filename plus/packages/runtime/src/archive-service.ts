@@ -41,7 +41,7 @@ import {
   unarchiveActivity as unarchiveActivityDomain,
 } from "@artflow-plus/domain";
 import type { Activity, ArchiveSummary, RuntimeEvent } from "@artflow-plus/domain";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 
 import { buildArchivePackage } from "./archive-package.js";
 import type { ArchiveStorage, StoredArchiveFile } from "./archive-storage.js";
@@ -232,12 +232,17 @@ export async function archiveActivity(
       // Commit the intent outside the command transaction so a crash after
       // the object write leaves a reclaimable row instead of a silent orphan.
       const archiveKey = `${activity.id}/v${version}.zip`;
+      // Serialize with the GC: while this transaction is alive the sweeper
+      // cannot delete a zip that is about to become referenced.
+      await sql`select pg_advisory_xact_lock(hashtextextended(${archiveKey}, 0))`.execute(trx);
       intentId = `archive-orphan-${randomUUID()}`;
       await insertArchiveOrphan(db, {
         id: intentId,
         activityId: activity.id,
         storageKey: archiveKey,
-        createdAt: archivedAt,
+        // Fresh timestamp: the build above can take longer than the GC
+        // retention, and the intent must not be born expired.
+        createdAt: deps.now(),
       });
       written = await storage.put(archiveKey, built.bytes);
       await demoteCurrentArchivePackages(trx, activity.id);
@@ -491,25 +496,30 @@ export async function sweepArchiveOrphans(
     dueBefore,
     Math.min(Math.max(options.limit ?? 100, 1), 500),
   );
-  let removed = 0;
-  let failed = 0;
-  for (const row of rows) {
-    if (await isArchiveKeyReferenced(db, row.storageKey)) {
-      await deleteArchiveOrphan(db, row.id).catch(() => undefined);
-      continue;
+  return db.transaction().execute(async (trx) => {
+    let removed = 0;
+    let failed = 0;
+    for (const row of rows) {
+      // The archive command holds this lock from before the object write until
+      // commit; after it commits the key is referenced and must be kept.
+      await sql`select pg_advisory_xact_lock(hashtextextended(${row.storageKey}, 0))`.execute(trx);
+      if (await isArchiveKeyReferenced(trx, row.storageKey)) {
+        await deleteArchiveOrphan(trx, row.id).catch(() => undefined);
+        continue;
+      }
+      try {
+        await storage.remove(row.storageKey);
+        await deleteArchiveOrphan(trx, row.id);
+        removed += 1;
+      } catch (error) {
+        await recordArchiveOrphanFailure(
+          trx,
+          row.id,
+          error instanceof Error ? error.message : String(error),
+        );
+        failed += 1;
+      }
     }
-    try {
-      await storage.remove(row.storageKey);
-      await deleteArchiveOrphan(db, row.id);
-      removed += 1;
-    } catch (error) {
-      await recordArchiveOrphanFailure(
-        db,
-        row.id,
-        error instanceof Error ? error.message : String(error),
-      );
-      failed += 1;
-    }
-  }
-  return { removed, failed };
+    return { removed, failed };
+  });
 }

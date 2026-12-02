@@ -22,12 +22,17 @@ function requireSameOrigin(request: FastifyRequest): void {
   }
   const configured = (process.env.ARTFLOW_PLUS_APP_BASE_URL ?? "").trim().replace(/\/+$/, "");
   if (configured !== "") {
+    let configuredOrigin: string | null = null;
     try {
-      if (originUrl.origin === new URL(configured).origin) return;
+      configuredOrigin = new URL(configured).origin;
     } catch {
-      // A malformed deployment URL falls through to the Host comparison.
+      configuredOrigin = null;
     }
-    throw new DomainError("CSRF_INVALID", "Cross-origin login is not allowed.");
+    if (configuredOrigin !== null) {
+      if (originUrl.origin === configuredOrigin) return;
+      throw new DomainError("CSRF_INVALID", "Cross-origin login is not allowed.");
+    }
+    // A malformed deployment URL falls through to the Host comparison.
   }
   const forwarded = request.headers["x-forwarded-host"];
   const host = (Array.isArray(forwarded) ? forwarded[0] : forwarded) ?? request.host;
@@ -153,6 +158,7 @@ export function registerAuthRoutes(ctx: ApiContext): void {
     "/api/auth/claim-invite",
     { schema: { body: ClaimInviteBodySchema } },
     async (request, reply) => {
+      requireSameOrigin(request);
       await requirePublicRateLimit(request, "invite-claim", 5);
       const body = request.body as { token: string; password: string };
       const result = await claimInvite(db, body);
@@ -177,6 +183,7 @@ export function registerAuthRoutes(ctx: ApiContext): void {
       },
     },
     async (request, reply) => {
+      requireSameOrigin(request);
       await requirePublicRateLimit(request, "auth-mfa", 10);
       const body = request.body as { challenge: string; code: string };
       const result = await completeMfaLogin(db, body);

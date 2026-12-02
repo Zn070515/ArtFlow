@@ -80,20 +80,23 @@ jobs:
           # matches the reported location fails the build and must be reviewed.
           allowed = {
               # HMAC seals opaque values; passwords use scrypt in hashPassword().
-              "js/insufficient-password-hash:plus/packages/runtime/src/auth-service.ts:39",
+              "js/insufficient-password-hash:plus/packages/runtime/src/auth-service.ts:40",
+              # Session tokens are random bearer secrets, not passwords; the
+              # digest is for at-rest storage and lookup only.
+              "js/insufficient-password-hash:plus/packages/db/src/auth-repository.ts:11",
               # requirePublicRateLimit enforces the route budget; the rule does
               # not recognize the project's custom limiter.
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:46",
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:70",
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:146",
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:248",
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:262",
+              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:82",
+              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:107",
+              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:185",
+              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:288",
+              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:302",
               "js/missing-rate-limiting:plus/apps/api/src/routes/public.ts:138",
               # The public cover route calls requirePublicRateLimit as well.
               "js/missing-rate-limiting:plus/apps/api/src/routes/public.ts:324",
               # Anchored trim/validation regexes over bounded input.
-              "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts:62",
-              "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts:382",
+              "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts:63",
+              "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts:390",
               "js/polynomial-redos:plus/packages/runtime/src/oidc-service.ts:34",
               "js/polynomial-redos:plus/packages/runtime/src/s3-storage.ts:25",
               "js/polynomial-redos:plus/packages/runtime/src/totp.ts:24",

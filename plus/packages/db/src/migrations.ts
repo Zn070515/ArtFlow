@@ -51,6 +51,7 @@ import { migration as m0047_notification_reconcile } from "./migrations/0047_not
 import { migration as m0048_session_token_digest } from "./migrations/0048_session_token_digest.js";
 import { migration as m0049_mfa_last_step } from "./migrations/0049_mfa_last_step.js";
 import { migration as m0050_archive_orphan } from "./migrations/0050_archive_orphan.js";
+import { migration as m0051_audit_indexes } from "./migrations/0051_audit_indexes.js";
 
 import type { Database } from "./types.js";
 
@@ -105,6 +106,7 @@ const migrations: Record<string, Migration> = {
   "0048_session_token_digest": m0048_session_token_digest,
   "0049_mfa_last_step": m0049_mfa_last_step,
   "0050_archive_orphan": m0050_archive_orphan,
+  "0051_audit_indexes": m0051_audit_indexes,
 };
 
 /** Every migration this binary knows about, in application order. */
