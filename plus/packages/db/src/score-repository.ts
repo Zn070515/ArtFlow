@@ -59,6 +59,21 @@ export interface StoredScoreCorrection {
   readonly revision: number;
 }
 
+/**
+ * One upstream input a weighted ranking consumed. Stored with the snapshot so
+ * later commands can prove the input has not moved since the ranking was built.
+ */
+export type RankingDependency =
+  | { readonly kind: "own"; readonly panelId: string; readonly inputFingerprint: string }
+  | {
+      readonly kind: "round";
+      readonly roundId: string;
+      readonly revision: number;
+      readonly scoreVersion: number;
+      readonly inputFingerprint: string;
+    }
+  | { readonly kind: "vote"; readonly sessionId: string; readonly totalBallots: number };
+
 export interface StoredRankingSnapshot {
   readonly id: string;
   readonly activityId: string;
@@ -69,6 +84,7 @@ export interface StoredRankingSnapshot {
   readonly status: RankingStatus;
   readonly rows: readonly unknown[];
   readonly tieGroups: readonly unknown[];
+  readonly dependencies: readonly RankingDependency[];
   readonly revision: number;
 }
 
@@ -185,6 +201,7 @@ function ranking(row: Selectable<RankingSnapshotRow>): StoredRankingSnapshot {
     status: row.status as RankingStatus,
     rows: arrayValue(row.rows),
     tieGroups: arrayValue(row.tie_groups),
+    dependencies: arrayValue(row.dependencies) as readonly RankingDependency[],
     revision: row.revision,
   };
 }
@@ -520,6 +537,7 @@ export async function insertRankingSnapshot(db: Kysely<Database>, value: StoredR
     status: value.status,
     rows: JSON.stringify(value.rows),
     tie_groups: JSON.stringify(value.tieGroups),
+    dependencies: JSON.stringify(value.dependencies),
     revision: value.revision,
     created_at: new Date(),
   }).execute();

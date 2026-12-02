@@ -1,5 +1,6 @@
 import type {
   Database,
+  RankingDependency,
   StoredAdvancementDecision,
   StoredPodiumCandidate,
   StoredRankingSnapshot,
@@ -40,11 +41,13 @@ import {
   decimalValue,
   DomainError,
   roundRankingComponents,
-  weightedScoreTotal,
+  rubricScoreMaximum,
+  weightedPercentageTotal,
 } from "@artflow-plus/domain";
 import type {
   CompetitionRankingComponent,
   CompetitionRoundDefinition,
+  CompiledCompetitionArtifact,
 } from "@artflow-plus/domain";
 import type { Kysely } from "kysely";
 
@@ -130,7 +133,10 @@ async function ownScoreInput(
 interface ComponentValues {
   readonly component: CompetitionRankingComponent;
   readonly values: ReadonlyMap<string, string>;
+  /** The source's own maximum, used to normalize it to a percentage. */
+  readonly maximum: string;
   readonly fingerprint: Readonly<Record<string, unknown>>;
+  readonly dependency: RankingDependency;
 }
 
 async function componentValues(
@@ -141,12 +147,16 @@ async function componentValues(
   own: { readonly panelId: string; readonly rows: readonly ScoreRow[]; readonly inputFingerprint: string },
   component: CompetitionRankingComponent,
   voteSessionId: string | undefined,
+  rubricMaximum: string,
+  roundDefinitions: ReadonlyMap<string, CompetitionRoundDefinition>,
 ): Promise<ComponentValues> {
   if (component.source === "own") {
     return {
       component,
       values: new Map(own.rows.map((row) => [row.contestantId, row.total])),
+      maximum: rubricMaximum,
       fingerprint: { kind: "own", panelId: own.panelId, pair: own.inputFingerprint },
+      dependency: { kind: "own", panelId: own.panelId, inputFingerprint: own.inputFingerprint },
     };
   }
   if (component.source === "round") {
@@ -154,6 +164,12 @@ async function componentValues(
     const prior = await getRoundByKeyForUpdate(trx, activity.id, roundKey);
     if (prior === null) {
       throw new DomainError("RANKING_ROUND_NOT_RESOLVED", `Round ${roundKey} has not been prepared.`);
+    }
+    if (prior.releaseVersion !== round.releaseVersion) {
+      throw new DomainError(
+        "SOURCE_RELEASE_MISMATCH",
+        `Round ${roundKey} belongs to a different definition release than this round.`,
+      );
     }
     const snapshot = await getCurrentRankingSnapshot(trx, prior.id, mode);
     if (snapshot === null) {
@@ -165,15 +181,29 @@ async function componentValues(
     if (snapshot.status !== "ready") {
       throw new DomainError("RANKING_ROUND_TIED", `Round ${roundKey} still has unresolved ties.`);
     }
+    const priorDefinition = roundDefinitions.get(roundKey);
+    if (priorDefinition === undefined) {
+      throw new DomainError("RELEASE_SNAPSHOT_INCOMPLETE", `Round ${roundKey} is missing from the frozen definition.`);
+    }
+    const priorComponents = roundRankingComponents(priorDefinition);
+    const priorIsWeighted = !(priorComponents.length === 1 && priorComponents[0]?.source === "own" && priorComponents[0].weight === 1);
     return {
       component,
       values: new Map((snapshot.rows as readonly ScoreRow[]).map((row) => [row.contestantId, row.total])),
+      maximum: priorIsWeighted ? "100" : rubricMaximum,
       fingerprint: {
         kind: "round",
         roundId: prior.id,
         revision: snapshot.revision,
         scoreVersion: snapshot.sourceScoreVersion,
         pair: snapshot.inputFingerprint,
+      },
+      dependency: {
+        kind: "round",
+        roundId: prior.id,
+        revision: snapshot.revision,
+        scoreVersion: snapshot.sourceScoreVersion,
+        inputFingerprint: snapshot.inputFingerprint,
       },
     };
   }
@@ -192,6 +222,12 @@ async function componentValues(
   if (voteSession.mode !== mode) {
     throw new DomainError("VOTE_SESSION_MODE", "The voting session belongs to another execution mode.");
   }
+  if (voteSession.definitionVersion !== round.releaseVersion) {
+    throw new DomainError(
+      "SOURCE_RELEASE_MISMATCH",
+      "The voting session was opened by a different definition release than this round.",
+    );
+  }
   if (voteSession.status !== "closed") {
     throw new DomainError("VOTE_SESSION_NOT_OPEN", "Only a closed voting session can be counted.");
   }
@@ -209,12 +245,14 @@ async function componentValues(
     values: new Map(
       options.map((option) => [option.candidateId.trim(), scores[option.id] ?? "0"]),
     ),
+    maximum: String(voteSession.scoringRule.scale),
     fingerprint: {
       kind: "vote",
       sessionId: voteSession.id,
       revision: voteSession.revision,
       totalBallots: tally.totalBallots,
     },
+    dependency: { kind: "vote", sessionId: voteSession.id, totalBallots: tally.totalBallots },
   };
 }
 
@@ -224,16 +262,27 @@ async function rankingInput(
   round: StoredRound,
   mode: ExecutionMode,
   config: CompetitionRoundDefinition,
+  artifact: CompiledCompetitionArtifact,
   voteSessionId: string | undefined,
-): Promise<{ readonly panelId: string; readonly rows: readonly ScoreRow[]; readonly inputFingerprint: string }> {
+): Promise<{
+  readonly panelId: string;
+  readonly rows: readonly ScoreRow[];
+  readonly inputFingerprint: string;
+  readonly dependencies: readonly RankingDependency[];
+}> {
   const own = await ownScoreInput(trx, activity, round, mode);
   const components = roundRankingComponents(config);
   if (components.length === 1 && components[0]?.source === "own" && components[0].weight === 1) {
-    return own;
+    return {
+      ...own,
+      dependencies: [{ kind: "own", panelId: own.panelId, inputFingerprint: own.inputFingerprint }],
+    };
   }
+  const rubricMaximum = rubricScoreMaximum(artifact.rubric);
+  const roundDefinitions = new Map(artifact.rounds.map((definition) => [definition.key, definition]));
   const resolved: ComponentValues[] = [];
   for (const component of components) {
-    resolved.push(await componentValues(trx, activity, round, mode, own, component, voteSessionId));
+    resolved.push(await componentValues(trx, activity, round, mode, own, component, voteSessionId, rubricMaximum, roundDefinitions));
   }
   const rows: ScoreRow[] = own.rows.map((row) => {
     const parts = resolved.map((item) => {
@@ -244,11 +293,11 @@ async function rankingInput(
           `Candidate ${row.contestantId} has no ${item.component.source} score for round ${round.roundKey}.`,
         );
       }
-      return { value, weight: item.component.weight };
+      return { value, weight: item.component.weight, maximum: item.maximum };
     });
     return {
       contestantId: row.contestantId,
-      total: weightedScoreTotal(parts),
+      total: weightedPercentageTotal(parts),
       judgeCount: row.judgeCount,
     };
   });
@@ -259,7 +308,37 @@ async function rankingInput(
       own: own.inputFingerprint,
       components: resolved.map((item) => item.fingerprint),
     }),
+    dependencies: resolved.map((item) => item.dependency),
   };
+}
+
+/**
+ * A ranking is only consumable while every upstream input still matches the
+ * revision it was built from. The round's own facts are covered by
+ * `sourceScoreVersion`; prior rounds and vote tallies are not.
+ */
+export async function rankingDependenciesCurrent(
+  trx: Kysely<Database>,
+  snapshot: StoredRankingSnapshot,
+  mode: ExecutionMode,
+): Promise<boolean> {
+  for (const dependency of snapshot.dependencies) {
+    if (dependency.kind === "round") {
+      const prior = await getRoundForUpdate(trx, dependency.roundId);
+      if (prior === null) return false;
+      if (prior.scoreVersion !== dependency.scoreVersion) return false;
+      const current = await getCurrentRankingSnapshot(trx, dependency.roundId, mode);
+      if (current === null) return false;
+      if (current.sourceScoreVersion !== dependency.scoreVersion) return false;
+      if (current.inputFingerprint !== dependency.inputFingerprint) return false;
+    } else if (dependency.kind === "vote") {
+      const session = await getVoteSession(trx, dependency.sessionId);
+      if (session === null || session.status !== "closed") return false;
+      const tally = await getClosedVoteScores(trx, dependency.sessionId);
+      if (tally.totalBallots !== dependency.totalBallots) return false;
+    }
+  }
+  return true;
 }
 
 function rankingFromSnapshot(snapshot: StoredRankingSnapshot): RankingResult {
@@ -313,8 +392,9 @@ export async function resolveRound(
     if (roundRow.activityId !== activity.id) throw new DomainError("CROSS_ACTIVITY", "The round belongs to another activity.");
     await requireNoFormalFacts(trx, roundRow.id, session.mode);
     const round = requireRound(roundRow, activity.id);
-    const config = roundConfig(requireCompetitionArtifact(activity, release), round.roundKey);
-    const resolved = await rankingInput(trx, activity, round, session.mode, config, input.voteSessionId);
+    const artifact = requireCompetitionArtifact(activity, release);
+    const config = roundConfig(artifact, round.roundKey);
+    const resolved = await rankingInput(trx, activity, round, session.mode, config, artifact, input.voteSessionId);
     const ranking = computeRanking({ rows: resolved.rows, tiePolicy: "review" });
     const current = await getCurrentRankingSnapshot(trx, round.id, session.mode);
     const snapshot: StoredRankingSnapshot = {
@@ -327,6 +407,7 @@ export async function resolveRound(
       status: ranking.status,
       rows: ranking.rows,
       tieGroups: decorateTieGroups(ranking.tieGroups),
+      dependencies: resolved.dependencies,
       revision: (current?.revision ?? 0) + 1,
     };
     await insertRankingSnapshot(trx, snapshot);
@@ -388,6 +469,12 @@ export async function finalizeAdvancement(
     if (rankingSnapshot === null) throw new DomainError("NOT_FOUND", "The round has no ranking snapshot.");
     if (rankingSnapshot.sourceScoreVersion !== round.scoreVersion) {
       throw new DomainError("STALE_RESOLUTION_INPUT", "The ranking is stale; generate the ranking again before finalizing advancement.");
+    }
+    if (!(await rankingDependenciesCurrent(trx, rankingSnapshot, session.mode))) {
+      throw new DomainError(
+        "STALE_RESOLUTION_INPUT",
+        "An upstream round or vote changed after this ranking; generate the ranking again before finalizing advancement.",
+      );
     }
     if (rankingSnapshot.revision !== input.expectedRankingRevision) throw new DomainError("STALE_REVISION", "The ranking changed since it was read.");
     const ranking = rankingFromSnapshot(rankingSnapshot);
@@ -489,6 +576,12 @@ export async function recordTieDecision(
     }
     if (current.sourceScoreVersion !== round.scoreVersion) {
       throw new DomainError("STALE_RESOLUTION_INPUT", "The ranking is stale; generate the ranking again before deciding ties.");
+    }
+    if (!(await rankingDependenciesCurrent(trx, current, session.mode))) {
+      throw new DomainError(
+        "STALE_RESOLUTION_INPUT",
+        "An upstream round or vote changed after this ranking; generate the ranking again before deciding ties.",
+      );
     }
     const ranking = rankingFromSnapshot(current);
     const target = ranking.tieGroups.find((group) =>
@@ -636,12 +729,19 @@ export async function recomputePodiumCandidate(
         continue;
       }
       const ranking = await getCurrentRankingSnapshot(trx, round.id, session.mode);
-      const rankingReady = ranking !== null && ranking.sourceScoreVersion === round.scoreVersion;
+      let rankingReady = ranking !== null && ranking.sourceScoreVersion === round.scoreVersion;
+      let holdReason = ranking === null ? "missing" : "source-version-mismatch";
+      if (rankingReady && ranking !== null) {
+        if (!(await rankingDependenciesCurrent(trx, ranking, session.mode))) {
+          rankingReady = false;
+          holdReason = "upstream-changed";
+        }
+      }
       rounds.push({
         roundId: round.id,
         sourceScoreVersion: ranking?.sourceScoreVersion ?? round.scoreVersion,
         locked: round.state === "locked" && rankingReady,
-        ranking: !rankingReady ? { status: "hold", rows: [], tieGroups: [], inputFingerprint: ranking === null ? "missing" : "source-version-mismatch" } : rankingFromSnapshot(ranking),
+        ranking: rankingReady && ranking !== null ? rankingFromSnapshot(ranking) : { status: "hold", rows: [], tieGroups: [], inputFingerprint: holdReason },
       });
     }
     const candidate = buildPodiumCandidate({ requiredRoundIds, rounds });

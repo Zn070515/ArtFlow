@@ -38,6 +38,47 @@ it("compiles round, rubric, panel, completion, and tie policy into the release a
   });
 });
 
+it("reports a malformed ranking component instead of throwing", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({
+    rounds: [{
+      key: "final",
+      minimumJudges: 3,
+      judgeCount: 5,
+      completion: "minimum_valid",
+      ranking: [null],
+    }],
+  }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([
+      expect.objectContaining({ code: "RANKING_COMPONENT_INVALID" }),
+    ]),
+  });
+});
+
+it("reports a malformed node instead of throwing", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({ nodes: [null] }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([
+      expect.objectContaining({ code: "NODE_INVALID" }),
+    ]),
+  });
+});
+
+it("reports a malformed round instead of throwing", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({ rounds: [null] }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([
+      expect.objectContaining({ code: "ROUND_INVALID" }),
+    ]),
+  });
+});
+
 it("rejects a round whose minimum judge count exceeds its panel size", () => {
   const result = compileCompetitionDefinition(
     configuredDefinition({ rounds: [{ key: "final", minimumJudges: 3, judgeCount: 2 }] }),
@@ -112,6 +153,37 @@ it("rejects ranking weights that do not sum to one", () => {
   expect(result).toMatchObject({
     ok: false,
     issues: expect.arrayContaining([expect.objectContaining({ code: "RANKING_WEIGHT_SUM" })]),
+  });
+});
+
+it("reports a malformed rubric criterion instead of throwing", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({ rubric: { criteria: [null] } }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([
+      expect.objectContaining({ code: "CRITERION_INVALID" }),
+    ]),
+  });
+});
+
+it("rejects a weighted ranking without a positive rubric maximum", () => {
+  const result = compileCompetitionDefinition(configuredDefinition({
+    rubric: { criteria: [] },
+    rounds: [{
+      key: "final",
+      minimumJudges: 3,
+      judgeCount: 5,
+      completion: "minimum_valid",
+      ranking: [{ source: "own", weight: 0.5 }, { source: "vote", weight: 0.5 }],
+    }],
+  }));
+
+  expect(result).toMatchObject({
+    ok: false,
+    issues: expect.arrayContaining([
+      expect.objectContaining({ code: "RUBRIC_MAXIMUM_REQUIRED" }),
+    ]),
   });
 });
 

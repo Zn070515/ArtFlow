@@ -7,6 +7,7 @@ import {
   closeDb,
   createDb,
   insertPodiumCandidate,
+  insertRankingSnapshot,
   insertRelease,
   insertSession,
   migrate,
@@ -104,6 +105,19 @@ async function seed(): Promise<string> {
     scoring_method: "average",
     advance_count: 0,
   }).execute();
+  await insertRankingSnapshot(db, {
+    id: "ranking-round-final",
+    activityId,
+    roundId: "round-final",
+    mode: "formal",
+    sourceScoreVersion: 1,
+    inputFingerprint: "ranking-fp",
+    status: "ready",
+    rows: [],
+    tieGroups: [],
+    dependencies: [],
+    revision: 1,
+  });
   await insertRelease(db, {
     activityId,
     version: 1,

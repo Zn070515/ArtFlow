@@ -571,6 +571,7 @@ export interface RankingSnapshotRow {
   revision: ColumnType<number, number | undefined, number>;
   created_at: ColumnType<Date, Date | string | undefined, never>;
   mode: ColumnType<string, string | undefined, string>;
+  dependencies: ColumnType<unknown, string, string>;
 }
 
 export interface RateLimitBucketRow {

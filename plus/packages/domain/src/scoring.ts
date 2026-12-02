@@ -76,16 +76,37 @@ export function averageScore(values: readonly DecimalInput[], decimals = 2): Dec
   return total.dividedBy(values.length).toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP).toFixed(decimals);
 }
 
-/** A weighted composite total, e.g. round 1 at 30% + round 2 at 60% + vote at 10%. */
-export function weightedScoreTotal(
-  parts: readonly { readonly value: DecimalInput; readonly weight: number }[],
+/**
+ * The maximum a rubric can award: Σ criterion weight × criterion maximum.
+ * Judge totals are raw rubric points, which are not necessarily 100-based.
+ */
+export function rubricScoreMaximum(rubric: ScoringRubric): DecimalValue {
+  const total = rubric.criteria.reduce(
+    (sum, criterion) => sum.plus(new Decimal(criterion.weight).times(criterion.maximum)),
+    new Decimal(0),
+  );
+  return total.toFixed(6);
+}
+
+/**
+ * A weighted composite of differently scaled inputs, e.g. judge points from a
+ * 300-point rubric at 60% + an audience vote share at 40%. Every input is first
+ * converted to a percentage of its own maximum, so the weights mean the same
+ * thing regardless of the source scale. The result stays on a 0–100 scale.
+ */
+export function weightedPercentageTotal(
+  parts: readonly { readonly value: DecimalInput; readonly weight: number; readonly maximum: DecimalInput }[],
   decimals = 2,
 ): DecimalValue {
   if (parts.length === 0) throw new Error("Cannot total an empty weighted set.");
-  const total = parts.reduce(
-    (sum, part) => sum.plus(new Decimal(part.value).times(part.weight)),
-    new Decimal(0),
-  );
+  const total = parts.reduce((sum, part) => {
+    const maximum = new Decimal(part.maximum);
+    if (!maximum.isFinite() || maximum.lte(0)) {
+      throw new Error("A weighted score input needs a positive maximum.");
+    }
+    const percent = new Decimal(part.value).dividedBy(maximum).times(100);
+    return sum.plus(percent.times(part.weight));
+  }, new Decimal(0));
   return total.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP).toFixed(decimals);
 }
 

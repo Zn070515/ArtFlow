@@ -3,6 +3,7 @@ import { PUBLISHING_COMMAND_SCOPES } from "@artflow-plus/domain";
 import type { ActorContext, ResultAward } from "@artflow-plus/domain";
 import {
   insertPodiumCandidate,
+  insertRankingSnapshot,
   insertRelease,
   insertSession,
 } from "@artflow-plus/db";
@@ -316,6 +317,19 @@ export function createPublishingContractAdapter(
         status: "running",
         revision: 0,
       }, "2026-11-12T12:00:00Z");
+      await insertRankingSnapshot(db, {
+        id: `ranking-${activityId}`,
+        activityId,
+        roundId,
+        mode: "formal",
+        sourceScoreVersion: 1,
+        inputFingerprint: "ranking-fp",
+        status: "ready",
+        rows: [],
+        tieGroups: [],
+        dependencies: [],
+        revision: 1,
+      });
       await insertPodiumCandidate(db, {
         id: `podium-${activityId}`,
         activityId,
