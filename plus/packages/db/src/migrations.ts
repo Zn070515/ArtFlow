@@ -47,6 +47,7 @@ import { migration as m0043_ranking_dependencies } from "./migrations/0043_ranki
 import { migration as m0044_podium_source_rankings } from "./migrations/0044_podium_source_rankings.js";
 import { migration as m0045_email_notification_claims } from "./migrations/0045_email_notification_claims.js";
 import { migration as m0046_storage_gc } from "./migrations/0046_storage_gc.js";
+import { migration as m0047_notification_reconcile } from "./migrations/0047_notification_reconcile.js";
 
 import type { Database } from "./types.js";
 
@@ -97,6 +98,7 @@ const migrations: Record<string, Migration> = {
   "0044_podium_source_rankings": m0044_podium_source_rankings,
   "0045_email_notification_claims": m0045_email_notification_claims,
   "0046_storage_gc": m0046_storage_gc,
+  "0047_notification_reconcile": m0047_notification_reconcile,
 };
 
 /** Every migration this binary knows about, in application order. */

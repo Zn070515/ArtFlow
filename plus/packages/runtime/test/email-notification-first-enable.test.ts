@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  advanceNotificationCursor,
   appendEvent,
   closeDb,
   createDb,
   getNotificationCursorState,
+  getOutboxHead,
   insertLocalAccount,
   insertRegistration,
   migrate,
@@ -98,5 +100,66 @@ describe.skipIf(!connectionString)("email notifications first enable", () => {
 
     const second = await enqueueEmailNotifications(db, { settleMs: 0 });
     expect(second.enqueued).toBe(1);
+  });
+
+  it("replays an event that commits after the forward cursor passed it", async () => {
+    const base = Date.now();
+    const occurredAt = new Date(base).toISOString();
+    // Keep this test independent of the previous one when run with a filter.
+    const head = await getOutboxHead(db);
+    await advanceNotificationCursor(db, "email", head);
+    await db.updateTable("notification_cursor").set({
+      last_outbox_id: head,
+      reconciled_through: new Date(base - 60_000),
+      reconciled_outbox_id: 0,
+    }).where("channel", "=", "email").execute();
+    const eventIdA = randomUUID();
+    const holder = new Client({ connectionString });
+    await holder.connect();
+    try {
+      await holder.query(`SET search_path TO "${schema}"`);
+      await holder.query("BEGIN");
+      await holder.query(
+        `INSERT INTO outbox
+           (event_id, event_type, occurred_at, activity_id, aggregate_type, aggregate_id, capability, revision, payload, attempts)
+         VALUES ($1, 'ScheduleReleased', $2, 'act-first-enable', 'registration', 'aggregate', 'registration', 1, '{}'::jsonb, 0)`,
+        [eventIdA, occurredAt],
+      );
+      const eventIdB = randomUUID();
+      await appendEvent(db, {
+        eventId: eventIdB,
+        type: "ScheduleReleased",
+        occurredAt,
+        activityId: "act-first-enable",
+        aggregateType: "registration",
+        aggregateId: "aggregate",
+        capability: "registration",
+        revision: 1,
+        payload: {},
+      });
+
+      // The forward pass sees B, not the uncommitted A, and moves past A's id.
+      const forward = await enqueueEmailNotifications(db, {
+        settleMs: 0,
+        reconcileLagMs: 60_000,
+        now: new Date(base + 1_000),
+      });
+      expect(forward.enqueued).toBe(1);
+      await holder.query("COMMIT");
+
+      // The reconcile sweep re-reads the same window and inserts A.
+      await enqueueEmailNotifications(db, {
+        settleMs: 0,
+        reconcileLagMs: 0,
+        now: new Date(base + 2_000),
+      });
+      const stored = await db.selectFrom("notification_delivery")
+        .select("id")
+        .where("event_id", "=", eventIdA)
+        .execute();
+      expect(stored).toHaveLength(1);
+    } finally {
+      await holder.end();
+    }
   });
 });

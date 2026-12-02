@@ -76,9 +76,21 @@ export async function saveActivityCover(
   if (!(await hasImageSignature(input.tempPath, input.contentType.toLowerCase()))) {
     throw new DomainError("INVALID_INPUT", "The cover bytes do not match the declared image type.");
   }
+  const storageKey = `private/${input.activityId}/cover-${randomUUID()}.${ext}`;
+  // Write-ahead intent: a crash between the object write and the commit leaves
+  // this row, and the GC removes the unreferenced object after the retention.
+  const intentId = `cover-orphan-${randomUUID()}`;
+  await db.transaction().execute(async (trx) => {
+    await insertCoverOrphan(trx, {
+      id: intentId,
+      activityId: input.activityId,
+      storageKey,
+      replacedAt: deps.now(),
+    });
+  });
   let writtenKey: string | null = null;
   try {
-    return await executeCommand(db, {
+    const outcome = await executeCommand(db, {
       commandId: input.commandId,
       activityId: input.activityId,
       capability: "engine",
@@ -95,7 +107,6 @@ export async function saveActivityCover(
       // getActivityForUpdate serializes cover changes, so this read is the
       // authoritative previous object at the moment of replacement.
       const previous = await findActivityCover(trx, input.activityId);
-      const storageKey = `private/${input.activityId}/cover-${randomUUID()}.${ext}`;
       const stats = await storage.putFile(storageKey, input.tempPath);
       writtenKey = storageKey;
       if (stats.size !== input.byteLength) {
@@ -120,6 +131,8 @@ export async function saveActivityCover(
       }
       return { body: saved, status: 201 };
     });
+    await deleteCoverOrphan(db, intentId).catch(() => undefined);
+    return outcome;
   } catch (error) {
     // The cover bytes are written before the transaction commits. If the
     // receipt/audit write or the commit fails, the row rolls back but the
@@ -130,6 +143,7 @@ export async function saveActivityCover(
         await storage.remove(writtenKey).catch(() => undefined);
       }
     }
+    await deleteCoverOrphan(db, intentId).catch(() => undefined);
     throw error;
   }
 }
@@ -178,6 +192,17 @@ export async function sweepCoverOrphans(
   let removed = 0;
   let failed = 0;
   for (const row of rows) {
+    // A write-ahead intent row can outlive a successful upload. Never delete
+    // an object the current cover still references; just retire the row.
+    const current = await findActivityCover(db, row.activityId).catch(() => undefined);
+    if (current === undefined) {
+      failed += 1;
+      continue;
+    }
+    if (current?.storageKey === row.storageKey) {
+      await deleteCoverOrphan(db, row.id).catch(() => undefined);
+      continue;
+    }
     try {
       await storage.remove(row.storageKey);
       await deleteCoverOrphan(db, row.id);

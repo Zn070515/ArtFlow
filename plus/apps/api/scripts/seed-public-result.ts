@@ -129,6 +129,37 @@ if (existing === null) {
   }).where("activity_id", "=", activityId).execute();
 }
 
+// The public program is only read from a formal schedule release. Seed one so
+// the results page links to the program/host card and the event page has a
+// published lineup; raw registrations are no longer a public fallback.
+const existingSchedule = await db
+  .selectFrom("schedule_release")
+  .select("id")
+  .where("activity_id", "=", activityId)
+  .where("mode", "=", "formal")
+  .executeTakeFirst();
+if (existingSchedule === undefined) {
+  await db.insertInto("schedule_release").values({
+    id: "schedule-e2e-v1",
+    activity_id: activityId,
+    mode: "formal",
+    version: 1,
+    snapshot: JSON.stringify({
+      version: 1,
+      schemaVersion: 1,
+      releasedAt: "2026-10-20T17:30:00.000Z",
+      entries: [
+        { slotKey: "programs", participantId: "singer-a", order: 1, entryId: "entry-1", slotLabel: "第一首", title: "林晓", note: "", startsAt: null },
+        { slotKey: "programs", participantId: "singer-b", order: 2, entryId: "entry-2", slotLabel: "第二首", title: "周然", note: "", startsAt: null },
+        { slotKey: "programs", participantId: "singer-c", order: 3, entryId: "entry-3", slotLabel: "第三首", title: "陈默", note: "", startsAt: null },
+      ],
+    }),
+    note: "e2e seed",
+    released_at: "2026-10-20T17:30:00.000Z",
+    revoked_at: null,
+  }).execute();
+}
+
 // The public result snapshot stores contestant ids; the read model resolves
 // names from these registrations. Keeping names in the seed also proves the
 // public page never has to fall back to an internal id.
