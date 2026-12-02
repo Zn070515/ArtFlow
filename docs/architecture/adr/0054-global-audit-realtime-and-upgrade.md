@@ -36,6 +36,14 @@
    晚到保护比较序号，时间戳只在序号缺失时作为回退。
 6. **备份文档**：明确写屏障只在 `ARTFLOW_BACKUP_WRITE_LOCK=1` 时启用。
 
+## 门禁
+
+`tests/gates/test_plus_reliability_invariants.py` 增加对应检查：实时 `revalidate`
+必须接收 session 并重新授权已有订阅；任何迁移出现 `set token =` 直接失败；
+`drop ... token` 只能出现在文件名带 `contract` 的迁移；封面/归档必须保留
+`keepIntent`；材料晚到保护必须使用 `uploadSeq`；备份文档必须写明写屏障是
+opt-in。结构门禁不替代 realtime 单测与数据库集成测试。
+
 ## 后果
 
 - 权限撤销在实时侧最迟一个 heartbeat 周期生效；已有订阅不会继续收数据。

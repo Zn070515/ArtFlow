@@ -11,7 +11,12 @@ absence produced the recent defects:
 - every session-creating path checks the login Origin;
 - every TOTP verifier that establishes a session or removes MFA consumes a step;
 - the session lookup returns the caller's raw token (the digest is storage only);
-- readiness is derived from the migration registry, not a hand-kept list.
+- readiness is derived from the migration registry, not a hand-kept list;
+- realtime revalidation re-resolves the session and re-authorizes subscriptions;
+- a session-token representation change expands, never rewrites in place;
+- storage compensation keeps its intent when deletion cannot be confirmed;
+- material staging order comes from a DB sequence, not timestamps;
+- backup documentation matches the opt-in write barrier.
 
 Every check is text-based and intentionally narrow; a new abstraction should
 extend this file rather than silently bypass it.
@@ -207,12 +212,31 @@ def test_session_token_migration_is_rolling_compatible() -> None:
     assert "add column token_digest" in migration, (
         "session hashing must expand with a new column"
     )
-    assert "set token = encode" not in migration, (
-        "do not rewrite the raw token in place; old pods still query it during a rollout"
-    )
     repository = read(DB / "auth-repository.ts")
     assert "s.token_digest" in repository and "s.token" in repository, (
         "lookup must prefer the digest and fall back to the raw column"
+    )
+    # No migration may rewrite the raw session token in place; that breaks
+    # old pods during RollingUpdate and makes rollback unsafe. A future
+    # contract migration drops the column under a file whose name says so.
+    for path in sorted((DB / "migrations").glob("*.ts")):
+        text = read(path)
+        assert not re.search(r"(?i)set\s+token\s*=", text), (
+            f"{path.name} rewrites the raw session token; use expand/contract"
+        )
+        if re.search(r"(?i)drop\s+column[^\n]*\btoken\b", text):
+            assert "contract" in path.stem, (
+                f"{path.name} drops the raw token; ship it as a separate contract migration"
+            )
+
+
+def test_backup_barrier_docs_match_the_opt_in_script() -> None:
+    text = read(ROOT / "docs" / "artflow-plus" / "backup-restore.md")
+    assert "ARTFLOW_BACKUP_WRITE_LOCK=1" in text, (
+        "document the opt-in write barrier"
+    )
+    assert "默认不持有该锁" in text, (
+        "the default must not claim an unconditional SHARE ROW EXCLUSIVE barrier"
     )
 
 
