@@ -22,8 +22,10 @@ import { ActivitySwitcher } from "../components/workspace/ActivitySwitcher.js";
 import { WorkspaceNextAction } from "../components/workspace/WorkspaceNextAction.js";
 import { WorkspaceProgress } from "../components/workspace/WorkspaceProgress.js";
 import { buildWorkspaceProgress, pickWorkspaceNextAction } from "../components/workspace/workspaceState.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 export function WorkspaceActivityPage() {
+  useDocumentTitle("活动详情 · ArtFlow");
   return (
     <RequireSession>
       <WorkspaceActivityContent />

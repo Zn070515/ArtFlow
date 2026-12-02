@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { ApiError } from "../../api/client.js";
 import { compileStudioDefinition, type StudioState } from "../../api/studio.js";
@@ -33,6 +33,25 @@ export function DefinitionEditor({
   readonly readOnly?: boolean;
 }) {
   const [tab, setTab] = useState<EditorTab>("structured");
+  const tabRefs = useRef<Record<EditorTab, HTMLButtonElement | null>>({
+    structured: null,
+    json: null,
+  });
+
+  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: EditorTab): void {
+    const order: readonly EditorTab[] = ["structured", "json"];
+    const index = order.indexOf(current);
+    let next = index;
+    if (event.key === "ArrowRight") next = (index + 1) % order.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + order.length) % order.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = order.length - 1;
+    else return;
+    event.preventDefault();
+    const target = order[next] ?? current;
+    setTab(target);
+    tabRefs.current[target]?.focus();
+  }
   const [pkg, setPkg] = useState<unknown>(() => defaultPackage(state));
   const [text, setText] = useState(() => defaultText(state));
   const [jsonError, setJsonError] = useState<string | null>(null);
@@ -145,8 +164,13 @@ export function DefinitionEditor({
         <button
           type="button"
           role="tab"
+          id="definition-tab-structured"
+          aria-controls="definition-panel-structured"
           className="studio-tab"
           aria-selected={tab === "structured"}
+          tabIndex={tab === "structured" ? 0 : -1}
+          ref={(node) => { tabRefs.current.structured = node; }}
+          onKeyDown={(event) => onTabKeyDown(event, "structured")}
           onClick={() => setTab("structured")}
         >
           结构化
@@ -154,15 +178,26 @@ export function DefinitionEditor({
         <button
           type="button"
           role="tab"
+          id="definition-tab-json"
+          aria-controls="definition-panel-json"
           className="studio-tab"
           aria-selected={tab === "json"}
+          tabIndex={tab === "json" ? 0 : -1}
+          ref={(node) => { tabRefs.current.json = node; }}
+          onKeyDown={(event) => onTabKeyDown(event, "json")}
           onClick={() => setTab("json")}
         >
           高级 JSON
         </button>
       </div>
       {tab === "structured" ? (
-        <div role="tabpanel" aria-label="结构化编辑" className="studio-structured">
+        <div
+          id="definition-panel-structured"
+          role="tabpanel"
+          aria-labelledby="definition-tab-structured"
+          tabIndex={0}
+          className="studio-structured"
+        >
           {enabled.length === 0 ? (
             <p className="ui-card__description">该活动还没有启用能力，请先用引导模式选择能力。</p>
           ) : (
@@ -177,7 +212,12 @@ export function DefinitionEditor({
           )}
         </div>
       ) : (
-        <div role="tabpanel" aria-label="高级 JSON 编辑">
+        <div
+          id="definition-panel-json"
+          role="tabpanel"
+          aria-labelledby="definition-tab-json"
+          tabIndex={0}
+        >
           <textarea
             className="editor-textarea"
             spellCheck={false}

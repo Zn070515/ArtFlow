@@ -74,6 +74,11 @@
   outline: none;
 }
 
+.code-field input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .code-field input::placeholder {
   color: var(--bone-subtle);
 }

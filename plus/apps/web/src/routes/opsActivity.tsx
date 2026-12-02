@@ -24,6 +24,7 @@ import { TicketsCard } from "../components/ops/TicketsCard.js";
 import { FeedbackCard } from "../components/ops/FeedbackCard.js";
 import { PresentationCard } from "../components/ops/PresentationCard.js";
 import { Card } from "../components/ui/Card.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 function can(permissions: readonly string[] | undefined, permission: string): boolean {
   if (permissions === undefined) return false;
@@ -31,6 +32,7 @@ function can(permissions: readonly string[] | undefined, permission: string): bo
 }
 
 export function OpsActivityPage() {
+  useDocumentTitle("活动运营 · ArtFlow");
   return (
     <RequireSession>
       <OpsActivityContent />

@@ -215,6 +215,7 @@ export function RegistrationForm({
       {detail.registration.reviewNote?.trim() ? (
         <p className="review-note">审核意见：{detail.registration.reviewNote}</p>
       ) : null}
+      <p className="ui-field__hint">带 * 的为必填项</p>
       <div className="registration-question-grid">
         {detail.questionnaire.questions.map((question) => {
           if (question.type === "file") {

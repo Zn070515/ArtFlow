@@ -9,6 +9,7 @@ import { MaterialPreview } from "../components/materials/MaterialPreview.js";
 import { ReviewPanel } from "../components/ops/ReviewPanel.js";
 import { SupplementPanel } from "../components/ops/SupplementPanel.js";
 import { label, REGISTRATION_STATUS_LABELS } from "../components/format/labels.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 function registrationName(detail: RegistrationDetail): string {
   const name = detail.registration.answers.name;
@@ -16,6 +17,7 @@ function registrationName(detail: RegistrationDetail): string {
 }
 
 export function OpsRegistrationPage() {
+  useDocumentTitle("报名详情 · ArtFlow");
   return (
     <RequireSession>
       <OpsRegistrationContent />

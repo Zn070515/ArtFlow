@@ -14,6 +14,7 @@ import { REGISTRATION_STATUS_LABELS } from "../components/format/labels.js";
 import { RequireSession } from "../auth/RequireSession.js";
 import { rememberJoinedActivity } from "../components/form/joinedActivities.js";
 import { RegistrationForm } from "../components/form/RegistrationForm.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 function RegistrationClosedState({
   activity,
@@ -70,6 +71,7 @@ function RegistrationNotFoundState({ publicCode }: { readonly publicCode: string
 }
 
 export function JoinActivityPage() {
+  useDocumentTitle("活动报名 · ArtFlow");
   return (
     <RequireSession>
       <JoinActivityContent />

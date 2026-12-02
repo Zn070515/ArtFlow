@@ -3,8 +3,10 @@ import { useState, type SubmitEvent } from "react";
 import { forgotPassword } from "../api/auth.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 export function ForgotPasswordPage() {
+  useDocumentTitle("找回密码 · ArtFlow");
   const [identifier, setIdentifier] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);

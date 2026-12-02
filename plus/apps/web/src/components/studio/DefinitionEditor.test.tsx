@@ -68,6 +68,17 @@ const state: StudioState = {
 };
 
 describe("DefinitionEditor Professional Mode", () => {
+  it("moves between editor tabs with arrow keys", () => {
+    render(<DefinitionEditor state={state} onChanged={vi.fn()} />);
+
+    const structured = screen.getByRole("tab", { name: "结构化" });
+    structured.focus();
+    fireEvent.keyDown(structured, { key: "ArrowRight" });
+
+    expect(screen.getByRole("tab", { name: "高级 JSON" })).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "高级 JSON" }));
+  });
+
   it("edits a capability structurally and keeps the rest of the package", async () => {
     compileMock.mockResolvedValue({ contentHash: "hash-123456789012" });
     render(<DefinitionEditor state={state} onChanged={vi.fn()} />);

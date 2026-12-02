@@ -4,6 +4,7 @@ import { resetPassword } from "../api/auth.js";
 import { ApiError } from "../api/client.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 function readToken(): string {
   const hash = window.location.hash.replace(/^#/, "");
@@ -15,6 +16,7 @@ function readToken(): string {
 }
 
 export function ResetPasswordPage() {
+  useDocumentTitle("设置新密码 · ArtFlow");
   const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");

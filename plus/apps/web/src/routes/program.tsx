@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { fetchPublicProgram, PublicProgramNotFound } from "../api/public-results.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 function formatProgramTime(value: string | null): string {
   if (value === null) return "";
@@ -15,6 +16,7 @@ function formatProgramTime(value: string | null): string {
 }
 
 export function ProgramPage() {
+  useDocumentTitle("节目单 · ArtFlow");
   const { publicCode } = useParams({ from: "/program/$publicCode" });
   const [hostMode, setHostMode] = useState(false);
   const query = useQuery({

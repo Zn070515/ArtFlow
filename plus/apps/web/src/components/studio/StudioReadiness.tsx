@@ -49,7 +49,7 @@ export function StudioReadiness({
           </p>
         </div>
         <Badge tone={view.ready ? "success" : view.terminal === null ? "warning" : "neutral"}>
-          {view.ready ? "READY" : view.terminal === "archived" ? "ARCHIVED" : view.terminal === "closed" ? "CLOSED" : "SETUP"}
+          {view.ready ? "已就绪" : view.terminal === "archived" ? "已归档" : view.terminal === "closed" ? "已结束" : "配置中"}
         </Badge>
       </div>
       <ol className="studio-readiness__steps">

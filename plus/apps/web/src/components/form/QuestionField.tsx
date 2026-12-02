@@ -28,6 +28,7 @@ export function QuestionField({
       rows={2}
       value={value}
       disabled={disabled}
+      aria-required={question.required}
       onChange={(event) => onChange(event.target.value)}
     />
   );

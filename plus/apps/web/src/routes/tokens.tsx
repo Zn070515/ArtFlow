@@ -3,12 +3,14 @@ import { Button } from "../components/ui/Button.js";
 import { Card, CardHeader } from "../components/ui/Card.js";
 import { Input } from "../components/ui/Input.js";
 import { Table } from "../components/ui/Table.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 const TYPE_STEPS = [12, 14, 16, 20, 24, 32, 48, 64] as const;
 const SPACE_STEPS = [4, 8, 12, 16, 24, 32, 48, 64] as const;
 const THEMES = ["paper", "graphite", "afterglow"] as const;
 
 export function TokensPage() {
+  useDocumentTitle("访问令牌 · ArtFlow");
   if (!import.meta.env.DEV) {
     return (
       <section className="ui-state">

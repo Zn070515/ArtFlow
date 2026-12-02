@@ -58,8 +58,10 @@ describe("PortalShell and ConsoleShell", () => {
 
     expect(document.querySelector('[data-shell="console"][data-theme="graphite"]')).not.toBeNull();
     expect(screen.getByRole("navigation", { name: "Console 主导航" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ops" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Workspace" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "运营" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "工作台" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "跳到主内容" })).toHaveAttribute("href", "#main");
+    expect(document.querySelector("main")).toHaveAttribute("id", "main");
     expect(screen.getByText("page")).toBeInTheDocument();
   });
 

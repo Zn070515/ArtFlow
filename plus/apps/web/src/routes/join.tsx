@@ -5,8 +5,10 @@ import { readJoinedActivities } from "../components/form/joinedActivities.js";
 import { Button } from "../components/ui/Button.js";
 import { Card } from "../components/ui/Card.js";
 import { Input } from "../components/ui/Input.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 export function JoinPage() {
+  useDocumentTitle("输入活动公开码 · ArtFlow");
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);

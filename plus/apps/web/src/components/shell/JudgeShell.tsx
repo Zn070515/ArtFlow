@@ -11,6 +11,7 @@ export function JudgeShell({ children }: { readonly children: ReactNode }) {
   const { theme } = useTheme();
   return (
     <div className="judge-shell" data-shell="judge" data-theme={theme}>
+      <a className="skip-link" href="#main">跳到主内容</a>
       <header className="console-topbar">
         <Link to="/" className="console-brand" aria-label="ArtFlow 首页">
           <span className="console-brand-mark" aria-hidden="true">
@@ -26,7 +27,7 @@ export function JudgeShell({ children }: { readonly children: ReactNode }) {
           <ThemeToggle />
         </div>
       </header>
-      <main className="console-main">
+      <main id="main" tabIndex={-1} className="console-main">
         <div className="console-page">{children}</div>
       </main>
     </div>

@@ -22,10 +22,10 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const items: readonly ConsoleNavItem[] = [
-    { label: "Workspace", to: "/workspace", prefix: "/workspace", visible: hasWorkspaceAccess(session) },
-    { label: "Ops", to: "/ops", prefix: "/ops", visible: hasOpsAccess(session) },
-    { label: "Studio", to: "/studio", prefix: "/studio", visible: hasStudioAccess(session) },
-    { label: "Live", to: "/live", prefix: "/live", visible: hasLiveAccess(session) },
+    { label: "工作台", to: "/workspace", prefix: "/workspace", visible: hasWorkspaceAccess(session) },
+    { label: "运营", to: "/ops", prefix: "/ops", visible: hasOpsAccess(session) },
+    { label: "配置", to: "/studio", prefix: "/studio", visible: hasStudioAccess(session) },
+    { label: "现场", to: "/live", prefix: "/live", visible: hasLiveAccess(session) },
     { label: "账号", to: "/accounts", prefix: "/accounts", visible: canManageAccounts(session) },
     { label: "报名", to: "/join", prefix: "/join", visible: true },
   ];
@@ -87,6 +87,7 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
 
   return (
     <div className="console-shell" data-shell="console" data-theme={theme}>
+      <a className="skip-link" href="#main">跳到主内容</a>
       <header className="console-topbar" inert={isDrawer && mobileOpen}>
         <Link to="/" className="console-brand" aria-label="ArtFlow Portal 首页">
           <span className="console-brand-mark" aria-hidden="true">
@@ -175,7 +176,7 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
         {isDrawer && mobileOpen ? (
           <div className="console-drawer-backdrop" aria-hidden="true" onClick={closeDrawer} />
         ) : null}
-        <main className="console-main" inert={isDrawer && mobileOpen}>
+        <main id="main" tabIndex={-1} className="console-main" inert={isDrawer && mobileOpen}>
           <div className="console-page">{children}</div>
         </main>
       </div>

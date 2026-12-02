@@ -10,6 +10,8 @@ export function apiErrorText(
   fallback: string,
   conflictMessage: string,
 ): string {
-  if (error instanceof ApiError && error.status === 409) return conflictMessage;
+  if (error instanceof ApiError && error.status === 409) {
+    return `${conflictMessage} 已填写的内容仍在本页；刷新前请先复制需要保留的内容。`;
+  }
   return error instanceof Error ? error.message : fallback;
 }

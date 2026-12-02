@@ -45,14 +45,14 @@ export function ReleasePanel({
     <Card id="release-panel">
       <h2 className="ui-card__title">定义发布</h2>
       {state.releases.length === 0 ? (
-        <p className="ui-card__description">还没有发布版本。</p>
+        <p className="ui-card__description">还没有发布过版本。</p>
       ) : (
         <ul className="release-list">
           {state.releases.map((release) => (
             <li key={release.version}>
               <span>v{release.version}</span>
               <span>{release.releasedAt.slice(0, 10)}</span>
-              {release.active ? <Badge tone="success">ACTIVE</Badge> : null}
+              {release.active ? <Badge tone="success">已生效</Badge> : null}
             </li>
           ))}
         </ul>
@@ -62,10 +62,10 @@ export function ReleasePanel({
         disabled={!canRelease || busy}
         onClick={() => void release()}
       >
-        {busy ? "正在发布…" : "发布当前编译"}
+        {busy ? "正在发布…" : "检查并发布"}
       </Button>
       {state.activity.status === "draft" ? <p className="ui-card__description">先激活活动。</p> : null}
-      {state.compiled === null ? <p className="ui-card__description">先编译当前 draft。</p> : null}
+      {state.compiled === null ? <p className="ui-card__description">先完成配置检查。</p> : null}
       {error === null ? null : (
         <p className="ui-field__error" role="alert">
           {error}
