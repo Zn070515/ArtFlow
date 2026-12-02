@@ -7,6 +7,28 @@ export function formatEventTime(value: string | null): string {
   return new Intl.DateTimeFormat("zh-CN", { dateStyle: "long", timeStyle: "short" }).format(date);
 }
 
+export type EventPhase = "upcoming" | "ongoing" | "ended";
+
+/** The public label follows the event clock, not only the workflow status. */
+export function eventPhase(
+  startsAt: string | null,
+  endsAt: string | null,
+  now: number = Date.now(),
+): EventPhase | null {
+  const start = startsAt === null ? Number.NaN : Date.parse(startsAt);
+  const end = endsAt === null ? Number.NaN : Date.parse(endsAt);
+  if (!Number.isNaN(end) && now > end) return "ended";
+  if (!Number.isNaN(start) && now < start) return "upcoming";
+  if (!Number.isNaN(start) || !Number.isNaN(end)) return "ongoing";
+  return null;
+}
+
+const PHASE_LABELS: Readonly<Record<EventPhase, string>> = {
+  upcoming: "即将开始",
+  ongoing: "活动进行中",
+  ended: "已结束",
+};
+
 export interface EventHeroProps {
   readonly publicCode: string;
   readonly title: string;
@@ -29,13 +51,15 @@ export function EventHero(props: EventHeroProps) {
     .filter(Boolean)
     .join(" – ");
   const meta = [time, props.venue, props.organizer].filter(Boolean);
+  const phase = eventPhase(props.startsAt, props.endsAt) ??
+    (props.status === "closed" ? "ended" : "ongoing");
   if (props.compact === true) {
     return (
       <header className="event-hero event-hero--compact">
         {props.coverUrl === undefined || props.coverUrl === null ? null : (
           <img className="event-hero__cover" src={props.coverUrl} alt="" />
         )}
-        <p className="eyebrow">EVENT · 活动进行中</p>
+        <p className="eyebrow">EVENT · {PHASE_LABELS[phase]}</p>
         <h1 className="event-hero__title">{props.title}</h1>
         {props.tagline === "" ? null : <p className="event-hero__tagline">{props.tagline}</p>}
         {meta.length === 0 ? null : <p className="event-hero__meta">{meta.join(" · ")}</p>}
@@ -57,7 +81,7 @@ export function EventHero(props: EventHeroProps) {
       {props.coverUrl === undefined || props.coverUrl === null ? null : (
         <img className="event-hero__cover" src={props.coverUrl} alt="" />
       )}
-      <p className="eyebrow">EVENT · {props.status === "closed" ? "已结束" : "活动"}</p>
+      <p className="eyebrow">EVENT · {props.status === "closed" ? "已结束" : PHASE_LABELS[phase]}</p>
       <h1 className="event-hero__title">{props.title}</h1>
       {props.tagline === "" ? null : <p className="event-hero__tagline">{props.tagline}</p>}
       {meta.length === 0 ? null : <p className="event-hero__meta">{meta.join(" · ")}</p>}

@@ -180,6 +180,12 @@ export async function confirmVoteStageResult(
       await publishingArtifact(trx, activity, session.definitionVersion),
       input.stageKey,
     );
+    if ((stage.source ?? "competition") !== "vote") {
+      throw new DomainError(
+        "STAGE_SOURCE_MISMATCH",
+        "This stage is confirmed from competition results; mark the stage as vote-sourced to publish a ballot.",
+      );
+    }
     const voteSession = await getVoteSession(trx, input.voteSessionId);
     if (voteSession === null) throw new DomainError("NOT_FOUND", "The voting session was not found.");
     if (voteSession.activityId !== activity.id) {

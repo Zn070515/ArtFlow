@@ -102,7 +102,7 @@ async function seedActivity(
         artifact: {
           version: 1,
           schemaVersion: 1,
-          stages: [{ key: "vote_result", label: "投票结果" }],
+          stages: [{ key: "vote_result", label: "投票结果", source: "vote" }],
         },
       },
     },

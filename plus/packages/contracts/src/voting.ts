@@ -76,6 +76,7 @@ export const VotingSessionSnapshotSchema = Type.Object(
     id: Type.String({ minLength: 1, maxLength: 100 }),
     status: Type.Union([Type.Literal("open"), Type.Literal("closed")]),
     mode: Type.String({ minLength: 1, maxLength: 20 }),
+    purpose: Type.Union([Type.Literal("popularity"), Type.Literal("score_component")]),
     revision: Type.Integer({ minimum: 0 }),
     candidateCount: Type.Integer({ minimum: 0 }),
     candidates: Type.Array(VotingCandidateSnapshotSchema),

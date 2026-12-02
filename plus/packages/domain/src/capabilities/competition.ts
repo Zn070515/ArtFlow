@@ -28,14 +28,41 @@ export interface CompetitionEdge {
 
 export type CompetitionCompletionMode = "full_matrix" | "minimum_valid";
 export type CompetitionTiePolicy = "review";
+export type CompetitionAdvanceMode = "auto" | "manual";
+export type CompetitionRankingSource = "own" | "round" | "vote";
+
+/**
+ * One weighted input of a round's ranking. A real school contest often carries
+ * earlier rounds forward (round 1 30% + round 2 60%) and folds an audience vote
+ * in as a percentage (10%). `own` is the current round's judge score; `round`
+ * names an earlier round's published total; `vote` consumes a closed score
+ * component vote session selected at resolve time. Weights must sum to 1.
+ */
+export interface CompetitionRankingComponent {
+  readonly source: CompetitionRankingSource;
+  /** Required when source is "round"; must name an earlier round. */
+  readonly roundKey?: string;
+  readonly weight: number;
+}
 
 export interface CompetitionRoundDefinition {
   readonly key: string;
+  /** Optional display label; the UI falls back to 第 N 轮 instead of the key. */
+  readonly label?: string;
   readonly judgeCount: number;
   readonly minimumJudges: number;
   readonly completion: CompetitionCompletionMode;
   readonly advanceCount?: number;
   readonly scoringMethod?: "average" | "drop_high_low";
+  readonly advanceMode?: CompetitionAdvanceMode;
+  /** Defaults to a single `own` component with weight 1. */
+  readonly ranking?: readonly CompetitionRankingComponent[];
+}
+
+export function roundRankingComponents(
+  round: CompetitionRoundDefinition,
+): readonly CompetitionRankingComponent[] {
+  return round.ranking ?? [{ source: "own", weight: 1 }];
 }
 
 export interface CompetitionRubricCriterion {
@@ -186,7 +213,25 @@ export function compileCompetitionDefinition(
   );
   const configuredRounds = payload.rounds ?? [];
   const roundKeys = new Set<string>();
+  const earlierRoundKeys = new Set<string>();
+  const ROUND_FIELDS = new Set([
+    "key",
+    "label",
+    "judgeCount",
+    "minimumJudges",
+    "completion",
+    "advanceCount",
+    "scoringMethod",
+    "advanceMode",
+    "ranking",
+  ]);
+  const COMPONENT_FIELDS = new Set(["source", "roundKey", "weight"]);
   for (const round of configuredRounds) {
+    for (const field of Object.keys(round)) {
+      if (!ROUND_FIELDS.has(field)) {
+        issues.push(issue("UNKNOWN_ROUND_FIELD", `Round ${round.key} has an unknown field: ${field}.`, round.key));
+      }
+    }
     if (!round.key.trim()) {
       issues.push(issue("EMPTY_ROUND_KEY", "A round key cannot be empty.", "rounds"));
       continue;
@@ -198,6 +243,9 @@ export function compileCompetitionDefinition(
     roundKeys.add(round.key);
     if (!roundNodes.has(round.key)) {
       issues.push(issue("ROUND_NODE_REQUIRED", `Round ${round.key} is not declared as a round node.`, round.key));
+    }
+    if (round.label !== undefined && (typeof round.label !== "string" || round.label.trim() === "")) {
+      issues.push(issue("ROUND_LABEL_INVALID", `Round ${round.key} has an empty label.`, round.key));
     }
     if (!Number.isInteger(round.judgeCount) || round.judgeCount < 1) {
       issues.push(issue("JUDGE_COUNT_INVALID", `Round ${round.key} needs a positive judge count.`, round.key));
@@ -211,6 +259,59 @@ export function compileCompetitionDefinition(
     if (round.advanceCount !== undefined && (!Number.isInteger(round.advanceCount) || round.advanceCount < 0)) {
       issues.push(issue("ADVANCE_COUNT_INVALID", `Round ${round.key} has an invalid advancement count.`, round.key));
     }
+    if (round.scoringMethod !== undefined && round.scoringMethod !== "average" && round.scoringMethod !== "drop_high_low") {
+      issues.push(issue("SCORING_METHOD_INVALID", `Round ${round.key} has an invalid scoring method.`, round.key));
+    }
+    if (round.advanceMode !== undefined && round.advanceMode !== "auto" && round.advanceMode !== "manual") {
+      issues.push(issue("ADVANCE_MODE_INVALID", `Round ${round.key} has an invalid advancement mode.`, round.key));
+    }
+    if (round.ranking !== undefined) {
+      if (!Array.isArray(round.ranking) || round.ranking.length === 0) {
+        issues.push(issue("RANKING_INVALID", `Round ${round.key} needs at least one ranking component.`, round.key));
+      } else {
+        let weightTotal = 0;
+        let ownCount = 0;
+        let voteCount = 0;
+        for (const component of round.ranking) {
+          for (const field of Object.keys(component)) {
+            if (!COMPONENT_FIELDS.has(field)) {
+              issues.push(issue("UNKNOWN_COMPONENT_FIELD", `Round ${round.key} has an unknown ranking field: ${field}.`, round.key));
+            }
+          }
+          if (component.source !== "own" && component.source !== "round" && component.source !== "vote") {
+            issues.push(issue("RANKING_SOURCE_INVALID", `Round ${round.key} has an invalid ranking source.`, round.key));
+            continue;
+          }
+          if (!Number.isFinite(component.weight) || component.weight <= 0) {
+            issues.push(issue("RANKING_WEIGHT_INVALID", `Round ${round.key} needs a positive ranking weight.`, round.key));
+            continue;
+          }
+          weightTotal += component.weight;
+          if (component.source === "own") ownCount += 1;
+          if (component.source === "vote") voteCount += 1;
+          if (component.source === "round") {
+            const reference = component.roundKey ?? "";
+            if (reference.trim() === "") {
+              issues.push(issue("RANKING_ROUND_REQUIRED", `Round ${round.key} has a round component without a round key.`, round.key));
+            } else if (!roundKeys.has(reference)) {
+              issues.push(issue("RANKING_ROUND_UNKNOWN", `Round ${round.key} references unknown round ${reference}.`, round.key));
+            } else if (!earlierRoundKeys.has(reference)) {
+              issues.push(issue("RANKING_ROUND_NOT_EARLIER", `Round ${round.key} can only reference an earlier round, not ${reference}.`, round.key));
+            }
+          }
+        }
+        if (ownCount !== 1) {
+          issues.push(issue("RANKING_OWN_REQUIRED", `Round ${round.key} needs exactly one own-score component.`, round.key));
+        }
+        if (voteCount > 1) {
+          issues.push(issue("RANKING_VOTE_DUPLICATE", `Round ${round.key} has more than one vote component.`, round.key));
+        }
+        if (Math.abs(weightTotal - 1) > 1e-6) {
+          issues.push(issue("RANKING_WEIGHT_SUM", `Round ${round.key} ranking weights must sum to 1.`, round.key));
+        }
+      }
+    }
+    earlierRoundKeys.add(round.key);
   }
 
   const rubric = payload.rubric ?? { criteria: [] };
@@ -270,7 +371,19 @@ export function compileCompetitionDefinition(
     order,
     nodes: [...payload.nodes].sort(byKey).map((node) => ({ ...node })),
     edges: [...payload.edges].sort(byEdge).map((edge) => ({ ...edge })),
-    rounds: [...configuredRounds].sort((left, right) => left.key.localeCompare(right.key)).map((round) => ({ ...round, advanceCount: round.advanceCount ?? 0, scoringMethod: round.scoringMethod ?? "average" })),
+    // Declaration order is the execution order. Sorting by key silently moved
+    // a prelim after the final rounds whenever the keys did not share a prefix.
+    rounds: configuredRounds.map((round) => ({
+      key: round.key,
+      ...(round.label === undefined ? {} : { label: round.label.trim() }),
+      judgeCount: round.judgeCount,
+      minimumJudges: round.minimumJudges,
+      completion: round.completion,
+      advanceCount: round.advanceCount ?? 0,
+      scoringMethod: round.scoringMethod ?? "average",
+      advanceMode: round.advanceMode ?? "auto",
+      ranking: roundRankingComponents(round).map((component) => ({ ...component })),
+    })),
     rubric: {
       criteria: [...(rubric.criteria ?? [])].sort((left, right) => left.key.localeCompare(right.key)).map((criterion) => ({ ...criterion, minimum: criterion.minimum ?? 0 })),
     },

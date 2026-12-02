@@ -115,7 +115,9 @@ export function VotingCard(props: {
 
   const sessions = sessionsQuery.data?.sessions ?? [];
   const executions = executionsQuery.data ?? [];
-  const stages = publishingQuery.data?.stages ?? [];
+  // Only vote-sourced stages accept a ballot; judged stages must be confirmed
+  // from competition results.
+  const stages = (publishingQuery.data?.stages ?? []).filter((stage) => stage.source === "vote");
   const effectiveStage = stages.some((stage) => stage.key === stageKey)
     ? stageKey
     : stages[0]?.key ?? "vote_result";
@@ -337,11 +339,21 @@ export function VotingCard(props: {
               </Select>
               <Button
                 variant="primary"
-                disabled={confirm.isPending || publishingSession === undefined || preview.status === "hold"}
+                disabled={
+                  confirm.isPending ||
+                  publishingSession === undefined ||
+                  preview.status === "hold" ||
+                  effectiveStage === ""
+                }
                 onClick={() => confirm.mutate(preview)}
               >
                 确认赛果
               </Button>
+              {stages.length === 0 ? (
+                <p className="ui-card__description">
+                  没有「观众投票结果」类型的发布阶段；到 Studio 把某个阶段的结果来源改为「观众投票结果」。
+                </p>
+              ) : null}
               <Input
                 label="发布备注"
                 value={note}

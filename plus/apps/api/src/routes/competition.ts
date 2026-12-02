@@ -363,13 +363,14 @@ export function registerCompetitionRoutes(ctx: ApiContext): void {
     async (request, reply) => {
       const commandId = requireIdempotency(request);
       const { id, roundKey } = request.params as { id: string; roundKey: string };
-      const body = request.body as { scope: string };
+      const body = request.body as { scope: string; voteSessionId?: string };
       const round = await routeRound(id, roundKey);
       const outcome = await resolveRound(db, await requestDeps(request), {
         commandId,
         activityId: id,
         roundId: round.id,
         scope: body.scope,
+        ...(body.voteSessionId === undefined ? {} : { voteSessionId: body.voteSessionId }),
       });
       return reply.status(outcome.status).send(outcome.body);
     },
@@ -400,7 +401,11 @@ export function registerCompetitionRoutes(ctx: ApiContext): void {
     async (request, reply) => {
       const commandId = requireIdempotency(request);
       const { id, roundKey } = request.params as { id: string; roundKey: string };
-      const body = request.body as { scope: string; expectedRankingRevision: number };
+      const body = request.body as {
+        scope: string;
+        expectedRankingRevision: number;
+        advancedContestantIds?: readonly string[];
+      };
       const round = await routeRound(id, roundKey);
       const outcome = await finalizeAdvancement(db, await requestDeps(request), {
         commandId,
@@ -408,6 +413,9 @@ export function registerCompetitionRoutes(ctx: ApiContext): void {
         roundId: round.id,
         expectedRankingRevision: body.expectedRankingRevision,
         scope: body.scope,
+        ...(body.advancedContestantIds === undefined
+          ? {}
+          : { advancedContestantIds: body.advancedContestantIds }),
       });
       return reply.status(outcome.status).send(outcome.body);
     },

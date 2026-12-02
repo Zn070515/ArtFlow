@@ -78,7 +78,7 @@ async function seed(
         artifact: {
           version: 1,
           schemaVersion: 1,
-          stages: [{ key: "vote_result", label: "投票结果" }],
+          stages: [{ key: "vote_result", label: "投票结果", source: "vote" }],
         },
       },
     },
@@ -304,7 +304,7 @@ describe.skipIf(!connectionString)("vote-result publishing", () => {
           artifact: {
             version: 1,
             schemaVersion: 1,
-            stages: [{ key: "vote_result", label: "投票结果" }],
+            stages: [{ key: "vote_result", label: "投票结果", source: "vote" }],
           },
         },
       },

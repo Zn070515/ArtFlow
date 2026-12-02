@@ -76,6 +76,19 @@ export function averageScore(values: readonly DecimalInput[], decimals = 2): Dec
   return total.dividedBy(values.length).toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP).toFixed(decimals);
 }
 
+/** A weighted composite total, e.g. round 1 at 30% + round 2 at 60% + vote at 10%. */
+export function weightedScoreTotal(
+  parts: readonly { readonly value: DecimalInput; readonly weight: number }[],
+  decimals = 2,
+): DecimalValue {
+  if (parts.length === 0) throw new Error("Cannot total an empty weighted set.");
+  const total = parts.reduce(
+    (sum, part) => sum.plus(new Decimal(part.value).times(part.weight)),
+    new Decimal(0),
+  );
+  return total.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP).toFixed(decimals);
+}
+
 /** Canonical fixed-scale share of a whole, e.g. count/total × scale. */
 export function shareOfTotal(
   count: DecimalInput,

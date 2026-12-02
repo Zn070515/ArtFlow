@@ -1,9 +1,10 @@
 import { Button } from "../../ui/Button.js";
 import { Input } from "../../ui/Input.js";
+import { Select } from "../../ui/Select.js";
 import { isRecord, payloadRecord, records, text, type CapabilityEditorProps } from "./types.js";
 
 function stageRecord(index: number): Record<string, unknown> {
-  return { key: `stage-${index + 1}`, label: `阶段 ${index + 1}` };
+  return { key: `stage-${index + 1}`, label: `阶段 ${index + 1}`, source: "competition" };
 }
 
 export function PublishingEditor({ payload, onChange }: CapabilityEditorProps) {
@@ -42,6 +43,18 @@ export function PublishingEditor({ payload, onChange }: CapabilityEditorProps) {
               update(next);
             }}
           />
+          <Select
+            label={`阶段 ${index + 1} 结果来源`}
+            value={text(stage.source, "competition")}
+            onChange={(event) => {
+              const next = [...stages];
+              next[index] = { ...stage, source: event.target.value };
+              update(next);
+            }}
+          >
+            <option value="competition">比赛 / 评委结果</option>
+            <option value="vote">观众投票结果</option>
+          </Select>
           <Button
             variant="secondary"
             size="sm"

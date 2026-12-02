@@ -33,6 +33,7 @@ export function deriveReadiness(state: StudioState): ReadinessView {
   const compiledDone = state.compiled !== null;
   const profileDone =
     state.publicProfile.tagline.trim() !== "" || state.publicProfile.description.trim() !== "";
+  const listedPublicly = state.publicProfile.listedPublicly === true;
 
   const releaseStatus: ReadinessStatus = releasedCurrent
     ? "done"
@@ -89,8 +90,12 @@ export function deriveReadiness(state: StudioState): ReadinessView {
     {
       id: "profile",
       title: "公开主页资料",
-      status: profileDone ? "done" : "pending",
-      detail: profileDone ? "已填写标语或介绍。" : "建议补全标语/介绍，方便分享。",
+      status: profileDone && listedPublicly ? "done" : "pending",
+      detail: profileDone
+        ? listedPublicly
+          ? "已填写资料，并已列入公开活动目录。"
+          : "资料已填写；勾选「列入公开活动目录」后，观众才能在目录里搜到。"
+        : "建议补全标语/介绍，方便分享。",
     },
     {
       id: "ops",

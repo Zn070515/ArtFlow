@@ -10,9 +10,19 @@ import type {
 import { deepFreeze } from "../model.js";
 import type { CapabilityRegistration } from "../registry.js";
 
+/**
+ * Which authoritative source may confirm this stage. A competition stage is
+ * produced by judging/rounding; a vote stage is produced by a closed vote
+ * session. Making the source explicit stops a popularity ballot from being
+ * published as a judged final result (and vice versa).
+ */
+export type PublishingStageSource = "competition" | "vote";
+
 export interface PublishingStageDefinition {
   readonly key: string;
   readonly label: string;
+  /** Missing means "competition" for releases built before this field existed. */
+  readonly source?: PublishingStageSource;
 }
 
 export interface CompiledPublishingArtifact {
@@ -98,7 +108,11 @@ export interface ResultSnapshot {
   readonly awards: readonly ResultAward[];
 }
 
-const DEFAULT_STAGE: PublishingStageDefinition = { key: "final_podium", label: "正式赛果" };
+const DEFAULT_STAGE: PublishingStageDefinition = {
+  key: "final_podium",
+  label: "正式赛果",
+  source: "competition",
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -111,7 +125,10 @@ function parseStages(value: unknown): PublishingStageDefinition[] | null {
     if (!isRecord(raw)) return null;
     if (typeof raw.key !== "string" || !raw.key.trim()) return null;
     if (typeof raw.label !== "string" || !raw.label.trim()) return null;
-    stages.push({ key: raw.key.trim(), label: raw.label.trim() });
+    // Releases built before the source field existed were judged results.
+    const source = raw.source ?? "competition";
+    if (source !== "competition" && source !== "vote") return null;
+    stages.push({ key: raw.key.trim(), label: raw.label.trim(), source });
   }
   if (new Set(stages.map((stage) => stage.key)).size !== stages.length) return null;
   return stages;
@@ -129,7 +146,11 @@ export function createPublishingDefinition(
     payload: {
       version: 1,
       schemaVersion: 1,
-      stages: stages.map((stage) => ({ key: stage.key, label: stage.label })),
+      stages: stages.map((stage) => ({
+        key: stage.key,
+        label: stage.label,
+        source: stage.source ?? "competition",
+      })),
     },
   };
 }

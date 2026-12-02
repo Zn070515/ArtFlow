@@ -256,7 +256,7 @@ export function ScheduleCard({
                 ))}
               </Select>
               <Input label="节目名称" value={title} onChange={(event) => setTitle(event.target.value)} />
-              <Input label="备注" value={note} onChange={(event) => setNote(event.target.value)} />
+              <Input label="版本说明（可选）" value={note} onChange={(event) => setNote(event.target.value)} />
               <Input label="开始时间" type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
               <Button
                 variant="primary"
@@ -286,8 +286,9 @@ export function ScheduleCard({
             </Button>
             <Button
               variant="primary"
-              disabled={!canManage || entries.length === 0 || note.trim() === "" || release.isPending}
+              disabled={!canManage || entries.length === 0 || release.isPending}
               onClick={() => setConfirm({ kind: "release" })}
+              title={entries.length === 0 ? "先添加至少一个节目" : "发布当前节目单"}
             >
               发布节目单
             </Button>

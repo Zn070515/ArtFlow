@@ -89,6 +89,9 @@ export async function confirmStageResult(
     const { activity, session } = await lockPublishingActivity(trx, actor, input.activityId, "publishing.stage_result.confirm", input.scope);
     requireCapability(activity, "competition");
     const stage = requireStage(await publishingArtifact(trx, activity, session.definitionVersion), input.stageKey);
+    if (stage.source === "vote") {
+      throw new DomainError("STAGE_SOURCE_MISMATCH", "This stage is published from a vote session, not from competition results.");
+    }
     const candidate = await getLatestPodiumCandidate(trx, activity.id);
     if (candidate === null) throw new DomainError("NOT_FOUND", "No podium candidate is available to confirm.");
     if (candidate.status !== "candidate") {

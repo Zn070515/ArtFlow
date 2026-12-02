@@ -2,9 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ApiError } from "../../api/client.js";
-import { finalizeRoster, reopenRoster, type OpsRoster } from "../../api/ops.js";
+import { finalizeRoster, reopenRoster, reviewRegistration, type OpsRoster } from "../../api/ops.js";
+import { startRegistration } from "../../api/registrations.js";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
+import { Input } from "../ui/Input.js";
 import { Textarea } from "../ui/Textarea.js";
 
 export interface RosterRegistrationSummary {
@@ -55,6 +57,7 @@ export function RosterCard({
   const [reopening, setReopening] = useState(false);
   const [acknowledgeMaterials, setAcknowledgeMaterials] = useState(false);
   const [reason, setReason] = useState("");
+  const [participantId, setParticipantId] = useState("");
   const finalize = useMutation({
     mutationFn: () => finalizeRoster(activityId, crypto.randomUUID(), roster.revision),
     onSuccess: (saved) => {
@@ -78,6 +81,28 @@ export function RosterCard({
     },
   });
 
+  const addParticipant = useMutation({
+    mutationFn: async () => {
+      const trimmed = participantId.trim();
+      if (trimmed === "") throw new Error("先填写选手标识，例如学号或拼音。");
+      const created = await startRegistration(activityId, crypto.randomUUID(), trimmed);
+      return reviewRegistration(
+        activityId,
+        created.id,
+        crypto.randomUUID(),
+        created.revision,
+        "approved",
+        "工作人员手动添加",
+      );
+    },
+    onSuccess: () => {
+      setParticipantId("");
+      void queryClient.invalidateQueries({ queryKey: ["ops-registrations", activityId] });
+      void queryClient.invalidateQueries({ queryKey: ["ops-roster", activityId] });
+      void queryClient.invalidateQueries({ queryKey: ["ops-analytics", activityId] });
+    },
+  });
+
   const pending = summary?.pending ?? 0;
   const approved = summary?.approved ?? 0;
   const blockedReason =
@@ -88,7 +113,7 @@ export function RosterCard({
         : approved === 0
           ? "还没有已通过的报名，不能定稿空名单。"
           : null;
-  const error = finalize.error ?? reopen.error;
+  const error = finalize.error ?? reopen.error ?? addParticipant.error;
 
   return (
     <Card>
@@ -178,6 +203,21 @@ export function RosterCard({
               ? "正在读取最新报名…"
               : `尚未定稿。已通过 ${approved} 人，待审核 ${pending} 人。`}
           </p>
+          <div className="editor-row">
+            <Input
+              label="手动添加选手标识"
+              value={participantId}
+              placeholder="学号或拼音，例如 20250001"
+              onChange={(event) => setParticipantId(event.target.value)}
+            />
+            <Button
+              variant="secondary"
+              disabled={addParticipant.isPending || participantId.trim() === ""}
+              onClick={() => addParticipant.mutate()}
+            >
+              {addParticipant.isPending ? "正在添加…" : "添加并批准"}
+            </Button>
+          </div>
           <Button
             variant="primary"
             disabled={blockedReason !== null}
