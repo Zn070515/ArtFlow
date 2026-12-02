@@ -13,8 +13,8 @@ export interface RealtimeServerOptions {
   readonly fastify: FastifyInstance;
   readonly path?: string;
   readonly authenticate: (request: FastifyRequest) => Promise<RealtimeActor | null>;
-  /** Re-read account state; return null to close a revoked socket. */
-  readonly revalidate?: (actorId: string) => Promise<RealtimeActor | null>;
+  /** Re-read the session and account; return null to close a revoked socket. */
+  readonly revalidate?: (actor: RealtimeActor) => Promise<RealtimeActor | null>;
   readonly topics: readonly RealtimeTopic[];
   readonly pollIntervalMs?: number;
   readonly heartbeatIntervalMs?: number;

@@ -1,4 +1,5 @@
 import type { ApiContext } from "../http/context.js";
+import { isSameOrigin } from "../http/origin.js";
 import type { FastifyRequest } from "fastify";
 
 function positiveLimit(name: string, fallback: number): number {
@@ -12,31 +13,7 @@ function positiveLimit(name: string, fallback: number): number {
  * an attacker cannot log a victim into an account they control.
  */
 function requireSameOrigin(request: FastifyRequest): void {
-  const origin = request.headers.origin;
-  if (origin === undefined || origin.trim() === "") return;
-  let originUrl: URL;
-  try {
-    originUrl = new URL(origin);
-  } catch {
-    throw new DomainError("CSRF_INVALID", "The request origin is invalid.");
-  }
-  const configured = (process.env.ARTFLOW_PLUS_APP_BASE_URL ?? "").trim().replace(/\/+$/, "");
-  if (configured !== "") {
-    let configuredOrigin: string | null = null;
-    try {
-      configuredOrigin = new URL(configured).origin;
-    } catch {
-      configuredOrigin = null;
-    }
-    if (configuredOrigin !== null) {
-      if (originUrl.origin === configuredOrigin) return;
-      throw new DomainError("CSRF_INVALID", "Cross-origin login is not allowed.");
-    }
-    // A malformed deployment URL falls through to the Host comparison.
-  }
-  const forwarded = request.headers["x-forwarded-host"];
-  const host = (Array.isArray(forwarded) ? forwarded[0] : forwarded) ?? request.host;
-  if (originUrl.host !== host) {
+  if (!isSameOrigin(request)) {
     throw new DomainError("CSRF_INVALID", "Cross-origin login is not allowed.");
   }
 }

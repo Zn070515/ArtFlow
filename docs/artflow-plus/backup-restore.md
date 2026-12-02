@@ -47,7 +47,7 @@ backups/artflow-plus/<UTC时间>-<release-sha>/
 └── media.tar.gz
 ```
 
-`manifest.json` 绑定了 release SHA、数据库/API/Worker/Web 镜像引用及不可变 image ID、源卷名、文件大小、普通文件数量、数据库各表行数和三个 SHA-256。备份期间脚本在数据库用户表上持有 `SHARE ROW EXCLUSIVE` 锁，允许 `pg_dump` 读取但会阻塞写入和正在获取行锁的业务事务，直到数据库 dump、两个文件卷、表行数证据和 manifest 全部完成；这避免数据库状态与文件卷跨时间点漂移。锁会话由脚本自己的受管管道持有，不使用 detached 容器进程或无限期 `pg_sleep`；成功和失败路径都会关闭并等待它释放锁。数据库 dump 生成期间只会在源 `plus-db` 容器里留下一个临时文件，完成后由脚本删除；源数据库、归档卷和材料卷不会被重建或清空。
+`manifest.json` 绑定了 release SHA、数据库/API/Worker/Web 镜像引用及不可变 image ID、源卷名、文件大小、普通文件数量、数据库各表行数和三个 SHA-256。设置 `ARTFLOW_BACKUP_WRITE_LOCK=1` 时，脚本在数据库用户表上持有 `SHARE ROW EXCLUSIVE` 锁，允许 `pg_dump` 读取但会阻塞写入和正在获取行锁的业务事务，直到数据库 dump、两个文件卷、表行数证据和 manifest 全部完成；这避免数据库状态与文件卷跨时间点漂移。默认不持有该锁：`pg_dump` 仍是 MVCC 一致快照，媒体/归档按不可变 key 追加，晚到的文件最多成为可回收的孤立对象，不会破坏已有引用。锁会话由脚本自己的受管管道持有，不使用 detached 容器进程或无限期 `pg_sleep`；成功和失败路径都会关闭并等待它释放锁。数据库 dump 生成期间只会在源 `plus-db` 容器里留下一个临时文件，完成后由脚本删除；源数据库、归档卷和材料卷不会被重建或清空。
 
 备份目录应按部署方的保存期限复制到独立存储。复制完成后保留 `manifest.json` 与三个文件的原始关系，不要只上传其中一个文件。
 

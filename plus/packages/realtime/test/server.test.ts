@@ -34,7 +34,7 @@ function fakeTopic(): RealtimeTopic & { setSeq(seq: number): void } {
 async function listen(options: {
   readonly topic?: RealtimeTopic;
   readonly authenticate?: () => Promise<RealtimeActor | null>;
-  readonly revalidate?: (actorId: string) => Promise<RealtimeActor | null>;
+  readonly revalidate?: (actor: RealtimeActor) => Promise<RealtimeActor | null>;
   readonly pollIntervalMs?: number;
   readonly heartbeatIntervalMs?: number;
   readonly heartbeatTimeoutMs?: number;

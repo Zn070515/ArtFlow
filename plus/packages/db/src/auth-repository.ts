@@ -109,7 +109,10 @@ export async function insertLocalSession(
   await db
     .insertInto("local_session")
     .values({
-      token: sessionTokenDigest(input.token),
+      // Expand phase: keep the raw token for pods that have not rolled yet,
+      // and add the digest for the new lookup path.
+      token: input.token,
+      token_digest: sessionTokenDigest(input.token),
       actor_id: input.actor.actorId,
       actor_type: input.actor.actorType,
       roles: JSON.stringify([...input.actor.roles]),
@@ -133,7 +136,10 @@ export async function touchLocalSession(
   await db
     .updateTable("local_session")
     .set({ expires_at: expiresAt })
-    .where("token", "=", sessionTokenDigest(token))
+    .where((expression) => expression.or([
+      expression("token_digest", "=", sessionTokenDigest(token)),
+      expression("token", "=", token),
+    ]))
     .where("revoked_at", "is", null)
     .execute();
 }
@@ -149,7 +155,7 @@ export async function getLocalSessionWithAccount(
   token: string,
   now: string,
 ): Promise<StoredLocalSession | null> {
-  const row = await db
+  const select = () => db
     .selectFrom("local_session as s")
     .innerJoin("local_account as a", "a.actor_id", "s.actor_id")
     .select([
@@ -159,12 +165,18 @@ export async function getLocalSessionWithAccount(
       "a.roles as roles",
       "a.permissions as permissions",
     ])
-    .where("s.token", "=", sessionTokenDigest(token))
     .where("s.expires_at", ">", new Date(now))
     .where("s.revoked_at", "is", null)
     .where("a.active", "=", true)
-    .orderBy("a.created_at", "asc")
+    .orderBy("a.created_at", "asc");
+  // Prefer the digest. The raw fallback covers rows inserted by an old pod
+  // during a rolling upgrade (they have no digest yet).
+  let row = await select()
+    .where("s.token_digest", "=", sessionTokenDigest(token))
     .executeTakeFirst();
+  if (row === undefined) {
+    row = await select().where("s.token", "=", token).executeTakeFirst();
+  }
   if (row === undefined) return null;
   return {
     // Callers need the raw bearer/cookie value for sliding renewal and CSRF
@@ -364,7 +376,10 @@ export async function revokeLocalSession(
   const result = await db
     .updateTable("local_session")
     .set({ revoked_at: now })
-    .where("token", "=", sessionTokenDigest(token))
+    .where((expression) => expression.or([
+      expression("token_digest", "=", sessionTokenDigest(token)),
+      expression("token", "=", token),
+    ]))
     .where("revoked_at", "is", null)
     .executeTakeFirst();
   return Number(result.numUpdatedRows) > 0;

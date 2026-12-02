@@ -165,7 +165,7 @@ describe.skipIf(!connectionString)("cookie auth and CSRF", () => {
     const digest = sessionTokenDigest(token);
     await db.updateTable("local_session")
       .set({ expires_at: new Date(Date.now() + 60 * 60 * 1000) })
-      .where("token", "=", digest)
+      .where("token_digest", "=", digest)
       .execute();
 
     const me = await app.inject({
@@ -177,11 +177,35 @@ describe.skipIf(!connectionString)("cookie auth and CSRF", () => {
 
     const row = await db.selectFrom("local_session")
       .select("expires_at")
-      .where("token", "=", digest)
+      .where("token_digest", "=", digest)
       .executeTakeFirstOrThrow();
     expect(Date.parse(String(row.expires_at))).toBeGreaterThan(
       Date.now() + 7 * 60 * 60 * 1000,
     );
+  });
+
+  it("resolves a raw session created by an old pod during a rolling upgrade", async () => {
+    const raw = `legacy-${randomUUID()}`;
+    await db.insertInto("local_session").values({
+      token: raw,
+      token_digest: null,
+      actor_id: "staff-1",
+      actor_type: "user",
+      roles: JSON.stringify(["staff"]),
+      permissions: JSON.stringify(["studio.manage"]),
+      auth_context: null,
+      expires_at: new Date(Date.now() + 8 * 60 * 60 * 1000),
+      revoked_at: null,
+      created_at: new Date(),
+    }).execute();
+
+    const me = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { cookie: `artflow_session=${raw}` },
+    });
+    expect(me.statusCode).toBe(200);
+    expect(me.json()).toMatchObject({ actor: { actorId: "staff-1" } });
   });
 
   it("rejects a cross-origin login attempt", async () => {
@@ -261,7 +285,7 @@ describe.skipIf(!connectionString)("cookie auth and CSRF", () => {
     const sessionToken = cookieValue(cookies, "artflow_session");
     await db.updateTable("local_session")
       .set({ expires_at: new Date(Date.now() - 1_000) })
-      .where("token", "=", sessionTokenDigest(sessionToken))
+      .where("token_digest", "=", sessionTokenDigest(sessionToken))
       .execute();
     const expired = await app.inject({
       method: "GET",

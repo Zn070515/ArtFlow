@@ -1,5 +1,5 @@
 import { errorResponse } from "@artflow-plus/contracts";
-import { getLocalAccountSummaryByActorId, getRoundByKey, type Database } from "@artflow-plus/db";
+import { getRoundByKey, type Database } from "@artflow-plus/db";
 import { defaultCapabilityRegistry, DomainError, hasPermission, requirePermission, REVIEW_AWARDS_PACK, SINGER_COMPETITION_PACK, STAGE_SHOW_PACK, SYSTEM_ACTOR, VOTE_POLL_PACK } from "@artflow-plus/domain";
 import type { ActivityPack, ActorContext, CapabilityRegistry } from "@artflow-plus/domain";
 import { defaultRuntimeDeps, resolveActorFromBearer, csrfTokenFor, resolveLocalSession, ACTIVITY_ANALYTICS_READ_PERMISSIONS, createDocumentExporterFromEnv } from "@artflow-plus/runtime";
@@ -14,6 +14,7 @@ import { isProductionEnvironment, sessionCookie } from "./cookies.js";
 import { createActivityRealtimeTopic, createVotingRealtimeTopic } from "./realtime-topics.js";
 import type { ApiContext, ReadAccess } from "./http/context.js";
 import { bearerToken, cookieValue, errorCode, errorDetails, publicErrorMessage } from "./http/helpers.js";
+import { isSameOrigin } from "./http/origin.js";
 import { Metrics } from "./http/metrics.js";
 import { registerActivityRoutes } from "./routes/activity.js";
 import { registerOperationsRoutes } from "./routes/operations.js";
@@ -635,19 +636,34 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const realtime = await createRealtimeServer({
     fastify: app,
     authenticate: async (request) => {
+      if (!isSameOrigin(request)) return null;
       try {
-        return await requestActor(request);
+        const actor = await requestActor(request);
+        return {
+          actorId: actor.actorId,
+          roles: actor.roles,
+          permissions: actor.permissions,
+          ...(actor.authContext === undefined ? {} : { sessionToken: actor.authContext }),
+        };
       } catch {
         return null;
       }
     },
-    revalidate: async (actorId) => {
-      const account = await getLocalAccountSummaryByActorId(db, actorId);
-      if (account === null || !account.active) return null;
+    revalidate: async (actor) => {
+      if (actor.sessionToken === undefined) {
+        // Test/injected actors have no session to revalidate; production
+        // actors always come from a resolved session or bearer token.
+        return options.actor === undefined && baseDeps.actor === undefined ? null : actor;
+      }
+      // Re-read the session AND the account, so logout, session revocation,
+      // deactivation, and permission downgrades all take effect.
+      const current = await resolveActorFromBearer(db, actor.sessionToken);
+      if (current === null) return null;
       return {
-        actorId: account.actorId,
-        roles: account.roles,
-        permissions: account.permissions,
+        actorId: current.actorId,
+        roles: current.roles,
+        permissions: current.permissions,
+        sessionToken: actor.sessionToken,
       };
     },
     topics: [createVotingRealtimeTopic(db), createActivityRealtimeTopic(db)],

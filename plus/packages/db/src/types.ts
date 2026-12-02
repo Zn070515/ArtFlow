@@ -410,6 +410,7 @@ export interface LocalSessionRow {
   expires_at: ColumnType<Date, Date | string, Date | string>;
   revoked_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
   created_at: ColumnType<Date, Date | string | undefined, never>;
+  token_digest: string | null;
 }
 
 export interface MaterialRow {
@@ -431,6 +432,7 @@ export interface MaterialRow {
   created_at: ColumnType<Date, Date | string | undefined, never>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
   content_ready: ColumnType<boolean, boolean | undefined, boolean>;
+  upload_seq: Generated<string>;
 }
 
 export interface MaterialCheckRow {

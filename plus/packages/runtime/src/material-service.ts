@@ -332,14 +332,13 @@ export async function attachMaterialContent(
           material.registrationId,
           material.questionKey,
         );
-        if (
-          current !== null &&
-          current.id !== material.id &&
-          current.createdAt !== undefined &&
-          material.createdAt !== undefined &&
-          current.createdAt > material.createdAt
-        ) {
-          throw new DomainError("STALE_REVISION", "A newer upload superseded this material.");
+        if (current !== null && current.id !== material.id) {
+          const currentIsNewer = current.uploadSeq !== undefined && material.uploadSeq !== undefined
+            ? current.uploadSeq > material.uploadSeq
+            : (current.createdAt ?? "") > (material.createdAt ?? "");
+          if (currentIsNewer) {
+            throw new DomainError("STALE_REVISION", "A newer upload superseded this material.");
+          }
         }
         if (input.byteLength !== material.byteLength) {
           throw new DomainError("MATERIAL_NOT_ALLOWED", "The uploaded content does not match the registered size.");

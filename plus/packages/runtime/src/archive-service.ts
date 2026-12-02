@@ -292,8 +292,22 @@ export async function archiveActivity(
     return outcome;
   } catch (error) {
     const cleanup = written as StoredArchiveFile | null;
-    if (cleanup !== null) await storage.remove(cleanup.key).catch(() => undefined);
-    if (intentId !== null) await deleteArchiveOrphan(db, intentId).catch(() => undefined);
+    let keepIntent = false;
+    if (cleanup !== null) {
+      const referenced = await isArchiveKeyReferenced(db, cleanup.key).catch(() => undefined);
+      if (referenced === undefined) {
+        keepIntent = true;
+      } else if (!referenced) {
+        try {
+          await storage.remove(cleanup.key);
+        } catch {
+          keepIntent = true;
+        }
+      }
+    }
+    if (!keepIntent && intentId !== null) {
+      await deleteArchiveOrphan(db, intentId).catch(() => undefined);
+    }
     throw error;
   }
 }
