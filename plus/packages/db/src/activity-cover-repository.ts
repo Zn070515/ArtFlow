@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 
 import type { ActivityCoverRow, Database } from "./types.js";
 
@@ -38,6 +38,58 @@ export async function findActivityCover(
     .where("activity_id", "=", activityId)
     .executeTakeFirst();
   return row === undefined ? null : cover(row);
+}
+
+export interface CoverOrphan {
+  readonly id: string;
+  readonly activityId: string;
+  readonly storageKey: string;
+  readonly replacedAt: string;
+}
+
+export async function insertCoverOrphan(
+  trx: Kysely<Database>,
+  input: CoverOrphan,
+): Promise<void> {
+  await trx.insertInto("activity_cover_orphan").values({
+    id: input.id,
+    activity_id: input.activityId,
+    storage_key: input.storageKey,
+    replaced_at: new Date(input.replacedAt),
+  }).execute();
+}
+
+export async function listCoverOrphansDue(
+  db: Kysely<Database>,
+  dueBefore: Date,
+  limit: number,
+): Promise<readonly CoverOrphan[]> {
+  const rows = await db.selectFrom("activity_cover_orphan").selectAll()
+    .where("replaced_at", "<=", dueBefore)
+    .orderBy("replaced_at", "asc")
+    .limit(limit)
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    activityId: row.activity_id,
+    storageKey: row.storage_key,
+    replacedAt: iso(row.replaced_at),
+  }));
+}
+
+export async function deleteCoverOrphan(db: Kysely<Database>, id: string): Promise<void> {
+  await db.deleteFrom("activity_cover_orphan").where("id", "=", id).execute();
+}
+
+export async function recordCoverOrphanFailure(
+  db: Kysely<Database>,
+  id: string,
+  error: string,
+): Promise<void> {
+  await db.updateTable("activity_cover_orphan").set({
+    attempts: sql`attempts + 1`,
+    last_error: error.slice(0, 1000),
+  }).where("id", "=", id).execute();
 }
 
 export async function upsertActivityCover(

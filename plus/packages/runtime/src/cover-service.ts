@@ -4,9 +4,13 @@ import type { Readable } from "node:stream";
 
 import type { Database } from "@artflow-plus/db";
 import {
+  deleteCoverOrphan,
   findActivityCover,
   getActivityByPublicCode,
   getActivityForUpdate,
+  insertCoverOrphan,
+  listCoverOrphansDue,
+  recordCoverOrphanFailure,
   upsertActivityCover,
   type StoredActivityCover,
 } from "@artflow-plus/db";
@@ -15,6 +19,7 @@ import type { Kysely } from "kysely";
 
 import { executeCommand, type CommandOutcome } from "./command.js";
 import { runtimeActor, type RuntimeDeps } from "./deps.js";
+import type { MaterialStorage } from "./material-storage.js";
 
 export const MAX_COVER_UPLOAD_BYTES = 5 * 1024 * 1024;
 
@@ -85,6 +90,9 @@ export async function saveActivityCover(
     if (activity.status === "archived") {
       throw new DomainError("ACTIVITY_ARCHIVED", "An archived activity cannot change its cover.");
     }
+    // getActivityForUpdate serializes cover changes, so this read is the
+    // authoritative previous object at the moment of replacement.
+    const previous = await findActivityCover(trx, input.activityId);
     const storageKey = `private/${input.activityId}/cover-${randomUUID()}.${ext}`;
     const stats = await storage.putFile(storageKey, input.tempPath);
     if (stats.size !== input.byteLength) {
@@ -100,6 +108,14 @@ export async function saveActivityCover(
         updatedBy: actor.actorId,
         updatedAt: deps.now(),
       });
+      if (previous !== null && previous.storageKey !== storageKey) {
+        await insertCoverOrphan(trx, {
+          id: `cover-orphan-${randomUUID()}`,
+          activityId: input.activityId,
+          storageKey: previous.storageKey,
+          replacedAt: deps.now(),
+        });
+      }
       return { body: saved, status: 201 };
     } catch (error) {
       await storage.remove(storageKey).catch(() => undefined);
@@ -125,4 +141,45 @@ export async function readPublicEventCover(
 
 export function publicCoverUrl(publicCode: string, revision: number): string {
   return `/api/public/events/${encodeURIComponent(publicCode)}/cover?v=${revision}`;
+}
+
+export interface CoverOrphanSweepResult {
+  readonly removed: number;
+  readonly failed: number;
+}
+
+/**
+ * Deletes cover objects that were replaced at least `retentionMs` ago. The
+ * delay keeps in-flight readers (which already resolved the old database row)
+ * from losing their object; a failed delete stays queued for the next pass.
+ */
+export async function sweepCoverOrphans(
+  db: Kysely<Database>,
+  storage: MaterialStorage,
+  options: { readonly retentionMs?: number; readonly limit?: number; readonly now?: Date } = {},
+): Promise<CoverOrphanSweepResult> {
+  const retentionMs = Math.max(options.retentionMs ?? 60 * 60_000, 0);
+  const dueBefore = new Date((options.now ?? new Date()).getTime() - retentionMs);
+  const rows = await listCoverOrphansDue(
+    db,
+    dueBefore,
+    Math.min(Math.max(options.limit ?? 100, 1), 500),
+  );
+  let removed = 0;
+  let failed = 0;
+  for (const row of rows) {
+    try {
+      await storage.remove(row.storageKey);
+      await deleteCoverOrphan(db, row.id);
+      removed += 1;
+    } catch (error) {
+      await recordCoverOrphanFailure(
+        db,
+        row.id,
+        error instanceof Error ? error.message : String(error),
+      );
+      failed += 1;
+    }
+  }
+  return { removed, failed };
 }

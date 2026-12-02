@@ -28,6 +28,7 @@ import {
   archiveActivity,
   getArchiveState,
   readArchiveFile,
+  statArchiveFile,
   unarchiveActivity,
 } from "../src/index.js";
 import type { RuntimeDeps } from "../src/index.js";
@@ -450,6 +451,35 @@ describe.skipIf(!connectionString)("archive service", () => {
     await expect(readArchiveFile(db, deps(), { activityId })).rejects.toMatchObject({
       code: "ARCHIVE_INTEGRITY_FAILED",
     });
+  });
+
+  it("serves a byte range without scanning the whole package", async () => {
+    const activityId = await seed();
+    await archiveActivity(db, deps(), {
+      commandId: "archive-range",
+      activityId,
+      expectedRevision: 1,
+      note: "range",
+    });
+    const base = createLocalArchiveStorage(root);
+    const opened: (undefined | { readonly start: number; readonly end: number })[] = [];
+    const counting = {
+      ...base,
+      readStream: (key: string, range?: { readonly start: number; readonly end: number }) => {
+        opened.push(range);
+        return base.readStream(key, range);
+      },
+    };
+    const rangeDeps: RuntimeDeps = { ...deps(), archiveStorage: counting };
+
+    const info = await statArchiveFile(db, rangeDeps, { activityId });
+    expect(info.size).toBeGreaterThan(2);
+    const file = await readArchiveFile(db, rangeDeps, {
+      activityId,
+      range: { start: 0, end: 1 },
+    });
+    expect(await readAll(file.stream)).toHaveLength(2);
+    expect(opened).toEqual([{ start: 0, end: 1 }]);
   });
 
   it("serializes two concurrent archives through the Activity lock", async () => {

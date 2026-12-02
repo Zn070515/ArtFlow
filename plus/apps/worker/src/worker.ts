@@ -5,11 +5,13 @@ import { closeDb, createDb, migrate } from "@artflow-plus/db";
 import {
   assertReleaseProvenance,
   createSmtpMailerFromEnv,
+  createStorageFromEnv,
   deliverPendingEmailNotifications,
   emailNotificationsEnabled,
   enqueueEmailNotifications,
   relayOutboxOnce,
   startRelayLoop,
+  sweepCoverOrphans,
   type RelayLoopStop,
 } from "@artflow-plus/runtime";
 import { PgBoss } from "pg-boss";
@@ -184,6 +186,17 @@ export async function startWorker(config: WorkerConfig): Promise<WorkerHandle> {
           },
         });
 
+    const storage = createStorageFromEnv();
+    const stopCoverGc = startRelayLoop(
+      () => sweepCoverOrphans(db, storage.materialStorage),
+      {
+        intervalMs: 5 * 60_000,
+        onError: (error) => {
+          console.error(JSON.stringify({ event: "worker.coverGcError", error: String(error) }));
+        },
+      },
+    );
+
     await mkdir(dirname(config.readyFile), { recursive: true });
     await writeFile(config.readyFile, `${process.pid}\n`, "utf8");
 
@@ -195,6 +208,7 @@ export async function startWorker(config: WorkerConfig): Promise<WorkerHandle> {
         if (stopNotifications !== null) {
           await stopRelay(stopNotifications, config.shutdownTimeoutMs);
         }
+        await stopRelay(stopCoverGc, config.shutdownTimeoutMs);
         const stopped = await drainWithTimeout(
           boss.stop({ graceful: true, timeout: Math.ceil(config.shutdownTimeoutMs / 1000) }),
           config.shutdownTimeoutMs + 1_000,
