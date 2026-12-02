@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { closeDb, createDb, insertLocalAccount, migrate } from "@artflow-plus/db";
+import { closeDb, createDb, insertLocalAccount, insertScheduleRelease, migrate } from "@artflow-plus/db";
 import type { Database } from "@artflow-plus/db";
 import { DomainError } from "@artflow-plus/domain";
 import { hashPassword } from "@artflow-plus/runtime";
@@ -174,6 +174,31 @@ describe.skipIf(!connectionString)("controlled document exports", () => {
     });
     expect(forbidden.statusCode).toBe(403);
 
+    // The article is rendered from public data, so the schedule must be
+    // published first; approved registrations alone are not public.
+    await insertScheduleRelease(db, {
+      id: "schedule-export-formal",
+      activityId,
+      mode: "formal",
+      version: 1,
+      snapshot: {
+        version: 1,
+        schemaVersion: 1,
+        releasedAt: new Date().toISOString(),
+        entries: [{
+          slotKey: "programs",
+          participantId: null,
+          order: 1,
+          entryId: null,
+          slotLabel: "节目",
+          title: "Alice",
+          note: "",
+          startsAt: null,
+        }],
+      },
+      note: "",
+      releasedAt: new Date().toISOString(),
+    });
     const article = await app.inject({
       method: "GET",
       url: `/api/activities/${activityId}/exports/wechat-article`,

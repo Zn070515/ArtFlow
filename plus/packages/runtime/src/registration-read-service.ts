@@ -271,18 +271,12 @@ export async function getPublicProgram(
       })),
     };
   }
-  const registrations = (await listRegistrations(db, activity.id))
-    .filter((registration) => registration.status === "approved");
+  // Nothing is public until a formal schedule release exists. Raw registration
+  // answers (including staff-only notes) are not a public program, and the
+  // participant-directory toggle does not govern this read path.
   return {
     activity: { publicCode: activity.publicCode, title: activity.title },
-    entries: registrations.map((registration, index) => ({
-      order: index + 1,
-      participantId: registration.participantId,
-      name: programAnswer(registration.answers, ["name", "displayName", "title"]) || registration.participantId,
-      song: programAnswer(registration.answers, ["song", "program", "program_name"]),
-      note: programAnswer(registration.answers, ["description", "note"]),
-      startsAt: null,
-    })),
+    entries: [],
   };
 }
 

@@ -78,6 +78,9 @@ export function registerArchiveRoutes(ctx: ApiContext): void {
       }
       const file = await readArchiveFile(db, deps, {
         ...versioned,
+        // Pin the version the size was taken from: a concurrent seal must not
+        // swap the stream under headers that describe the previous package.
+        version: info.version,
         ...(range === null ? {} : { range }),
       });
       reply

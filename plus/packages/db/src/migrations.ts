@@ -99,6 +99,9 @@ const migrations: Record<string, Migration> = {
   "0046_storage_gc": m0046_storage_gc,
 };
 
+/** Every migration this binary knows about, in application order. */
+export const MIGRATION_NAMES: readonly string[] = Object.freeze(Object.keys(migrations).sort());
+
 class StaticMigrationProvider implements MigrationProvider {
   async getMigrations(): Promise<Record<string, Migration>> {
     return migrations;

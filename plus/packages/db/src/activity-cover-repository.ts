@@ -66,6 +66,9 @@ export async function listCoverOrphansDue(
 ): Promise<readonly CoverOrphan[]> {
   const rows = await db.selectFrom("activity_cover_orphan").selectAll()
     .where("replaced_at", "<=", dueBefore)
+    // A key that keeps failing moves behind fresh work instead of occupying
+    // the whole batch on every pass.
+    .orderBy("attempts", "asc")
     .orderBy("replaced_at", "asc")
     .limit(limit)
     .execute();

@@ -87,7 +87,9 @@ export async function advanceNotificationCursor(
     .insertInto("notification_cursor")
     .values({ channel, last_outbox_id: lastOutboxId, updated_at: new Date() })
     .onConflict((conflict) => conflict.column("channel").doUpdateSet({
-      last_outbox_id: Math.max(0, lastOutboxId),
+      // Two worker replicas can finish passes out of order. A plain overwrite
+      // would move the cursor backwards and re-scan already-handled events.
+      last_outbox_id: sql<number>`greatest(notification_cursor.last_outbox_id, excluded.last_outbox_id)`,
       updated_at: new Date(),
     }))
     .execute();

@@ -5,6 +5,7 @@ import {
   appendEvent,
   closeDb,
   createDb,
+  getNotificationCursor,
   insertLocalAccount,
   insertNotificationDeliveries,
   insertRegistration,
@@ -283,5 +284,12 @@ describe.skipIf(!connectionString)("email notifications", () => {
       .where("event_id", "=", eventId)
       .executeTakeFirstOrThrow();
     expect(Number(stored.count)).toBe(501);
+  });
+
+  // Runs last: it moves the cursor far ahead of the real outbox head.
+  it("never moves the notification cursor backwards", async () => {
+    await advanceNotificationCursor(db, "email", 100);
+    await advanceNotificationCursor(db, "email", 50);
+    expect(await getNotificationCursor(db, "email")).toBe(100);
   });
 });

@@ -65,7 +65,8 @@ v1 的节目单是报名表的派生视图（`singer_contest` 的报名/节目�
 - Stage Show Pack 默认启用，并提供开场/节目/谢幕三个槽位。
 - Studio 提供 `ScheduleEditor`，Ops 提供 `ScheduleCard`，Live 提供只读
   `ScheduleSummary` + “下一位”，Portal 提供 `/program/<publicCode>`。
-- 公开页优先读 schedule release，没有 release 时回退到已审核报名，兼容旧活动。
+- 公开页只读正式 schedule release；没有 release 时展示“节目单尚未发布”，
+  不回退到已审核报名（报名答案可能含工作人员内部备注，见 ADR-0048）。
 - 归档、导出与消费者图必须能发现 schedule 事件（见 `dynamic-dependencies.json`）。
 
 ## 待决问题

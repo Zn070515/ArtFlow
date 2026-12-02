@@ -76,30 +76,32 @@ export async function saveActivityCover(
   if (!(await hasImageSignature(input.tempPath, input.contentType.toLowerCase()))) {
     throw new DomainError("INVALID_INPUT", "The cover bytes do not match the declared image type.");
   }
-  return executeCommand(db, {
-    commandId: input.commandId,
-    activityId: input.activityId,
-    capability: "engine",
-    commandType: "activity.cover.update",
-    actor,
-    payload: { contentType: input.contentType, byteLength: input.byteLength },
-  }, async (trx) => {
-    requirePermission(actor, "studio.manage");
-    const activity = await getActivityForUpdate(trx, input.activityId);
-    if (activity === null) throw new DomainError("NOT_FOUND", "The activity was not found.");
-    if (activity.status === "archived") {
-      throw new DomainError("ACTIVITY_ARCHIVED", "An archived activity cannot change its cover.");
-    }
-    // getActivityForUpdate serializes cover changes, so this read is the
-    // authoritative previous object at the moment of replacement.
-    const previous = await findActivityCover(trx, input.activityId);
-    const storageKey = `private/${input.activityId}/cover-${randomUUID()}.${ext}`;
-    const stats = await storage.putFile(storageKey, input.tempPath);
-    if (stats.size !== input.byteLength) {
-      await storage.remove(storageKey).catch(() => undefined);
-      throw new DomainError("INVALID_INPUT", "The cover size changed while it was uploaded.");
-    }
-    try {
+  let writtenKey: string | null = null;
+  try {
+    return await executeCommand(db, {
+      commandId: input.commandId,
+      activityId: input.activityId,
+      capability: "engine",
+      commandType: "activity.cover.update",
+      actor,
+      payload: { contentType: input.contentType, byteLength: input.byteLength },
+    }, async (trx) => {
+      requirePermission(actor, "studio.manage");
+      const activity = await getActivityForUpdate(trx, input.activityId);
+      if (activity === null) throw new DomainError("NOT_FOUND", "The activity was not found.");
+      if (activity.status === "archived") {
+        throw new DomainError("ACTIVITY_ARCHIVED", "An archived activity cannot change its cover.");
+      }
+      // getActivityForUpdate serializes cover changes, so this read is the
+      // authoritative previous object at the moment of replacement.
+      const previous = await findActivityCover(trx, input.activityId);
+      const storageKey = `private/${input.activityId}/cover-${randomUUID()}.${ext}`;
+      const stats = await storage.putFile(storageKey, input.tempPath);
+      writtenKey = storageKey;
+      if (stats.size !== input.byteLength) {
+        await storage.remove(storageKey).catch(() => undefined);
+        throw new DomainError("INVALID_INPUT", "The cover size changed while it was uploaded.");
+      }
       const saved = await upsertActivityCover(trx, {
         activityId: input.activityId,
         storageKey,
@@ -117,11 +119,19 @@ export async function saveActivityCover(
         });
       }
       return { body: saved, status: 201 };
-    } catch (error) {
-      await storage.remove(storageKey).catch(() => undefined);
-      throw error;
+    });
+  } catch (error) {
+    // The cover bytes are written before the transaction commits. If the
+    // receipt/audit write or the commit fails, the row rolls back but the
+    // object does not; remove it unless the committed row already points at it.
+    if (writtenKey !== null) {
+      const current = await findActivityCover(db, input.activityId).catch(() => undefined);
+      if (current !== undefined && current?.storageKey !== writtenKey) {
+        await storage.remove(writtenKey).catch(() => undefined);
+      }
     }
-  });
+    throw error;
+  }
 }
 
 export async function readPublicEventCover(
