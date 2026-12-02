@@ -501,6 +501,7 @@
 
   .site-main {
     padding-top: 4vh;
+    padding-bottom: 64px;
   }
 
   .site-footer {
@@ -594,3 +595,38 @@
 .vote-link { display: grid; gap: 8px; justify-items: start; margin-top: 8px; }
 .vote-link a { word-break: break-all; font-size: 13px; }
 .vote-link img { border-radius: 8px; background: var(--color-qr-background); }
+
+@media (max-width: 767px) {
+  .results-hero {
+    margin: 2vh 0 3vh;
+  }
+
+  .results-title {
+    max-width: none;
+    font-size: clamp(1.8rem, 7vw, 2.4rem);
+    line-height: 1.15;
+  }
+
+  .result-stage {
+    padding: 18px 16px;
+  }
+
+  .stage-head h2 {
+    font-size: 1.1rem;
+    line-height: 1.5;
+  }
+
+  .stage-head time {
+    font-size: 0.78rem;
+  }
+
+  .rank-row {
+    grid-template-columns: 2.6rem 1fr auto;
+    gap: 0.75rem;
+    padding: 0.9rem 0.6rem;
+  }
+
+  .rank-number {
+    font-size: 1.6rem;
+  }
+}

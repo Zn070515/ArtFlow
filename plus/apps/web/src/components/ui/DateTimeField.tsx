@@ -29,18 +29,20 @@ export function DateTimeField({
     onChange(`${nextDate}T${nextTime === "" ? "00:00" : nextTime}`);
   }
   return (
-    <div className="ui-field">
-      <span className="ui-field__label">{label}</span>
-      <div className="editor-row">
+    <fieldset className="ui-field date-time-field">
+      <legend className="ui-field__label">{label}</legend>
+      <div className="date-time-field__inputs">
         <Input
-          label={`${label}日期`}
+          label="日期"
+          aria-label={`${label}日期`}
           type="date"
           value={datePart}
           disabled={disabled}
           onChange={(event) => update(event.target.value, timePart)}
         />
         <Input
-          label={`${label}时间`}
+          label="时间"
+          aria-label={`${label}时间`}
           type="time"
           value={timePart}
           disabled={disabled}
@@ -48,6 +50,6 @@ export function DateTimeField({
         />
       </div>
       {hint === undefined ? null : <span className="ui-field__hint">{hint}</span>}
-    </div>
+    </fieldset>
   );
 }
