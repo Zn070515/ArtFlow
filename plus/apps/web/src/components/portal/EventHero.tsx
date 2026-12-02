@@ -50,22 +50,13 @@ export function EventHero(props: EventHeroProps) {
   const time = [formatEventTime(props.startsAt), formatEventTime(props.endsAt)]
     .filter(Boolean)
     .join(" – ");
-  const meta = [time, props.venue, props.organizer].filter(Boolean);
+  const facts = [
+    { key: "time", label: "时间", value: time },
+    { key: "venue", label: "地点", value: props.venue },
+    { key: "organizer", label: "主办", value: props.organizer },
+  ].filter((fact) => fact.value !== "");
   const phase = eventPhase(props.startsAt, props.endsAt) ??
     (props.status === "closed" ? "ended" : "ongoing");
-  if (props.compact === true) {
-    return (
-      <header className="event-hero event-hero--compact">
-        {props.coverUrl === undefined || props.coverUrl === null ? null : (
-          <img className="event-hero__cover" src={props.coverUrl} alt="" />
-        )}
-        <p className="eyebrow">EVENT · {PHASE_LABELS[phase]}</p>
-        <h1 className="event-hero__title">{props.title}</h1>
-        {props.tagline === "" ? null : <p className="event-hero__tagline">{props.tagline}</p>}
-        {meta.length === 0 ? null : <p className="event-hero__meta">{meta.join(" · ")}</p>}
-      </header>
-    );
-  }
   const showResults = props.status === "closed" && props.resultsAvailable && props.preview !== true;
   const showJoin = props.status !== "closed" && props.registrationOpen && props.preview !== true;
   const mutedLabel = props.status === "closed"
@@ -76,6 +67,49 @@ export function EventHero(props: EventHeroProps) {
         ? "报名已截止"
         : "本活动无需报名";
   const showMuted = props.preview !== true && mutedLabel !== null;
+  const factList = facts.length === 0 ? null : (
+    <dl className="event-hero__facts">
+      {facts.map((fact) => (
+        <div key={fact.key}>
+          <dt>{fact.label}</dt>
+          <dd>{fact.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  if (props.compact === true) {
+    return (
+      <header className="event-hero event-hero--compact">
+        {props.coverUrl === undefined || props.coverUrl === null ? null : (
+          <img className="event-hero__cover" src={props.coverUrl} alt="" />
+        )}
+        <p className="eyebrow">EVENT · {PHASE_LABELS[phase]}</p>
+        <h1 className="event-hero__title">{props.title}</h1>
+        {props.tagline === "" ? null : <p className="event-hero__tagline">{props.tagline}</p>}
+        {factList}
+        <div className="event-hero__actions">
+          {showResults ? (
+            <Link
+              className="event-button event-button--primary"
+              to="/results/$publicCode"
+              params={{ publicCode: props.publicCode }}
+            >
+              查看赛果
+            </Link>
+          ) : null}
+          {showJoin ? (
+            <Link
+              className="event-button event-button--primary"
+              to="/join/$publicCode"
+              params={{ publicCode: props.publicCode }}
+            >
+              立即报名
+            </Link>
+          ) : null}
+        </div>
+      </header>
+    );
+  }
   return (
     <header className="event-hero">
       {props.coverUrl === undefined || props.coverUrl === null ? null : (
@@ -84,7 +118,7 @@ export function EventHero(props: EventHeroProps) {
       <p className="eyebrow">EVENT · {props.status === "closed" ? "已结束" : PHASE_LABELS[phase]}</p>
       <h1 className="event-hero__title">{props.title}</h1>
       {props.tagline === "" ? null : <p className="event-hero__tagline">{props.tagline}</p>}
-      {meta.length === 0 ? null : <p className="event-hero__meta">{meta.join(" · ")}</p>}
+      {factList}
       <div className="event-hero__actions">
         {showResults ? (
           <Link

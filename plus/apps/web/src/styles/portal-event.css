@@ -617,3 +617,37 @@
     break-inside: avoid;
   }
 }
+
+.event-hero__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 24px;
+  margin: 18px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.event-hero__facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-hero__facts dt {
+  color: var(--bone-subtle);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.event-hero__facts dd {
+  margin: 0;
+  color: var(--bone);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.event-hero--compact .event-hero__facts {
+  margin-top: 14px;
+  padding-top: 12px;
+}

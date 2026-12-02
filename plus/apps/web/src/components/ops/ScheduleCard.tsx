@@ -18,6 +18,7 @@ import { Card } from "../ui/Card.js";
 import { ConfirmDialog } from "../ui/Dialog.js";
 import { Input } from "../ui/Input.js";
 import { Select } from "../ui/Select.js";
+import { useToast } from "../ui/Toast.js";
 
 const MODE_LABELS: Readonly<Record<ScheduleMode, string>> = {
   test: "测试",
@@ -54,6 +55,7 @@ export function ScheduleCard({
   readonly canManage: boolean;
 }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [mode, setMode] = useState<ScheduleMode>("formal");
   const [slotKey, setSlotKey] = useState("");
   const [title, setTitle] = useState("");
@@ -123,12 +125,18 @@ export function ScheduleCard({
   const release = useMutation({
     mutationFn: () =>
       releaseSchedule(activityId, { mode, expectedRevision: data?.revision ?? 0, note }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      toast.push("节目单已发布。");
+      refresh();
+    },
   });
   const revoke = useMutation({
     mutationFn: (releaseId: string) =>
       revokeScheduleRelease(activityId, releaseId, data?.revision ?? 0, note),
-    onSuccess: refresh,
+    onSuccess: () => {
+      toast.push("节目单发布已撤销。");
+      refresh();
+    },
   });
   const advance = useMutation({ mutationFn: () => advanceSchedule(activityId), onSuccess: refresh });
   const start = useMutation({

@@ -23,6 +23,7 @@ import { Card } from "../ui/Card.js";
 import { ConfirmDialog } from "../ui/Dialog.js";
 import { Input } from "../ui/Input.js";
 import { Select } from "../ui/Select.js";
+import { useToast } from "../ui/Toast.js";
 import { Textarea } from "../ui/Textarea.js";
 
 function humanError(error: unknown): string {
@@ -77,6 +78,7 @@ export function VotingCard(props: {
   readonly canManageSessions: boolean;
 }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [candidateText, setCandidateText] = useState("");
   const [preview, setPreview] = useState<VoteResultCandidateView | null>(null);
   const [stageKey, setStageKey] = useState("vote_result");
@@ -129,6 +131,7 @@ export function VotingCard(props: {
     mutationFn: (scope: "voting" | "publishing") =>
       startExecution(props.activityId, scope, startModes[scope]),
     onSuccess: () => {
+      toast.push("会话已启动。");
       void queryClient.invalidateQueries({ queryKey: ["executions", props.activityId] });
     },
   });
@@ -149,6 +152,7 @@ export function VotingCard(props: {
           .filter(Boolean),
       ),
     onSuccess: () => {
+      toast.push("投票已开启。");
       void queryClient.invalidateQueries({ queryKey: ["voting-sessions", props.activityId] });
     },
   });
@@ -156,6 +160,7 @@ export function VotingCard(props: {
     mutationFn: (session: { readonly id: string; readonly revision: number }) =>
       closeVoteSession(props.activityId, session.id, session.revision),
     onSuccess: () => {
+      toast.push("投票已关闭，结果可以确认。");
       void queryClient.invalidateQueries({ queryKey: ["voting-sessions", props.activityId] });
     },
   });
@@ -167,6 +172,7 @@ export function VotingCard(props: {
     mutationFn: (candidate: VoteResultCandidateView) =>
       confirmVoteResult(props.activityId, effectiveStage, candidate),
     onSuccess: () => {
+      toast.push("赛果已确认，可以发布。");
       void queryClient.invalidateQueries({ queryKey: ["publishing-state", props.activityId] });
     },
   });
@@ -175,6 +181,7 @@ export function VotingCard(props: {
       releaseVoteResult(props.activityId, effectiveStage, candidateRevision, note),
     onSuccess: () => {
       setNote("");
+      toast.push("赛果已发布，公开页会读取新快照。");
       void queryClient.invalidateQueries({ queryKey: ["publishing-state", props.activityId] });
     },
   });

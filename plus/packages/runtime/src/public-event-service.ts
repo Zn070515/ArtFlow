@@ -173,6 +173,12 @@ export async function getPublicEventSite(
 
 export async function getPublicEventList(
   db: Kysely<Database>,
-): Promise<readonly PublicEventSummary[]> {
-  return listListedPublicEvents(db);
+): Promise<readonly (PublicEventSummary & { readonly coverUrl: string | null })[]> {
+  const events = await listListedPublicEvents(db);
+  return events.map((event) => ({
+    ...event,
+    coverUrl: event.coverRevision === null
+      ? null
+      : publicCoverUrl(event.publicCode, event.coverRevision),
+  }));
 }

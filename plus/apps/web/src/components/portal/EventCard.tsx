@@ -56,14 +56,20 @@ export function EventCard({ event }: { readonly event: PublicEventSummary }) {
   const meta = [formatEventRange(event), event.venue].filter(Boolean).join(" · ");
   return (
     <li className="event-card">
-      <span
-        className="event-card__cover"
-        data-tone={coverTone(event.publicCode)}
-        aria-hidden="true"
-      >
-        <span className="event-card__monogram">{coverInitial(event.title)}</span>
-        <span className="event-card__code">{event.publicCode}</span>
-      </span>
+      {event.coverUrl === undefined || event.coverUrl === null ? (
+        <span
+          className="event-card__cover"
+          data-tone={coverTone(event.publicCode)}
+          aria-hidden="true"
+        >
+          <span className="event-card__monogram">{coverInitial(event.title)}</span>
+          <span className="event-card__code">{event.publicCode}</span>
+        </span>
+      ) : (
+        <span className="event-card__cover event-card__cover--image" aria-hidden="true">
+          <img src={event.coverUrl} alt="" loading="lazy" />
+        </span>
+      )}
       <div className="event-card__body">
         <div className="event-card__head">
           <span className={`event-card__badge event-card__badge--${event.status}`}>

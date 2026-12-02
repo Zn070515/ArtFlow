@@ -23,5 +23,5 @@ test("ops splits, confirms, and freezes a grouping stage", async ({ page }) => {
   await expect(page.getByText("状态：已确认")).toBeVisible();
 
   await page.getByRole("button", { name: "冻结分组" }).click();
-  await expect(page.getByText("分组已冻结")).toBeVisible();
+  await expect(page.getByRole("main").getByText("分组已冻结。", { exact: true })).toBeVisible();
 });

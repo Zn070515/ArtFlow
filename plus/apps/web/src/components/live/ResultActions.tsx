@@ -18,6 +18,7 @@ import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
 import { ConfirmDialog } from "../ui/Dialog.js";
 import { Input } from "../ui/Input.js";
+import { useToast } from "../ui/Toast.js";
 import { PublicationEditor } from "./PublicationEditor.js";
 
 function errorText(error: unknown): string {
@@ -45,6 +46,7 @@ export function ResultActions({
   readonly onChanged: () => void;
 }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [note, setNote] = useState("");
   const [awardNames, setAwardNames] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<string | null>(null);
@@ -94,7 +96,10 @@ export function ResultActions({
   });
   const recompute = useMutation({
     mutationFn: () => recomputePodiumCandidate(activityId, roundIds),
-    onSuccess: refresh,
+    onSuccess: () => {
+      toast.push("领奖候选已重新生成。");
+      refresh();
+    },
   });
   const confirm = useMutation({
     mutationFn: () => {
@@ -109,6 +114,7 @@ export function ResultActions({
     },
     onSuccess: (result) => {
       setConfirmedRevision(result.candidateRevision);
+      toast.push("评委赛果已确认，可以发布。");
       refresh();
     },
   });
@@ -117,7 +123,10 @@ export function ResultActions({
       if (stageKey === undefined || effectiveConfirmedRevision === undefined) throw new Error("先确认赛果。");
       return releasePodiumResult(activityId, stageKey, effectiveConfirmedRevision, note.trim());
     },
-    onSuccess: refresh,
+    onSuccess: () => {
+      toast.push("赛果已发布，公开页会读取新快照。");
+      refresh();
+    },
   });
   const revoke = useMutation({
     mutationFn: (releaseId: string) => revokeResultRelease(activityId, releaseId, note.trim()),

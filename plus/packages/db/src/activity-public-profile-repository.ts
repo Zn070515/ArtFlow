@@ -279,6 +279,7 @@ export interface PublicEventSummary {
   readonly startsAt: string | null;
   readonly endsAt: string | null;
   readonly organizer: string;
+  readonly coverRevision: number | null;
 }
 
 export async function listListedPublicEvents(
@@ -287,6 +288,7 @@ export async function listListedPublicEvents(
   const rows = await db
     .selectFrom("activity")
     .innerJoin("activity_public_profile", "activity_public_profile.activity_id", "activity.id")
+    .leftJoin("activity_cover", "activity_cover.activity_id", "activity.id")
     .select([
       "activity.public_code",
       "activity.title",
@@ -296,6 +298,7 @@ export async function listListedPublicEvents(
       "activity_public_profile.starts_at",
       "activity_public_profile.ends_at",
       "activity_public_profile.organizer",
+      "activity_cover.revision as cover_revision",
     ])
     .where("activity.status", "in", ["active", "closed"])
     .where("activity_public_profile.listed_publicly", "=", true)
@@ -312,5 +315,6 @@ export async function listListedPublicEvents(
     startsAt: iso(row.starts_at),
     endsAt: iso(row.ends_at),
     organizer: row.organizer,
+    coverRevision: row.cover_revision ?? null,
   }));
 }

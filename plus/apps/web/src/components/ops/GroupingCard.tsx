@@ -19,6 +19,7 @@ import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
 import { Input } from "../ui/Input.js";
 import { Select } from "../ui/Select.js";
+import { useToast } from "../ui/Toast.js";
 
 const STAGE_STATUS_LABELS: Readonly<Record<string, string>> = {
   draft: "草稿",
@@ -53,6 +54,7 @@ function errorMessage(error: unknown): string {
 
 export function GroupingCard(props: { readonly activityId: string }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const state = useQuery({
     queryKey: ["grouping", props.activityId],
     queryFn: () => fetchGrouping(props.activityId),
@@ -105,6 +107,7 @@ export function GroupingCard(props: { readonly activityId: string }) {
   const accept = (next: GroupingStage) => {
     setLatest(next);
     setDraft(null);
+    toast.push(next.status === "frozen" ? "分组已冻结。" : "分组已更新。");
     void queryClient.invalidateQueries({ queryKey: ["grouping", props.activityId] });
   };
 

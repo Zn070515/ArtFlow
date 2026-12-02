@@ -57,6 +57,17 @@
   text-decoration: none;
 }
 
+.event-card__cover--image {
+  display: block;
+  padding: 0;
+}
+
+.event-card__cover--image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .event-card__cover[data-tone="0"] {
   background: linear-gradient(135deg, #3a2410, #8a5a1c 55%, #e8b45a);
 }
