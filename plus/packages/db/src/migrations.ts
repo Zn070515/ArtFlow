@@ -48,6 +48,9 @@ import { migration as m0044_podium_source_rankings } from "./migrations/0044_pod
 import { migration as m0045_email_notification_claims } from "./migrations/0045_email_notification_claims.js";
 import { migration as m0046_storage_gc } from "./migrations/0046_storage_gc.js";
 import { migration as m0047_notification_reconcile } from "./migrations/0047_notification_reconcile.js";
+import { migration as m0048_session_token_digest } from "./migrations/0048_session_token_digest.js";
+import { migration as m0049_mfa_last_step } from "./migrations/0049_mfa_last_step.js";
+import { migration as m0050_archive_orphan } from "./migrations/0050_archive_orphan.js";
 
 import type { Database } from "./types.js";
 
@@ -99,6 +102,9 @@ const migrations: Record<string, Migration> = {
   "0045_email_notification_claims": m0045_email_notification_claims,
   "0046_storage_gc": m0046_storage_gc,
   "0047_notification_reconcile": m0047_notification_reconcile,
+  "0048_session_token_digest": m0048_session_token_digest,
+  "0049_mfa_last_step": m0049_mfa_last_step,
+  "0050_archive_orphan": m0050_archive_orphan,
 };
 
 /** Every migration this binary knows about, in application order. */

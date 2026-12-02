@@ -149,6 +149,27 @@ export async function activateMaterialContent(
   return material(row);
 }
 
+/** Staging rows whose bytes were never attached, older than the retention. */
+export async function listStaleMaterialStaging(
+  db: Kysely<Database>,
+  before: Date,
+  limit: number,
+): Promise<readonly { readonly id: string; readonly storageKey: string }[]> {
+  const rows = await db.selectFrom("material")
+    .select(["id", "storage_key"])
+    .where("current", "=", false)
+    .where("content_ready", "=", false)
+    .where("created_at", "<", before)
+    .orderBy("created_at", "asc")
+    .limit(limit)
+    .execute();
+  return rows.map((row) => ({ id: row.id, storageKey: row.storage_key }));
+}
+
+export async function deleteMaterialRow(db: Kysely<Database>, id: string): Promise<void> {
+  await db.deleteFrom("material").where("id", "=", id).execute();
+}
+
 export async function listMaterials(
   db: Kysely<Database>,
   registrationId: string,

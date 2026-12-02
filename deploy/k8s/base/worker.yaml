@@ -24,6 +24,8 @@ spec:
           volumeMounts:
             - name: media
               mountPath: /app/var/media
+            - name: archives
+              mountPath: /app/var/archives
           startupProbe:
             exec:
               command: ["sh", "-c", "test -f /tmp/artflow-worker-ready"]
@@ -50,3 +52,6 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: plus-media
+        - name: archives
+          persistentVolumeClaim:
+            claimName: plus-archives

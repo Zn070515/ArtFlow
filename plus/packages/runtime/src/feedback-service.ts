@@ -7,11 +7,11 @@ import {
   summarizeActivityFeedback,
   type ActivityFeedbackSummary,
 } from "@artflow-plus/db";
-import { DomainError, type ActorContext } from "@artflow-plus/domain";
+import { DomainError, hasPermission, type ActorContext } from "@artflow-plus/domain";
 import type { Kysely } from "kysely";
 
 import { executeCommand, type CommandOutcome } from "./command.js";
-import type { RuntimeDeps } from "./deps.js";
+import { runtimeActor, type RuntimeDeps } from "./deps.js";
 import { appendEngineEvent } from "./events.js";
 import { idFromCommand } from "./hash.js";
 
@@ -86,8 +86,14 @@ export interface ActivityFeedbackView {
 
 export async function getActivityFeedback(
   db: Kysely<Database>,
+  deps: RuntimeDeps,
   activityId: string,
 ): Promise<ActivityFeedbackView> {
+  const actor = runtimeActor(deps);
+  const allowed = ["result.manage", "studio.manage", "competition.manage", "judge.manage"] as const;
+  if (!allowed.some((permission) => hasPermission(actor, permission))) {
+    throw new DomainError("FORBIDDEN", "A feedback read permission is required.");
+  }
   const [items, summary] = await Promise.all([
     listActivityFeedback(db, activityId),
     summarizeActivityFeedback(db, activityId),

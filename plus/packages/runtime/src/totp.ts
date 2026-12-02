@@ -60,6 +60,29 @@ export function totpCode(secret: string, nowMs = Date.now()): string {
   return codeForCounter(secret, totpCounter(nowMs));
 }
 
+/**
+ * Accepts the previous, current and next step to tolerate small clock skew.
+ * Returns the matched step so callers can reject a replay of the same code.
+ */
+export function verifyTotpStep(
+  secret: string,
+  code: string,
+  nowMs = Date.now(),
+  window = 1,
+): number | null {
+  const trimmed = code.trim();
+  if (!/^\d{6}$/.test(trimmed)) return null;
+  const counter = totpCounter(nowMs);
+  for (let offset = -window; offset <= window; offset += 1) {
+    const expected = Buffer.from(codeForCounter(secret, counter + offset));
+    const provided = Buffer.from(trimmed);
+    if (expected.length === provided.length && timingSafeEqual(expected, provided)) {
+      return counter + offset;
+    }
+  }
+  return null;
+}
+
 /** Accepts the previous, current and next step to tolerate small clock skew. */
 export function verifyTotp(
   secret: string,
@@ -67,17 +90,7 @@ export function verifyTotp(
   nowMs = Date.now(),
   window = 1,
 ): boolean {
-  const trimmed = code.trim();
-  if (!/^\d{6}$/.test(trimmed)) return false;
-  const counter = totpCounter(nowMs);
-  for (let offset = -window; offset <= window; offset += 1) {
-    const expected = Buffer.from(codeForCounter(secret, counter + offset));
-    const provided = Buffer.from(trimmed);
-    if (expected.length === provided.length && timingSafeEqual(expected, provided)) {
-      return true;
-    }
-  }
-  return false;
+  return verifyTotpStep(secret, code, nowMs, window) !== null;
 }
 
 export function otpauthUrl(

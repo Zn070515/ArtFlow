@@ -129,6 +129,7 @@ services:
       ARTFLOW_PLUS_WORKER_SHUTDOWN_TIMEOUT_MS: ${ARTFLOW_PLUS_WORKER_SHUTDOWN_TIMEOUT_MS:-10000}
     volumes:
       - plus_media_data:/app/var/media
+      - plus_archive_data:/app/var/archives
     healthcheck:
       test: ["CMD-SHELL", "test -f /tmp/artflow-worker-ready"]
       interval: 15s

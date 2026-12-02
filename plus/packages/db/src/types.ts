@@ -88,6 +88,15 @@ export interface AdvancementDecisionRow {
   created_at: ColumnType<Date, Date | string | undefined, never>;
 }
 
+export interface ArchiveOrphanRow {
+  id: string;
+  activity_id: string;
+  storage_key: string;
+  created_at: ColumnType<Date, Date | string, never>;
+  attempts: ColumnType<number, number | undefined, number>;
+  last_error: string | null;
+}
+
 export interface ArchivePackageRow {
   id: string;
   activity_id: string;
@@ -388,6 +397,7 @@ export interface LocalAccountRow {
   mfa_enabled: ColumnType<boolean, boolean | undefined, boolean>;
   oidc_issuer: string | null;
   oidc_subject: string | null;
+  mfa_last_step: number | null;
 }
 
 export interface LocalSessionRow {
@@ -916,6 +926,7 @@ export interface Database {
   activity_feedback: ActivityFeedbackRow;
   activity_public_profile: ActivityPublicProfileRow;
   advancement_decision: AdvancementDecisionRow;
+  archive_orphan: ArchiveOrphanRow;
   archive_package: ArchivePackageRow;
   attendance_current: AttendanceCurrentRow;
   attendance_fact: AttendanceFactRow;

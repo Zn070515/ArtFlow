@@ -1,8 +1,39 @@
 import type { ApiContext } from "../http/context.js";
+import type { FastifyRequest } from "fastify";
 
 function positiveLimit(name: string, fallback: number): number {
   const value = Number(process.env[name]);
   return Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+/**
+ * Login/registration are exempt from the cookie CSRF check (there is no
+ * session yet). Reject a browser POST whose Origin is not this deployment, so
+ * an attacker cannot log a victim into an account they control.
+ */
+function requireSameOrigin(request: FastifyRequest): void {
+  const origin = request.headers.origin;
+  if (origin === undefined || origin.trim() === "") return;
+  let originUrl: URL;
+  try {
+    originUrl = new URL(origin);
+  } catch {
+    throw new DomainError("CSRF_INVALID", "The request origin is invalid.");
+  }
+  const configured = (process.env.ARTFLOW_PLUS_APP_BASE_URL ?? "").trim().replace(/\/+$/, "");
+  if (configured !== "") {
+    try {
+      if (originUrl.origin === new URL(configured).origin) return;
+    } catch {
+      // A malformed deployment URL falls through to the Host comparison.
+    }
+    throw new DomainError("CSRF_INVALID", "Cross-origin login is not allowed.");
+  }
+  const forwarded = request.headers["x-forwarded-host"];
+  const host = (Array.isArray(forwarded) ? forwarded[0] : forwarded) ?? request.host;
+  if (originUrl.host !== host) {
+    throw new DomainError("CSRF_INVALID", "Cross-origin login is not allowed.");
+  }
 }
 import { ClaimInviteBodySchema, InvitePreviewBodySchema, RegisterParticipantBodySchema } from "@artflow-plus/contracts";
 import { getLocalAccountByActorId, revokeLocalSession } from "@artflow-plus/db";
@@ -44,6 +75,7 @@ export function registerAuthRoutes(ctx: ApiContext): void {
     "/api/auth/login",
     { schema: { body: LoginBody } },
     async (request, reply) => { // codeql[js/missing-rate-limiting] requirePublicRateLimit enforces the route budget.
+      requireSameOrigin(request);
       const body = request.body as { username: string; password: string };
       // codeql[js/missing-rate-limiting] requirePublicRateLimit enforces the per-IP budget.
       await requirePublicRateLimit(request, "auth-login", positiveLimit("ARTFLOW_PLUS_AUTH_PUBLIC_LIMIT", 10));
@@ -90,6 +122,7 @@ export function registerAuthRoutes(ctx: ApiContext): void {
     "/api/auth/register",
     { schema: { body: RegisterParticipantBodySchema } },
     async (request, reply) => {
+      requireSameOrigin(request);
       await requirePublicRateLimit(request, "auth-register", 5);
       const body = request.body as { username: string; password: string; email?: string };
       // A duplicate username is deliberately reported for usability, so make

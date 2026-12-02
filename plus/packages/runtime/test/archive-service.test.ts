@@ -7,6 +7,8 @@ import { join } from "node:path";
 import {
   closeDb,
   createDb,
+  getCurrentArchivePackage,
+  insertArchiveOrphan,
   insertGroupingStage,
   insertRelease,
   insertResultPublication,
@@ -29,6 +31,7 @@ import {
   getArchiveState,
   readArchiveFile,
   statArchiveFile,
+  sweepArchiveOrphans,
   unarchiveActivity,
 } from "../src/index.js";
 import type { RuntimeDeps } from "../src/index.js";
@@ -505,5 +508,56 @@ describe.skipIf(!connectionString)("archive service", () => {
     } finally {
       await closeDb(other);
     }
+  });
+
+  it("reclaims an archive object left by a crash before commit", async () => {
+    const activityId = await seed();
+    const storage = createLocalArchiveStorage(root);
+    const key = `${activityId}/v9.zip`;
+    await storage.put(key, new Uint8Array([1, 2, 3]));
+    await insertArchiveOrphan(db, {
+      id: "archive-crash-intent",
+      activityId,
+      storageKey: key,
+      createdAt: "2026-12-01T00:00:00.000Z",
+    });
+
+    const swept = await sweepArchiveOrphans(db, storage, {
+      retentionMs: 0,
+      now: new Date("2030-01-01T00:00:00Z"),
+    });
+    expect(swept).toEqual({ removed: 1, failed: 0 });
+    await expect(storage.stat(key)).rejects.toBeTruthy();
+    expect(await db.selectFrom("archive_orphan")
+      .where("id", "=", "archive-crash-intent").execute()).toHaveLength(0);
+  });
+
+  it("keeps an archive object referenced by a committed package", async () => {
+    const activityId = await seed();
+    await archiveActivity(db, deps(), {
+      commandId: "archive-referenced",
+      activityId,
+      expectedRevision: 1,
+      note: "referenced",
+    });
+    const stored = await getCurrentArchivePackage(db, activityId);
+    expect(stored).not.toBeNull();
+    const key = stored?.key ?? "";
+    await insertArchiveOrphan(db, {
+      id: "archive-stale-intent",
+      activityId,
+      storageKey: key,
+      createdAt: "2026-12-01T00:00:00.000Z",
+    });
+
+    const storage = createLocalArchiveStorage(root);
+    const swept = await sweepArchiveOrphans(db, storage, {
+      retentionMs: 0,
+      now: new Date("2030-01-01T00:00:00Z"),
+    });
+    expect(swept).toEqual({ removed: 0, failed: 0 });
+    await expect(storage.stat(key)).resolves.toBeTruthy();
+    expect(await db.selectFrom("archive_orphan")
+      .where("id", "=", "archive-stale-intent").execute()).toHaveLength(0);
   });
 });

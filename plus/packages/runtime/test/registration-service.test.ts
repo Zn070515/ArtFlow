@@ -34,6 +34,7 @@ import {
   saveRegistrationAnswer,
   startRegistration,
   submitRegistration,
+  sweepStaleMaterialStaging,
   uploadMaterial,
 } from "../src/index.js";
 import type { RuntimeDeps } from "../src/index.js";
@@ -411,6 +412,35 @@ describe.skipIf(!connectionString)("registration commands on PostgreSQL", () => 
       materialId: older.body.id,
       ...content,
     }))).rejects.toMatchObject({ code: "STALE_REVISION" });
+  });
+
+  it("reclaims a staging material row whose bytes were never attached", async () => {
+    const activityId = await seedActivity();
+    const started = await startRegistration(db, deps(participant), {
+      commandId: "start-registration-staging-sweep",
+      activityId,
+      participantId: participant.actorId,
+    });
+    const staging = await uploadMaterial(db, deps(participant), {
+      commandId: "upload-staging-sweep",
+      activityId,
+      registrationId: started.body.id,
+      questionKey: "audio",
+      originalName: "staging.mp3",
+      contentType: "audio/mpeg",
+      byteLength: 100,
+    });
+    const storage = createLocalMaterialStorage({ root: materialRoot });
+    await storage.put(staging.body.storageKey, audioBytes(100));
+
+    const swept = await sweepStaleMaterialStaging(db, storage, {
+      retentionMs: 0,
+      now: new Date("2030-01-01T00:00:00Z"),
+    });
+    expect(swept.removed).toBeGreaterThanOrEqual(1);
+    await expect(storage.stat(staging.body.storageKey)).rejects.toBeTruthy();
+    expect(await db.selectFrom("material")
+      .where("id", "=", staging.body.id).execute()).toHaveLength(0);
   });
 
   it("runs draft, submit, staff review, and server-derived roster finalization", async () => {

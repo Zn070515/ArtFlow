@@ -25,7 +25,7 @@ const staff: ActorContext = {
   actorId: "feedback-staff",
   actorType: "user",
   roles: ["staff"],
-  permissions: [],
+  permissions: ["result.manage"],
 };
 
 function deps(): RuntimeDeps {
@@ -85,10 +85,14 @@ describe.skipIf(!connectionString)("activity.feedback.submit", () => {
     });
     expect(replay.body).toEqual(outcome.body);
 
-    const view = await getActivityFeedback(db, activity.id);
+    const view = await getActivityFeedback(db, deps(), activity.id);
     expect(view.items).toHaveLength(1);
     expect(view.items[0]).toMatchObject({ rating: 5, comment: "流程很顺" });
     expect(view.summary).toEqual({ count: 1, average: 5 });
+    await expect(getActivityFeedback(db, {
+      ...deps(),
+      actor: { ...staff, permissions: [] },
+    }, activity.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("rejects active activities and invalid input", async () => {

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type {
   Database,
@@ -8,12 +8,17 @@ import type {
   StoredStageResult,
 } from "@artflow-plus/db";
 import {
+  deleteArchiveOrphan,
   demoteCurrentArchivePackages,
   findActivityPublicProfile,
   getActivityForUpdate,
   getArchivePackage,
   getCurrentArchivePackage,
+  insertArchiveOrphan,
   insertArchivePackage,
+  isArchiveKeyReferenced,
+  listArchiveOrphansDue,
+  recordArchiveOrphanFailure,
   listActiveResultReleases,
   listArchivePackages,
   listCurrentGroupingMemberships,
@@ -121,8 +126,9 @@ export async function archiveActivity(
   const note = input.note.trim();
   if (!note) throw new DomainError("INVALID_INPUT", "An archive note is required.");
   let written: StoredArchiveFile | null = null;
+  let intentId: string | null = null;
   try {
-    return await executeCommand(db, {
+    const outcome = await executeCommand(db, {
       commandId: input.commandId,
       activityId: input.activityId,
       capability: "archive",
@@ -223,7 +229,17 @@ export async function archiveActivity(
         archivedAt,
         archivedBy: actor.actorId,
       });
-      written = await storage.put(`${activity.id}/v${version}.zip`, built.bytes);
+      // Commit the intent outside the command transaction so a crash after
+      // the object write leaves a reclaimable row instead of a silent orphan.
+      const archiveKey = `${activity.id}/v${version}.zip`;
+      intentId = `archive-orphan-${randomUUID()}`;
+      await insertArchiveOrphan(db, {
+        id: intentId,
+        activityId: activity.id,
+        storageKey: archiveKey,
+        createdAt: archivedAt,
+      });
+      written = await storage.put(archiveKey, built.bytes);
       await demoteCurrentArchivePackages(trx, activity.id);
       const stored: StoredArchivePackage = {
         id: packageId,
@@ -267,9 +283,12 @@ export async function archiveActivity(
       });
       return { body: { package: stored, summary: built.summary }, status: 201 };
     });
+    if (intentId !== null) await deleteArchiveOrphan(db, intentId).catch(() => undefined);
+    return outcome;
   } catch (error) {
     const cleanup = written as StoredArchiveFile | null;
     if (cleanup !== null) await storage.remove(cleanup.key).catch(() => undefined);
+    if (intentId !== null) await deleteArchiveOrphan(db, intentId).catch(() => undefined);
     throw error;
   }
 }
@@ -449,4 +468,48 @@ export async function readArchiveFile(
     if (error instanceof DomainError) throw error;
     throw new DomainError("ARCHIVE_INTEGRITY_FAILED", "The archive package file is missing or unreadable.");
   }
+}
+
+export interface ArchiveOrphanSweepResult {
+  readonly removed: number;
+  readonly failed: number;
+}
+
+/**
+ * Reclaims archive zips whose command never committed. A key referenced by a
+ * committed archive_package is never removed; only its intent row is retired.
+ */
+export async function sweepArchiveOrphans(
+  db: Kysely<Database>,
+  storage: ArchiveStorage,
+  options: { readonly retentionMs?: number; readonly limit?: number; readonly now?: Date } = {},
+): Promise<ArchiveOrphanSweepResult> {
+  const retentionMs = Math.max(options.retentionMs ?? 60 * 60_000, 0);
+  const dueBefore = new Date((options.now ?? new Date()).getTime() - retentionMs);
+  const rows = await listArchiveOrphansDue(
+    db,
+    dueBefore,
+    Math.min(Math.max(options.limit ?? 100, 1), 500),
+  );
+  let removed = 0;
+  let failed = 0;
+  for (const row of rows) {
+    if (await isArchiveKeyReferenced(db, row.storageKey)) {
+      await deleteArchiveOrphan(db, row.id).catch(() => undefined);
+      continue;
+    }
+    try {
+      await storage.remove(row.storageKey);
+      await deleteArchiveOrphan(db, row.id);
+      removed += 1;
+    } catch (error) {
+      await recordArchiveOrphanFailure(
+        db,
+        row.id,
+        error instanceof Error ? error.message : String(error),
+      );
+      failed += 1;
+    }
+  }
+  return { removed, failed };
 }
