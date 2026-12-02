@@ -21,6 +21,28 @@ function parseJson(value: unknown): unknown {
   }
 }
 
+interface OutboxFeedRow {
+  readonly id: number | string;
+  readonly event_id: string;
+  readonly event_type: string;
+  readonly activity_id: string | null;
+  readonly occurred_at: Date | string;
+  readonly mode: string | null;
+  readonly payload: unknown;
+}
+
+function outboxEvent(row: OutboxFeedRow): OutboxNotificationEvent {
+  return {
+    id: Number(row.id),
+    eventId: row.event_id,
+    type: row.event_type,
+    activityId: row.activity_id ?? "",
+    occurredAt: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : row.occurred_at,
+    ...(row.mode === null ? {} : { mode: row.mode }),
+    payload: parseJson(row.payload),
+  };
+}
+
 /** Cross-activity event feed for the email notifier; projections use their own feeds. */
 export async function readOutboxAfter(
   db: Kysely<Database>,
@@ -34,15 +56,30 @@ export async function readOutboxAfter(
     .orderBy("id", "asc")
     .limit(limit)
     .execute();
-  return rows.map((row) => ({
-    id: Number(row.id),
-    eventId: row.event_id,
-    type: row.event_type,
-    activityId: row.activity_id ?? "",
-    occurredAt: row.occurred_at instanceof Date ? row.occurred_at.toISOString() : row.occurred_at,
-    ...(row.mode === null ? {} : { mode: row.mode }),
-    payload: parseJson(row.payload),
-  }));
+  return rows.map(outboxEvent);
+}
+
+/**
+ * Reorder-safe backstop: read the outbox in committed timestamp order, behind
+ * a lag, using a (occurred_at, id) cursor. Delivery inserts are idempotent, so
+ * an event the forward id cursor already passed is simply replayed.
+ */
+export async function readOutboxForReconcile(
+  db: Kysely<Database>,
+  afterAt: string,
+  afterId: number,
+  beforeAt: string,
+  limit: number,
+): Promise<readonly OutboxNotificationEvent[]> {
+  const result = await sql<OutboxFeedRow>`
+    select id, event_id, event_type, activity_id, occurred_at, mode, payload
+      from outbox
+     where (occurred_at > ${afterAt} or (occurred_at = ${afterAt} and id > ${afterId}))
+       and occurred_at <= ${beforeAt}
+     order by occurred_at asc, id asc
+     limit ${limit}
+  `.execute(db);
+  return result.rows.map(outboxEvent);
 }
 
 export async function getOutboxHead(db: Kysely<Database>): Promise<number> {
@@ -85,13 +122,61 @@ export async function advanceNotificationCursor(
 ): Promise<void> {
   await db
     .insertInto("notification_cursor")
-    .values({ channel, last_outbox_id: lastOutboxId, updated_at: new Date() })
+    .values({
+      channel,
+      last_outbox_id: lastOutboxId,
+      // First enable starts the reconcile sweep "now", not at the beginning of
+      // history; later advances leave these columns to the reconcile pass.
+      reconciled_through: new Date(),
+      reconciled_outbox_id: 0,
+      updated_at: new Date(),
+    })
     .onConflict((conflict) => conflict.column("channel").doUpdateSet({
       // Two worker replicas can finish passes out of order. A plain overwrite
       // would move the cursor backwards and re-scan already-handled events.
       last_outbox_id: sql<number>`greatest(notification_cursor.last_outbox_id, excluded.last_outbox_id)`,
       updated_at: new Date(),
     }))
+    .execute();
+}
+
+export interface NotificationReconcileState {
+  readonly reconciledThrough: string;
+  readonly reconciledOutboxId: number;
+}
+
+export async function getNotificationReconcileState(
+  db: Kysely<Database>,
+  channel: string,
+): Promise<NotificationReconcileState | null> {
+  const row = await db
+    .selectFrom("notification_cursor")
+    .select(["reconciled_through", "reconciled_outbox_id"])
+    .where("channel", "=", channel)
+    .executeTakeFirst();
+  if (row === undefined || row.reconciled_through === null) return null;
+  return {
+    reconciledThrough: row.reconciled_through instanceof Date
+      ? row.reconciled_through.toISOString()
+      : row.reconciled_through,
+    reconciledOutboxId: Number(row.reconciled_outbox_id),
+  };
+}
+
+export async function advanceReconciledThrough(
+  db: Kysely<Database>,
+  channel: string,
+  throughAt: string,
+  throughId: number,
+): Promise<void> {
+  await db
+    .updateTable("notification_cursor")
+    .set({
+      reconciled_through: new Date(throughAt),
+      reconciled_outbox_id: throughId,
+      updated_at: new Date(),
+    })
+    .where("channel", "=", channel)
     .execute();
 }
 

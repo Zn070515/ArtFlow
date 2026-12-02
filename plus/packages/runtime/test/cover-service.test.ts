@@ -172,4 +172,76 @@ describe.skipIf(!connectionString)("activity cover storage", () => {
     await expect(storage.stat(written[0] ?? "")).rejects.toBeTruthy();
     expect(await findActivityCover(db, activityId)).toBeNull();
   });
+
+  it("reclaims an object left by an upload that crashed before commit", async () => {
+    const activityId = `act-${randomUUID()}`;
+    await db.insertInto("activity").values({
+      id: activityId,
+      public_code: activityId,
+      title: "封面上传崩溃活动",
+      status: "active",
+      revision: 1,
+      enabled_capabilities: JSON.stringify([]),
+      active_definition_version: 1,
+    }).execute();
+    const storage = createLocalMaterialStorage({ root });
+    const key = `private/${activityId}/cover-crash.png`;
+    await storage.put(key, new Uint8Array(12));
+    await db.insertInto("activity_cover_orphan").values({
+      id: "crash-intent",
+      activity_id: activityId,
+      storage_key: key,
+      replaced_at: new Date("2026-12-01T00:00:00Z"),
+      attempts: 0,
+    }).execute();
+
+    const swept = await sweepCoverOrphans(db, storage, {
+      retentionMs: 0,
+      now: new Date("2030-01-01T00:00:00Z"),
+    });
+    expect(swept).toEqual({ removed: 1, failed: 0 });
+    await expect(storage.stat(key)).rejects.toBeTruthy();
+    expect(await db.selectFrom("activity_cover_orphan")
+      .where("id", "=", "crash-intent").execute()).toHaveLength(0);
+  });
+
+  it("keeps a cover that a stale queue row still references", async () => {
+    const activityId = `act-${randomUUID()}`;
+    await db.insertInto("activity").values({
+      id: activityId,
+      public_code: activityId,
+      title: "封面引用保护活动",
+      status: "active",
+      revision: 1,
+      enabled_capabilities: JSON.stringify([]),
+      active_definition_version: 1,
+    }).execute();
+    const storage = createLocalMaterialStorage({ root });
+    await saveActivityCover(db, deps(storage), {
+      commandId: "cover-referenced",
+      activityId,
+      contentType: "image/png",
+      tempPath: await pngFile("referenced.png"),
+      byteLength: 12,
+    });
+    const current = await findActivityCover(db, activityId);
+    expect(current).not.toBeNull();
+    const key = current?.storageKey ?? "";
+    await db.insertInto("activity_cover_orphan").values({
+      id: "stale-intent",
+      activity_id: activityId,
+      storage_key: key,
+      replaced_at: new Date("2026-12-01T00:00:00Z"),
+      attempts: 0,
+    }).execute();
+
+    const swept = await sweepCoverOrphans(db, storage, {
+      retentionMs: 0,
+      now: new Date("2030-01-01T00:00:00Z"),
+    });
+    expect(swept).toEqual({ removed: 0, failed: 0 });
+    await expect(storage.stat(key)).resolves.toMatchObject({ size: 12 });
+    expect(await db.selectFrom("activity_cover_orphan")
+      .where("id", "=", "stale-intent").execute()).toHaveLength(0);
+  });
 });

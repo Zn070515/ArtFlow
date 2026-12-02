@@ -443,6 +443,8 @@ export interface NotificationCursorRow {
   channel: string;
   last_outbox_id: ColumnType<number, number | undefined, number>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  reconciled_through: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  reconciled_outbox_id: ColumnType<number, number | undefined, number>;
 }
 
 export interface NotificationDeliveryRow {

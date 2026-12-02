@@ -2528,6 +2528,20 @@
           "nullable": false,
           "default": "now()",
           "identity": false
+        },
+        {
+          "name": "reconciled_through",
+          "dataType": "timestamp with time zone",
+          "nullable": true,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "reconciled_outbox_id",
+          "dataType": "integer",
+          "nullable": false,
+          "default": "0",
+          "identity": false
         }
       ]
     },
