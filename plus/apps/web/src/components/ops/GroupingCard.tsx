@@ -220,7 +220,6 @@ export function GroupingCard(props: { readonly activityId: string }) {
     [];
   const assigned = groups.reduce((total, group) => total + group.participantIds.length, 0);
   const noGroups = groups.length === 0;
-  const hasEmptyGroup = groups.some((group) => group.participantIds.length === 0);
   const groupCountMismatch =
     stage?.groupCount !== null &&
     stage?.groupCount !== undefined &&
@@ -228,7 +227,9 @@ export function GroupingCard(props: { readonly activityId: string }) {
   // A local draft is not saved yet; confirming or freezing now would act on
   // the previous server-side grouping.
   const dirty = draft !== null || editing;
-  const canSave = !noGroups && !hasEmptyGroup;
+  // A group may stay empty (a real draw can produce fewer contestants than
+  // planned groups); the rule is the group count, not the occupancy.
+  const canSave = !noGroups;
   const canConfirm = !dirty && canSave && !groupCountMismatch;
   const error =
     create.error ??
@@ -308,7 +309,7 @@ export function GroupingCard(props: { readonly activityId: string }) {
                   setDraft(
                     splitEvenly(
                       approved.map((item) => item.participantId),
-                      Math.min(Math.max(1, groupCount), Math.max(1, approved.length)),
+                      Math.max(1, groupCount),
                     ).map((participantIds, index) => ({
                       name: `第 ${index + 1} 组`,
                       participantIds,
@@ -370,8 +371,6 @@ export function GroupingCard(props: { readonly activityId: string }) {
           ) : null}
           {noGroups ? (
             <p className="ui-card__description">先点「自动平均分组」或手动把选手分到组里。</p>
-          ) : hasEmptyGroup ? (
-            <p className="ui-card__description">有小组还没有成员，先调整再保存。</p>
           ) : null}
           {stage.status === "draft" ? (
             <Button

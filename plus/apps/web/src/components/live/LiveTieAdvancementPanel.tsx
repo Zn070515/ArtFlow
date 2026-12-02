@@ -16,6 +16,7 @@ import {
   type LiveState,
   type RoundScoresResponse,
 } from "../../api/live.js";
+import { participantLabel } from "../format/labels.js";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
 import { Input } from "../ui/Input.js";
@@ -42,7 +43,9 @@ export function LiveTieAdvancementPanel({
 }): JSX.Element {
   const queryClient = useQueryClient();
   const [orders, setOrders] = useState<Record<string, readonly string[]>>({});
+  const [manualSelection, setManualSelection] = useState<readonly string[]>([]);
   const [reason, setReason] = useState("");
+  const manual = live.config.advanceMode === "manual";
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,7 +130,9 @@ export function LiveTieAdvancementPanel({
   const finalize = useMutation({
     mutationFn: () => {
       if (ranking === null) throw new Error("排名尚未加载。");
-      return finalizeAdvancement(activityId, live.config.key, ranking.revision);
+      return manual
+        ? finalizeAdvancement(activityId, live.config.key, ranking.revision, manualSelection)
+        : finalizeAdvancement(activityId, live.config.key, ranking.revision);
     },
     onSuccess: () => complete("晋级已定稿。"),
     onError: fail,
@@ -146,7 +151,7 @@ export function LiveTieAdvancementPanel({
     advancement.inputFingerprint !== ranking.inputFingerprint;
   const finalized =
     ranking !== null && advancement !== null &&
-    (advancement.status === "auto" || advancement.status === "finalized") &&
+    (advancement.status === "auto" || advancement.status === "finalized" || advancement.status === "manual") &&
     advancement.inputFingerprint === ranking.inputFingerprint;
   // A hold caused by a non-crossing tie is still auto-advanceable: the
   // backend reviews only ties that cross the cutoff. Gate on the crossing
@@ -155,7 +160,7 @@ export function LiveTieAdvancementPanel({
     ranking !== null &&
     roundLocked &&
     !staleRanking &&
-    crossing.length === 0 &&
+    (manual || crossing.length === 0) &&
     !finalized &&
     !finalize.isPending;
 
@@ -261,6 +266,27 @@ export function LiveTieAdvancementPanel({
             />
           </div>
         )}
+        {manual ? (
+          <div className="live-exception-group">
+            <p className="ui-card__description">
+              本轮由现场评委决定晋级人选，勾选后定稿（可不选）。
+            </p>
+            {(ranking?.rows ?? []).map((row) => (
+              <label key={row.contestantId} className="live-manual-advance">
+                <input
+                  type="checkbox"
+                  checked={manualSelection.includes(row.contestantId)}
+                  onChange={(event) => {
+                    setManualSelection((current) => event.target.checked
+                      ? [...current, row.contestantId]
+                      : current.filter((id) => id !== row.contestantId));
+                  }}
+                />
+                {participantLabel(state.participantNames, row.contestantId)} · {row.total}
+              </label>
+            ))}
+          </div>
+        ) : null}
         {renderAdvancementMessage()}
         <Button
           variant="primary"
@@ -310,7 +336,7 @@ export function LiveTieAdvancementPanel({
       className="live-exception-panel"
       data-testid={`live-tie-advancement-${live.config.key}`}
     >
-      <h2 className="ui-card__title">异常处理 · 平局与晋级 · {live.config.key}</h2>
+      <h2 className="ui-card__title">异常处理 · 平局与晋级 · {live.config.label ?? live.config.key}</h2>
       {body}
       {status === null ? null : (
         <p className="ui-card__description" role="status">

@@ -84,7 +84,10 @@ export const OpenScoreCorrectionBodySchema = Type.Object({
   reason: Type.String({ minLength: 1, maxLength: 2000 }),
 }, { additionalProperties: false });
 
-export const ResolveCompetitionBodySchema = CompetitionScopeBodySchema;
+export const ResolveCompetitionBodySchema = Type.Object({
+  scope: ScopeSchema,
+  voteSessionId: Type.Optional(Type.String({ minLength: 1, maxLength: 100 })),
+}, { additionalProperties: false });
 
 export const LockCompetitionRoundBodySchema = Type.Object({
   scope: ScopeSchema,
@@ -100,6 +103,9 @@ export const ReopenCompetitionRoundBodySchema = Type.Object({
 export const FinalizeAdvancementBodySchema = Type.Object({
   scope: ScopeSchema,
   expectedRankingRevision: Type.Integer({ minimum: 0 }),
+  advancedContestantIds: Type.Optional(
+    Type.Array(Type.String({ minLength: 1, maxLength: 100 }), { maxItems: 200 }),
+  ),
 }, { additionalProperties: false });
 
 export const RecomputePodiumBodySchema = Type.Object({
@@ -203,7 +209,12 @@ export const CompetitionRoundScoresResponseSchema = Type.Object({
     Type.Object({
       id: Type.String({ minLength: 1 }),
       revision: Type.Integer({ minimum: 0 }),
-      status: Type.Union([Type.Literal("auto"), Type.Literal("needs_review"), Type.Literal("finalized")]),
+      status: Type.Union([
+        Type.Literal("auto"),
+        Type.Literal("needs_review"),
+        Type.Literal("finalized"),
+        Type.Literal("manual"),
+      ]),
       inputFingerprint: Type.String({ minLength: 1, maxLength: 64 }),
       decisions: Type.Array(Type.Object({
         contestantId: Type.String({ minLength: 1 }),

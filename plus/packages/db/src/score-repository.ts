@@ -15,7 +15,7 @@ import type {
 
 export type ScoreCorrectionState = "open" | "revised" | "closed" | "recalculated" | "cancelled";
 export type RankingStatus = "ready" | "hold";
-export type AdvancementStatus = "auto" | "needs_review" | "finalized";
+export type AdvancementStatus = "auto" | "needs_review" | "finalized" | "manual";
 
 export interface StoredScoreFact {
   readonly id: string;

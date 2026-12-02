@@ -34,7 +34,11 @@ export interface PublicationView {
 }
 
 export interface PublishingStateView {
-  readonly stages: readonly { readonly key: string; readonly label: string }[];
+  readonly stages: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly source?: "competition" | "vote";
+  }[];
   readonly podiumCandidate: PodiumCandidateView | null;
   readonly publications: readonly PublicationView[];
   readonly stageResults: readonly {
@@ -185,6 +189,7 @@ export async function confirmPodiumResult(
   activityId: string,
   stageKey: string,
   candidate: PodiumCandidateView,
+  awards: readonly { readonly award: string; readonly contestantId: string }[] = [],
 ): Promise<{ readonly candidateRevision: number }> {
   return apiFetch(`/api/activities/${activityId}/publishing/stage-results/${stageKey}/confirm`, {
     method: "POST",
@@ -193,7 +198,7 @@ export async function confirmPodiumResult(
       scope: "publishing",
       expectedSourceRevision: candidate.revision,
       expectedInputFingerprint: candidate.inputFingerprint,
-      awards: [],
+      awards,
     }),
   });
 }

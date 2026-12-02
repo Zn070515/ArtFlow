@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   activatePanel,
@@ -14,6 +14,7 @@ import {
   type LiveRound,
   type LiveState,
 } from "../../api/live.js";
+import { fetchVotingSessions } from "../../api/voting.js";
 import {
   label,
   participantLabel,
@@ -68,6 +69,35 @@ export function LiveRoundPanel({
   const [contestantId, setContestantId] = useState(state.participantIds[0] ?? "");
   const [nextContestantId, setNextContestantId] = useState("");
   const [busy, setBusy] = useState(false);
+  const voteComponents = (config.ranking ?? []).filter((item) => item.source === "vote");
+  const needsVoteSession = voteComponents.length > 0;
+  const [voteSessions, setVoteSessions] = useState<
+    readonly { readonly id: string; readonly label: string }[]
+  >([]);
+  const [voteSessionId, setVoteSessionId] = useState("");
+
+  useEffect(() => {
+    if (!needsVoteSession) return;
+    let cancelled = false;
+    void fetchVotingSessions(state.activity.id)
+      .then((snapshot) => {
+        if (cancelled) return;
+        const selectable = snapshot.sessions.filter((session) =>
+          session.status === "closed" &&
+          session.mode === sessionMode &&
+          session.purpose === "score_component",
+        );
+        setVoteSessions(selectable.map((session) => ({
+          id: session.id,
+          label: `${session.id.slice(0, 8)}… · ${session.candidateCount} 位候选`,
+        })));
+        setVoteSessionId((current) => current !== "" ? current : (selectable[0]?.id ?? ""));
+      })
+      .catch(() => {
+        if (!cancelled) setVoteSessions([]);
+      });
+    return () => { cancelled = true; };
+  }, [needsVoteSession, sessionMode, state.activity.id]);
   const [reopenOpen, setReopenOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -148,7 +178,16 @@ export function LiveRoundPanel({
   }
 
   function resolve(): Promise<void> {
-    return run(() => resolveRound(state.activity.id, config.key).then(() => undefined), "生成排名失败。");
+    const selected = needsVoteSession ? voteSessionId : "";
+    return run(
+      () => (selected === ""
+        ? resolveRound(state.activity.id, config.key)
+        : resolveRound(state.activity.id, config.key, selected)
+      ).then(() => undefined),
+      needsVoteSession && selected === ""
+        ? "这一轮计入观众投票，请先选择已关闭的计分投票场次。"
+        : "生成排名失败。",
+    );
   }
 
   function reopenForCorrection(reason: string): Promise<void> {
@@ -179,7 +218,7 @@ export function LiveRoundPanel({
   return (
     <Card className="live-round-card" data-testid={`live-round-${config.key}`}>
       <h2 className="ui-card__title">
-        {config.key} · {round === null ? "未准备" : label(ROUND_STATE_LABELS, round.state, "未准备")}
+        {config.label ?? config.key} · {round === null ? "未准备" : label(ROUND_STATE_LABELS, round.state, "未准备")}
       </h2>
       <p className="ui-card__description">
         评委 {config.judgeCount} 人 · 最少 {config.minimumJudges} 人 ·{" "}
@@ -339,13 +378,32 @@ export function LiveRoundPanel({
             </Button>
           ) : null}
           {canResolve ? (
-            <Button
-              variant="primary"
-              disabled={busy || live.performances.length === 0 || openPerformanceRow !== undefined}
-              onClick={() => void resolve()}
-            >
-              生成排名
-            </Button>
+            <>
+              {needsVoteSession ? (
+                <Select
+                  label="计入的投票场次"
+                  value={voteSessionId}
+                  onChange={(event) => setVoteSessionId(event.target.value)}
+                >
+                  {voteSessions.length === 0 ? <option value="">没有已关闭的计分投票</option> : null}
+                  {voteSessions.map((session) => (
+                    <option key={session.id} value={session.id}>{session.label}</option>
+                  ))}
+                </Select>
+              ) : null}
+              <Button
+                variant="primary"
+                disabled={
+                  busy ||
+                  live.performances.length === 0 ||
+                  openPerformanceRow !== undefined ||
+                  (needsVoteSession && voteSessionId === "")
+                }
+                onClick={() => void resolve()}
+              >
+                生成排名
+              </Button>
+            </>
           ) : null}
           {canManageSetup && sessionMode === "formal" && round.state === "locked" ? (
             <Button variant="secondary" disabled={busy} onClick={() => setReopenOpen(true)}>

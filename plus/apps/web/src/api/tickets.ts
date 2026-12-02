@@ -27,6 +27,11 @@ export interface TicketingState {
 export interface IssuedTicket {
   readonly ticket: TicketView;
   readonly credential: string;
+  /** Present for a batch; the first ticket is repeated in `ticket`. */
+  readonly tickets?: readonly {
+    readonly ticket: TicketView;
+    readonly credential: string | null;
+  }[];
 }
 
 export function fetchTicketingState(activityId: string): Promise<TicketingState> {
@@ -35,11 +40,15 @@ export function fetchTicketingState(activityId: string): Promise<TicketingState>
   );
 }
 
-export function issueTicket(activityId: string, commandId: string): Promise<IssuedTicket> {
+export function issueTicket(
+  activityId: string,
+  commandId: string,
+  count = 1,
+): Promise<IssuedTicket> {
   return apiFetch<IssuedTicket>(`/api/activities/${encodeURIComponent(activityId)}/tickets`, {
     method: "POST",
     headers: { "idempotency-key": commandId },
-    body: "{}",
+    body: JSON.stringify({ count }),
   });
 }
 

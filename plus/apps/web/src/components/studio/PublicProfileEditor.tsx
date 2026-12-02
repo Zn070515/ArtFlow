@@ -1,5 +1,6 @@
 import type { StudioPublicProfile } from "../../api/studio.js";
 import { Button } from "../ui/Button.js";
+import { DateTimeField } from "../ui/DateTimeField.js";
 import { Input } from "../ui/Input.js";
 import { Textarea } from "../ui/Textarea.js";
 
@@ -89,19 +90,17 @@ export function PublicProfileEditor({
         disabled={disabled}
         onChange={(event) => onChange({ ...draft, venue: event.target.value })}
       />
-      <Input
+      <DateTimeField
         label="开始时间"
-        type="datetime-local"
         value={draft.startsAt}
         disabled={disabled}
-        onChange={(event) => onChange({ ...draft, startsAt: event.target.value })}
+        onChange={(next) => onChange({ ...draft, startsAt: next })}
       />
-      <Input
+      <DateTimeField
         label="结束时间"
-        type="datetime-local"
         value={draft.endsAt}
         disabled={disabled}
-        onChange={(event) => onChange({ ...draft, endsAt: event.target.value })}
+        onChange={(next) => onChange({ ...draft, endsAt: next })}
       />
       <p className="ui-card__description">时间留空表示暂不设置。</p>
       <Input

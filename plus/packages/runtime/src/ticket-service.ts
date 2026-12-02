@@ -38,6 +38,8 @@ import {
 export interface IssueTicketInput {
   readonly commandId: string;
   readonly activityId: string;
+  /** Batch size; defaults to one ticket. Capped so one command stays bounded. */
+  readonly count?: number;
 }
 
 export interface IssuedTicketResult {
@@ -58,37 +60,53 @@ export async function issueTicket(
     capability: "ticketing",
     commandType: "ticketing.ticket.issue",
     actor,
-    payload: {},
+    payload: { count: input.count ?? 1 },
   }, async (trx) => {
     requireAnyPermission(actor, ["ticket.manage"]);
     const activity = await getActivityForUpdate(trx, input.activityId);
     if (activity === null) throw new DomainError("NOT_FOUND", "The activity was not found.");
     requireCapability(activity, "ticketing");
     requireActive(activity, "Ticket issuance");
-    const id = idFromCommand("ticket", input.commandId);
-    const publicCode = idFromCommand("ticket-code", input.commandId).replace(/[^A-Za-z0-9]/g, "").slice(-24);
-    const rawCredential = credential("T", publicCode, 1, signingSecret);
-    const ticket: StoredTicket = {
-      id,
-      activityId: input.activityId,
-      publicCode,
-      credentialDigest: stableHash(rawCredential),
-      credentialVersion: 1,
-      state: "issued",
-      issuedAt: deps.now(),
+    const count = input.count ?? 1;
+    if (!Number.isInteger(count) || count < 1 || count > 500) {
+      throw new DomainError("INVALID_INPUT", "A ticket batch must contain between 1 and 500 tickets.");
+    }
+    const issued: IssuedTicketResult[] = [];
+    for (let index = 0; index < count; index += 1) {
+      // One ticket keeps the caller's command id; a batch derives a stable
+      // per-ticket id so replaying the same command is still idempotent.
+      const ticketCommandId = count === 1 ? input.commandId : `${input.commandId}:${index}`;
+      const id = idFromCommand("ticket", ticketCommandId);
+      const publicCode = idFromCommand("ticket-code", ticketCommandId).replace(/[^A-Za-z0-9]/g, "").slice(-24);
+      const rawCredential = credential("T", publicCode, 1, signingSecret);
+      const ticket: StoredTicket = {
+        id,
+        activityId: input.activityId,
+        publicCode,
+        credentialDigest: stableHash(rawCredential),
+        credentialVersion: 1,
+        state: "issued",
+        issuedAt: deps.now(),
+      };
+      await insertTicket(trx, ticket);
+      await appendEngineEvent(trx, deps, {
+        type: "TicketIssued",
+        activityId: input.activityId,
+        aggregateType: "ticket",
+        aggregateId: ticket.id,
+        revision: 0,
+        capability: "ticketing",
+        payload: { ticketId: ticket.id, publicCode: ticket.publicCode, credentialVersion: 1 },
+      });
+      issued.push({ ticket, credential: rawCredential });
+    }
+    const first = issued[0];
+    if (first === undefined) throw new DomainError("INVALID_INPUT", "A ticket batch needs at least one ticket.");
+    return {
+      body: { ...first, tickets: issued },
+      persistedBody: { ticket: first.ticket, credential: null, tickets: issued.map((item) => ({ ticket: item.ticket, credential: null })) },
+      status: 201,
     };
-    await insertTicket(trx, ticket);
-    await appendEngineEvent(trx, deps, {
-      type: "TicketIssued",
-      activityId: input.activityId,
-      aggregateType: "ticket",
-      aggregateId: ticket.id,
-      revision: 0,
-      capability: "ticketing",
-      payload: { ticketId: ticket.id, publicCode: ticket.publicCode, credentialVersion: 1 },
-    });
-    const body: IssuedTicketResult = { ticket, credential: rawCredential };
-    return { body, persistedBody: { ticket, credential: null }, status: 201 };
   });
 }
 

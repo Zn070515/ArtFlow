@@ -188,6 +188,58 @@ describe.skipIf(!connectionString)("resolution commands on PostgreSQL", () => {
     })).rejects.toMatchObject({ code: "FORMAL_MODE_REQUIRED" });
   });
 
+  it("requires a closed vote session when a round counts an audience vote", async () => {
+    const context = await seedLockedRound(db, "formal", {
+      ranking: [{ source: "own", weight: 0.9 }, { source: "vote", weight: 0.1 }],
+    });
+    await expect(resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "vote-weighted-resolve",
+      activityId: context.activityId,
+      roundId: context.roundId,
+      scope: "judging",
+    })).rejects.toMatchObject({ code: "VOTE_SESSION_REQUIRED" });
+  });
+
+  it("records a manual advancement choice and requires the explicit list", async () => {
+    const context = await seedLockedRound(db, "formal", { advanceMode: "manual" });
+    const ranking = await resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "manual-resolve",
+      activityId: context.activityId,
+      roundId: context.roundId,
+      scope: "judging",
+    });
+    expect(ranking.body.status).toBe("hold");
+    await expect(finalizeAdvancement(db, recoveryDeps(recoveryStaff), {
+      commandId: "manual-advance-missing-list",
+      activityId: context.activityId,
+      roundId: context.roundId,
+      expectedRankingRevision: ranking.body.revision,
+      scope: "judging",
+    })).rejects.toMatchObject({ code: "ADVANCED_LIST_REQUIRED" });
+    await expect(finalizeAdvancement(db, recoveryDeps(recoveryStaff), {
+      commandId: "manual-advance-unknown",
+      activityId: context.activityId,
+      roundId: context.roundId,
+      expectedRankingRevision: ranking.body.revision,
+      scope: "judging",
+      advancedContestantIds: ["singer-z"],
+    })).rejects.toMatchObject({ code: "ADVANCED_LIST_INVALID" });
+    const finalized = await finalizeAdvancement(db, recoveryDeps(recoveryStaff), {
+      commandId: "manual-advance-ok",
+      activityId: context.activityId,
+      roundId: context.roundId,
+      expectedRankingRevision: ranking.body.revision,
+      scope: "judging",
+      advancedContestantIds: ["singer-a"],
+    });
+    expect(finalized.body).toMatchObject({ status: "manual" });
+    expect(finalized.body.decisions).toEqual([
+      { contestantId: "singer-a", advanced: true },
+      { contestantId: "singer-b", advanced: false },
+      { contestantId: "singer-c", advanced: false },
+    ]);
+  });
+
   it("holds a podium candidate when a required round is missing", () => {
     const candidate = buildPodiumCandidate({
       requiredRoundIds: ["semi", "final"],

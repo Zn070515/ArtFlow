@@ -43,7 +43,7 @@ test("organizer schedules a stage show and publishes the public program", async 
   await page.getByRole("button", { name: "添加节目" }).click();
   await expect(page.getByTestId("schedule-entry")).toContainText("合唱");
 
-  await page.getByLabel("备注").fill("首版节目单");
+  await page.getByLabel(/版本说明/).fill("首版节目单");
   await page.getByRole("button", { name: "发布节目单" }).click();
   await page.getByRole("dialog", { name: "发布节目单？" }).getByRole("button", { name: "发布" }).click();
   await expect(page.getByText(/第 1 版/)).toBeVisible();

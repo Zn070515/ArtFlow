@@ -52,6 +52,14 @@ export function recoveryDeps(actor: ActorContext): RuntimeDeps {
 export async function seedLockedRound(
   db: Kysely<Database>,
   mode: "formal" | "rehearsal" = "formal",
+  options: {
+    readonly advanceMode?: "auto" | "manual";
+    readonly ranking?: readonly {
+      readonly source: "own" | "round" | "vote";
+      readonly roundKey?: string;
+      readonly weight: number;
+    }[];
+  } = {},
 ): Promise<RecoveryFixture> {
   const activityId = `activity-${randomUUID()}`;
   await db.insertInto("activity").values({
@@ -79,7 +87,16 @@ export async function seedLockedRound(
             { key: "result", type: "output" },
           ],
           edges: [{ from: "roster", to: "final" }, { from: "final", to: "result" }],
-          rounds: [{ key: "final", judgeCount: 1, minimumJudges: 1, completion: "minimum_valid", advanceCount: 1, scoringMethod: "average" }],
+          rounds: [{
+            key: "final",
+            judgeCount: 1,
+            minimumJudges: 1,
+            completion: "minimum_valid",
+            advanceCount: 1,
+            scoringMethod: "average",
+            advanceMode: options.advanceMode ?? "auto",
+            ranking: options.ranking ?? [{ source: "own", weight: 1 }],
+          }],
           rubric: { criteria: [{ key: "total", weight: 1, maximum: 100, minimum: 0 }] },
           tiePolicy: "review",
         },

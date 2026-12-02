@@ -21,6 +21,7 @@ export interface VotingSessionsState {
     readonly id: string;
     readonly status: "open" | "closed";
     readonly mode: string;
+    readonly purpose: "popularity" | "score_component";
     readonly revision: number;
     readonly candidateCount: number;
     readonly candidates: readonly {
@@ -56,6 +57,7 @@ export async function readVotingSessionsState(
       id: session.id,
       status: session.status === "closed" ? "closed" : "open",
       mode: session.mode,
+      purpose: session.purpose,
       revision: session.revision,
       candidateCount: options.length,
       candidates: options.map((option) => ({

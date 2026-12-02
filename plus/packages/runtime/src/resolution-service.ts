@@ -8,13 +8,14 @@ import type {
 import {
   getActivityForUpdate,
   getCurrentPanelForUpdate,
+  getCurrentRankingSnapshot,
   getLatestAdvancementDecision,
   getLatestPodiumCandidate,
   getPerformanceScoreStateForUpdate,
   getRelease,
-  getRoundForUpdate,
   getRoundByKeyForUpdate,
-  getCurrentRankingSnapshot,
+  getRoundForUpdate,
+  getVoteSession,
   insertAdvancementDecision,
   insertPodiumCandidate,
   insertRankingSnapshot,
@@ -22,6 +23,7 @@ import {
   listCurrentScoreFacts,
   listRoundPerformances,
   listTieDecisions,
+  listVoteOptions,
 } from "@artflow-plus/db";
 import type {
   ActorContext,
@@ -37,6 +39,12 @@ import {
   computeRanking,
   decimalValue,
   DomainError,
+  roundRankingComponents,
+  weightedScoreTotal,
+} from "@artflow-plus/domain";
+import type {
+  CompetitionRankingComponent,
+  CompetitionRoundDefinition,
 } from "@artflow-plus/domain";
 import type { Kysely } from "kysely";
 
@@ -47,6 +55,8 @@ import { runtimeActor, type RuntimeDeps } from "./deps.js";
 import { appendEngineEvent } from "./events.js";
 import { idFromCommand, stableHash } from "./hash.js";
 import { requireNoFormalFacts } from "./mode-guard.js";
+import { requireCompetitionArtifact, roundConfig } from "./competition-shared.js";
+import { getClosedVoteScores } from "./voting-session-service.js";
 
 interface ResolutionActivity {
   readonly id: string;
@@ -66,7 +76,7 @@ function requireRound(round: StoredRound | null, activityId: string): StoredRoun
   return round;
 }
 
-async function rankingInput(
+async function ownScoreInput(
   trx: Kysely<Database>,
   activity: ResolutionActivity,
   round: StoredRound,
@@ -117,6 +127,141 @@ async function rankingInput(
   return { panelId: panel.id, rows, inputFingerprint };
 }
 
+interface ComponentValues {
+  readonly component: CompetitionRankingComponent;
+  readonly values: ReadonlyMap<string, string>;
+  readonly fingerprint: Readonly<Record<string, unknown>>;
+}
+
+async function componentValues(
+  trx: Kysely<Database>,
+  activity: ResolutionActivity,
+  round: StoredRound,
+  mode: ExecutionMode,
+  own: { readonly panelId: string; readonly rows: readonly ScoreRow[]; readonly inputFingerprint: string },
+  component: CompetitionRankingComponent,
+  voteSessionId: string | undefined,
+): Promise<ComponentValues> {
+  if (component.source === "own") {
+    return {
+      component,
+      values: new Map(own.rows.map((row) => [row.contestantId, row.total])),
+      fingerprint: { kind: "own", panelId: own.panelId, pair: own.inputFingerprint },
+    };
+  }
+  if (component.source === "round") {
+    const roundKey = component.roundKey ?? "";
+    const prior = await getRoundByKeyForUpdate(trx, activity.id, roundKey);
+    if (prior === null) {
+      throw new DomainError("RANKING_ROUND_NOT_RESOLVED", `Round ${roundKey} has not been prepared.`);
+    }
+    const snapshot = await getCurrentRankingSnapshot(trx, prior.id, mode);
+    if (snapshot === null) {
+      throw new DomainError("RANKING_ROUND_NOT_RESOLVED", `Round ${roundKey} has no current ranking; resolve it first.`);
+    }
+    if (snapshot.sourceScoreVersion !== prior.scoreVersion) {
+      throw new DomainError("STALE_RESOLUTION_INPUT", `Round ${roundKey} changed after its ranking; resolve it again.`);
+    }
+    if (snapshot.status !== "ready") {
+      throw new DomainError("RANKING_ROUND_TIED", `Round ${roundKey} still has unresolved ties.`);
+    }
+    return {
+      component,
+      values: new Map((snapshot.rows as readonly ScoreRow[]).map((row) => [row.contestantId, row.total])),
+      fingerprint: {
+        kind: "round",
+        roundId: prior.id,
+        revision: snapshot.revision,
+        scoreVersion: snapshot.sourceScoreVersion,
+        pair: snapshot.inputFingerprint,
+      },
+    };
+  }
+
+  if (voteSessionId === undefined || voteSessionId.trim() === "") {
+    throw new DomainError(
+      "VOTE_SESSION_REQUIRED",
+      `Round ${round.roundKey} counts an audience vote; choose a closed vote session before resolving.`,
+    );
+  }
+  const voteSession = await getVoteSession(trx, voteSessionId);
+  if (voteSession === null) throw new DomainError("NOT_FOUND", "The voting session was not found.");
+  if (voteSession.activityId !== activity.id) {
+    throw new DomainError("CROSS_ACTIVITY", "The voting session belongs to another activity.");
+  }
+  if (voteSession.mode !== mode) {
+    throw new DomainError("VOTE_SESSION_MODE", "The voting session belongs to another execution mode.");
+  }
+  if (voteSession.status !== "closed") {
+    throw new DomainError("VOTE_SESSION_NOT_OPEN", "Only a closed voting session can be counted.");
+  }
+  if (voteSession.purpose !== "score_component") {
+    throw new DomainError("VOTE_SESSION_PURPOSE", "Only a score-component vote session can be counted toward a round.");
+  }
+  const tally = await getClosedVoteScores(trx, voteSessionId);
+  if (tally.scoreStatus !== "ready" || tally.scoreInputs === undefined) {
+    throw new DomainError("VOTE_TALLY_HOLD", "The voting session has no valid ballots yet.");
+  }
+  const options = await listVoteOptions(trx, voteSessionId);
+  const scores = tally.scoreInputs;
+  return {
+    component,
+    values: new Map(
+      options.map((option) => [option.candidateId.trim(), scores[option.id] ?? "0"]),
+    ),
+    fingerprint: {
+      kind: "vote",
+      sessionId: voteSession.id,
+      revision: voteSession.revision,
+      totalBallots: tally.totalBallots,
+    },
+  };
+}
+
+async function rankingInput(
+  trx: Kysely<Database>,
+  activity: ResolutionActivity,
+  round: StoredRound,
+  mode: ExecutionMode,
+  config: CompetitionRoundDefinition,
+  voteSessionId: string | undefined,
+): Promise<{ readonly panelId: string; readonly rows: readonly ScoreRow[]; readonly inputFingerprint: string }> {
+  const own = await ownScoreInput(trx, activity, round, mode);
+  const components = roundRankingComponents(config);
+  if (components.length === 1 && components[0]?.source === "own" && components[0].weight === 1) {
+    return own;
+  }
+  const resolved: ComponentValues[] = [];
+  for (const component of components) {
+    resolved.push(await componentValues(trx, activity, round, mode, own, component, voteSessionId));
+  }
+  const rows: ScoreRow[] = own.rows.map((row) => {
+    const parts = resolved.map((item) => {
+      const value = item.values.get(row.contestantId);
+      if (value === undefined) {
+        throw new DomainError(
+          "RANKING_SOURCE_INCOMPLETE",
+          `Candidate ${row.contestantId} has no ${item.component.source} score for round ${round.roundKey}.`,
+        );
+      }
+      return { value, weight: item.component.weight };
+    });
+    return {
+      contestantId: row.contestantId,
+      total: weightedScoreTotal(parts),
+      judgeCount: row.judgeCount,
+    };
+  });
+  return {
+    panelId: own.panelId,
+    rows,
+    inputFingerprint: stableHash({
+      own: own.inputFingerprint,
+      components: resolved.map((item) => item.fingerprint),
+    }),
+  };
+}
+
 function rankingFromSnapshot(snapshot: StoredRankingSnapshot): RankingResult {
   return {
     status: snapshot.status,
@@ -139,6 +284,8 @@ export interface ResolveRoundInput {
   readonly activityId: string;
   readonly roundId: string;
   readonly scope: string;
+  /** Required when the round's ranking includes a vote component. */
+  readonly voteSessionId?: string;
 }
 
 export async function resolveRound(
@@ -160,13 +307,14 @@ export async function resolveRound(
     const activity = await getActivityForUpdate(trx, input.activityId);
     if (activity === null) throw new DomainError("NOT_FOUND", "The activity was not found.");
     const roundRow = await getRoundForUpdate(trx, input.roundId);
-    const { session } = await requireRunningCommandSession(trx, activity, "competition.ranking.resolve", input.scope);
+    const { release, session } = await requireRunningCommandSession(trx, activity, "competition.ranking.resolve", input.scope);
     if (session === null) throw new DomainError("SESSION_NOT_RUNNING", `Scope ${input.scope} has no running execution session.`);
     if (roundRow === null) throw new DomainError("NOT_FOUND", "The competition round was not found.");
     if (roundRow.activityId !== activity.id) throw new DomainError("CROSS_ACTIVITY", "The round belongs to another activity.");
     await requireNoFormalFacts(trx, roundRow.id, session.mode);
     const round = requireRound(roundRow, activity.id);
-    const resolved = await rankingInput(trx, activity, round, session.mode);
+    const config = roundConfig(requireCompetitionArtifact(activity, release), round.roundKey);
+    const resolved = await rankingInput(trx, activity, round, session.mode, config, input.voteSessionId);
     const ranking = computeRanking({ rows: resolved.rows, tiePolicy: "review" });
     const current = await getCurrentRankingSnapshot(trx, round.id, session.mode);
     const snapshot: StoredRankingSnapshot = {
@@ -203,6 +351,8 @@ export interface FinalizeAdvancementInput {
   readonly roundId: string;
   readonly expectedRankingRevision: number;
   readonly scope: string;
+  /** Manual rounds require the explicit list; auto rounds must omit it. */
+  readonly advancedContestantIds?: readonly string[];
 }
 
 function tieCrossesCutoff(ranking: RankingResult, advanceCount: number): boolean {
@@ -231,7 +381,7 @@ export async function finalizeAdvancement(
     const activity = await getActivityForUpdate(trx, input.activityId);
     if (activity === null) throw new DomainError("NOT_FOUND", "The activity was not found.");
     const round = requireRound(await getRoundForUpdate(trx, input.roundId), activity.id);
-    const { session } = await requireRunningCommandSession(trx, activity, "competition.advancement.finalize", input.scope);
+    const { release, session } = await requireRunningCommandSession(trx, activity, "competition.advancement.finalize", input.scope);
     if (session === null) throw new DomainError("SESSION_NOT_RUNNING", `Scope ${input.scope} has no running execution session.`);
     if (session.mode !== "formal") throw new DomainError("FORMAL_MODE_REQUIRED", "Only a formal execution can advance contestants.");
     const rankingSnapshot = await getCurrentRankingSnapshot(trx, round.id, session.mode);
@@ -241,19 +391,44 @@ export async function finalizeAdvancement(
     }
     if (rankingSnapshot.revision !== input.expectedRankingRevision) throw new DomainError("STALE_REVISION", "The ranking changed since it was read.");
     const ranking = rankingFromSnapshot(rankingSnapshot);
-    const needsReview = ranking.status === "hold" && tieCrossesCutoff(ranking, round.advanceCount);
-    const decisions = needsReview
-      ? ranking.rows.map((row) => ({ contestantId: row.contestantId, advanced: false }))
-      : ranking.rows.map((row, index) => ({ contestantId: row.contestantId, advanced: index < round.advanceCount }));
+    const config = roundConfig(requireCompetitionArtifact(activity, release), round.roundKey);
+    const manual = config.advanceMode === "manual";
+    let decisions: { contestantId: string; advanced: boolean }[];
+    let status: StoredAdvancementDecision["status"];
+    if (manual) {
+      if (input.advancedContestantIds === undefined) {
+        throw new DomainError(
+          "ADVANCED_LIST_REQUIRED",
+          `Round ${round.roundKey} advances by staff choice; submit the advanced contestant ids.`,
+        );
+      }
+      const advanced = input.advancedContestantIds.map((id) => id.trim());
+      if (new Set(advanced).size !== advanced.length) {
+        throw new DomainError("ADVANCED_LIST_INVALID", "The advanced contestant list contains duplicates.");
+      }
+      const known = new Set(ranking.rows.map((row) => row.contestantId));
+      if (advanced.some((id) => !known.has(id))) {
+        throw new DomainError("ADVANCED_LIST_INVALID", "The advanced contestant list names a candidate outside the current ranking.");
+      }
+      const selected = new Set(advanced);
+      decisions = ranking.rows.map((row) => ({ contestantId: row.contestantId, advanced: selected.has(row.contestantId) }));
+      status = "manual";
+    } else {
+      const needsReview = ranking.status === "hold" && tieCrossesCutoff(ranking, round.advanceCount);
+      decisions = needsReview
+        ? ranking.rows.map((row) => ({ contestantId: row.contestantId, advanced: false }))
+        : ranking.rows.map((row, index) => ({ contestantId: row.contestantId, advanced: index < round.advanceCount }));
+      status = needsReview ? "needs_review" : "auto";
+    }
     const previous = await getLatestAdvancementDecision(trx, round.id);
     const decision: StoredAdvancementDecision = {
       id: idFromCommand("advancement", input.commandId),
       activityId: activity.id,
       roundId: round.id,
       inputFingerprint: rankingSnapshot.inputFingerprint,
-      status: needsReview ? "needs_review" : "auto",
+      status,
       decisions,
-      decidedBy: needsReview ? null : actor.actorId,
+      decidedBy: status === "needs_review" ? null : actor.actorId,
       revision: (previous?.revision ?? 0) + 1,
     };
     await insertAdvancementDecision(trx, decision);
