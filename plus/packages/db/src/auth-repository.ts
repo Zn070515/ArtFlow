@@ -8,6 +8,7 @@ import type { Database, LocalAccountRow } from "./types.js";
 
 /** Session tokens are stored and looked up as digests, never as raw cookies. */
 export function sessionTokenDigest(token: string): string {
+  // codeql[js/insufficient-password-hash] session token digest, not a password.
   return createHash("sha256").update(token).digest("hex");
 }
 

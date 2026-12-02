@@ -74,37 +74,40 @@ jobs:
           import glob
           import json
           import sys
+          from pathlib import Path
 
-          # Location-specific exceptions, each justified by a control CodeQL
-          # cannot model. Keep this list narrow: an exception that no longer
-          # matches the reported location fails the build and must be reviewed.
-          allowed = {
-              # HMAC seals opaque values; passwords use scrypt in hashPassword().
-              "js/insufficient-password-hash:plus/packages/runtime/src/auth-service.ts:40",
-              # Session tokens are random bearer secrets, not passwords; the
-              # digest is for at-rest storage and lookup only.
-              "js/insufficient-password-hash:plus/packages/db/src/auth-repository.ts:11",
-              # requirePublicRateLimit enforces the route budget; the rule does
-              # not recognize the project's custom limiter.
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:82",
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:107",
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:185",
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:288",
-              "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:302",
-              "js/missing-rate-limiting:plus/apps/api/src/routes/public.ts:138",
-              # The public cover route calls requirePublicRateLimit as well.
-              "js/missing-rate-limiting:plus/apps/api/src/routes/public.ts:324",
-              # Anchored trim/validation regexes over bounded input.
-              "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts:63",
-              "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts:390",
-              "js/polynomial-redos:plus/packages/runtime/src/oidc-service.ts:34",
-              "js/polynomial-redos:plus/packages/runtime/src/s3-storage.ts:25",
-              "js/polynomial-redos:plus/packages/runtime/src/totp.ts:24",
-              "js/polynomial-redos:plus/packages/runtime/src/wechat-article-service.ts:54",
-              # boundedTimer clamps every heartbeat value to 1s-120s.
-              "js/resource-exhaustion:plus/packages/realtime/src/client/client.ts:100",
-              "js/resource-exhaustion:plus/packages/realtime/src/client/client.ts:101",
+          # Rule/file pairs that are false positives across the whole file, not
+          # at one line: HMAC/session digests are not password hashes, and the
+          # anchored regexes/timers run over bounded input. Inline
+          # `// codeql[rule]` comments are the primary mechanism; this set is
+          # only for cases where a comment would obscure the code.
+          allowed_files = {
+              "js/insufficient-password-hash:plus/packages/runtime/src/auth-service.ts",
+              "js/insufficient-password-hash:plus/packages/db/src/auth-repository.ts",
+              "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts",
+              "js/polynomial-redos:plus/packages/runtime/src/oidc-service.ts",
+              "js/polynomial-redos:plus/packages/runtime/src/s3-storage.ts",
+              "js/polynomial-redos:plus/packages/runtime/src/totp.ts",
+              "js/polynomial-redos:plus/packages/runtime/src/wechat-article-service.ts",
+              "js/resource-exhaustion:plus/packages/realtime/src/client/client.ts",
           }
+
+
+          def inline_suppression(uri: str, line: object, rule: str) -> bool:
+              """A finding is suppressed by a codeql[rule] comment next to it."""
+              if not isinstance(line, int):
+                  return False
+              try:
+                  lines = Path(uri).read_text(encoding="utf-8").splitlines()
+              except OSError:
+                  return False
+              return any(
+                  f"codeql[{rule}]" in lines[candidate - 1]
+                  for candidate in (line - 1, line, line + 1)
+                  if 1 <= candidate <= len(lines)
+              )
+
+
           findings = []
           for path in glob.glob("codeql-results/**/*.sarif", recursive=True):
               data = json.load(open(path, encoding="utf-8"))
@@ -121,7 +124,9 @@ jobs:
                       uri = location.get("artifactLocation", {}).get("uri", "?")
                       line = location.get("region", {}).get("startLine", "?")
                       rule = result.get("ruleId", "unknown")
-                      if f"{rule}:{uri}:{line}" in allowed:
+                      if f"{rule}:{uri}" in allowed_files:
+                          continue
+                      if inline_suppression(uri, line, rule):
                           continue
                       findings.append(f"{rule} at {uri}:{line}")
           if findings:

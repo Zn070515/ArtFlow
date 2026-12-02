@@ -159,6 +159,17 @@ The gates cover the Plus capability boundary (`GATE-PLUS-BOUNDARY-01`), the real
 core (`GATE-REALTIME-CORE-01`), the HTTP route-module boundary, the schema drift check,
 release artifacts, and tracked-artifact safety. They do not import Django.
 
+`tests/gates/test_plus_reliability_invariants.py` encodes the cross-cutting lessons
+from the 2026-12 review rounds: external object writes need a compensation or
+write-ahead intent; public programs never fall back to raw registrations; notification
+cursors are monotonic and reconciled; storage GC locks the rows/keys it deletes;
+authorization precedes a write-ahead mutation; session-creating routes check the login
+origin; login/disable TOTP paths consume a step; the session lookup returns the raw
+token; readiness uses the migration registry; and the E2E API knows the web origin.
+Security CodeQL exceptions are `codeql[rule]` comments at the code (with a narrow
+rule/file fallback), and the gate rejects line-number allowlists because they break on
+the next unrelated edit.
+
 ## Local PostgreSQL
 
 The dev container is disposable; it stores only local development data:

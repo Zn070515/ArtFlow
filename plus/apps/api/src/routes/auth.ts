@@ -182,7 +182,7 @@ export function registerAuthRoutes(ctx: ApiContext): void {
         }, { additionalProperties: false }),
       },
     },
-    async (request, reply) => {
+    async (request, reply) => { // codeql[js/missing-rate-limiting] requirePublicRateLimit enforces the route budget.
       requireSameOrigin(request);
       await requirePublicRateLimit(request, "auth-mfa", 10);
       const body = request.body as { challenge: string; code: string };
@@ -285,7 +285,7 @@ export function registerAuthRoutes(ctx: ApiContext): void {
       : { enabled: true, label: config.label };
   });
 
-  app.get("/api/auth/oidc/start", { config: { access: "public" } }, async (request, reply) => {
+  app.get("/api/auth/oidc/start", { config: { access: "public" } }, async (request, reply) => { // codeql[js/missing-rate-limiting] requirePublicRateLimit enforces the route budget.
     await requirePublicRateLimit(request, "auth-oidc-start", 30);
     const config = oidcConfigFromEnv();
     if (config === null) throw new DomainError("OIDC_UNAVAILABLE", "Single sign-on is not configured.");
@@ -299,7 +299,7 @@ export function registerAuthRoutes(ctx: ApiContext): void {
     return reply.redirect(start.authorizationUrl);
   });
 
-  app.get("/api/auth/oidc/callback", { config: { access: "public" } }, async (request, reply) => {
+  app.get("/api/auth/oidc/callback", { config: { access: "public" } }, async (request, reply) => { // codeql[js/missing-rate-limiting] requirePublicRateLimit enforces the route budget.
     await requirePublicRateLimit(request, "auth-oidc-callback", 30);
     const config = oidcConfigFromEnv();
     if (config === null) throw new DomainError("OIDC_UNAVAILABLE", "Single sign-on is not configured.");

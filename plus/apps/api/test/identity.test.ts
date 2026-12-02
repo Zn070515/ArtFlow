@@ -177,6 +177,24 @@ describe.skipIf(!connectionString)("account identity recovery", () => {
     });
     expect(replay.statusCode).toBe(400);
     expect(replay.json().code).toBe("MFA_INVALID");
+
+    // The same consumed code must not be able to turn MFA off.
+    const rawCookies = verified.headers["set-cookie"];
+    const cookieHeader = (Array.isArray(rawCookies) ? rawCookies : [String(rawCookies ?? "")])
+      .map((value) => String(value).split(";")[0])
+      .join("; ");
+    const disable = await app.inject({
+      method: "POST",
+      url: "/api/auth/mfa/disable",
+      headers: {
+        ...headers,
+        cookie: cookieHeader,
+        "x-csrf-token": verified.json().csrfToken,
+      },
+      payload: { password: "identity-password-2", code: loginCode },
+    });
+    expect(disable.statusCode).toBe(400);
+    expect(disable.json().code).toBe("MFA_INVALID");
   });
 
   it("advertises OIDC as disabled when no provider is configured", async () => {
