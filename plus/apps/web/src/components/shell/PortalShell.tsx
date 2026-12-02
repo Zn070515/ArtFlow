@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { hasLiveAccess, hasOpsAccess, hasStudioAccess, useSession } from "../../auth/SessionProvider.js";
 import { AuroraScene } from "../hero/AuroraScene.js";
@@ -10,15 +10,30 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
   const reducedMotion = useReducedMotion();
   const { pathname } = useLocation();
   const { session, logout } = useSession();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     void loadPortalFonts();
   }, []);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
   const isEventPage = pathname.startsWith("/e/");
   const isEventsPage = pathname === "/events";
-  const subtitle = isEventPage ? "活动主页" : isEventsPage ? "活动目录" : "赛果公示";
-  const showAurora = pathname === "/" || pathname === "/results" || pathname.startsWith("/results/");
-  const showStaticBackdrop = pathname.startsWith("/vote/") || isEventPage || isEventsPage;
+  const subtitle = isEventPage
+    ? "活动主页"
+    : isEventsPage
+      ? "活动目录"
+      : pathname === "/"
+        ? "活动平台"
+        : "赛果公示";
+  // The animated ring sits behind the whole viewport; on the long home page it
+  // would cross the event cards and feature copy, so the home page keeps the
+  // static warm backdrop instead.
+  const showAurora = pathname === "/results" || pathname.startsWith("/results/");
+  const showStaticBackdrop =
+    pathname === "/" || pathname.startsWith("/vote/") || isEventPage || isEventsPage;
 
   return (
     <div className="app-shell" data-shell="portal" data-theme="afterglow">
@@ -35,7 +50,16 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
             <small>{subtitle}</small>
           </span>
         </Link>
-        <nav className="nav-links" aria-label="主导航">
+        <button
+          className="nav-toggle"
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="portal-nav"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? "关闭" : "菜单"}
+        </button>
+        <nav className="nav-links" id="portal-nav" data-open={menuOpen} aria-label="主导航">
           <Link to="/events" className="nav-link">
             活动
           </Link>
@@ -80,6 +104,11 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
       <main className="site-main">{children}</main>
       <footer className="site-footer">
         <span>ArtFlow</span>
+        <nav className="site-footer__links" aria-label="页脚导航">
+          <Link to="/events">活动目录</Link>
+          <Link to="/me">我的活动</Link>
+          <Link to="/login" search={{ next: undefined }}>主办方入口</Link>
+        </nav>
         <span>活动运营平台</span>
       </footer>
     </div>

@@ -18,7 +18,7 @@ test("public directory lists opted-in events and searches", async ({ page }) => 
 
 test("landing links to the public directory", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "浏览全部活动 →" }).click();
+  await page.getByRole("link", { name: "浏览公开活动" }).click();
   await expect(page).toHaveURL(/\/events$/);
   await expect(page.getByRole("heading", { name: "找到下一场活动。" })).toBeVisible();
 });

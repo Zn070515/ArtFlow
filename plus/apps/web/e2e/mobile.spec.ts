@@ -111,7 +111,7 @@ test("mobile login and join forms meet the touch target floor", async ({ page })
 
 test("mobile portal surfaces avoid horizontal scroll and 44px violations", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".landing")).toBeVisible();
+  await expect(page.locator(".home")).toBeVisible();
   let result = await measure(page, touchTargetFloor);
   expect(result.horizontalOverflow, "/ scrolls horizontally").toBe(false);
   expect(result.undersized, "/ has controls shorter than 44px").toEqual([]);
@@ -181,14 +181,30 @@ test("tablet keeps a folded sidebar and one-column content", async ({ page }) =>
   await expect(page.getByRole("link", { name: "Ops", exact: true })).toBeVisible();
 });
 
-test("mobile portal header wraps into two rows with 44px targets", async ({ page }) => {
+test("mobile portal header collapses the staff nav into a menu with 44px targets", async ({ page }) => {
   await login(page);
 
   await page.goto("/");
   await expect(page.locator(".brand")).toBeVisible();
   // The portal header renders the staff nav only after /api/auth/me resolves.
-  await expect(page.getByRole("link", { name: "Ops", exact: true })).toBeVisible();
+  const toggle = page.getByRole("button", { name: "菜单" });
+  await expect(toggle).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ops", exact: true })).toBeHidden();
 
+  const closed = await page.evaluate(() => {
+    const headerElement = document.querySelector(".site-header");
+    return {
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      brandHeight: Math.round(document.querySelector(".brand")?.getBoundingClientRect().height ?? 0),
+      headerHeight: Math.round(headerElement?.getBoundingClientRect().height ?? 0),
+    };
+  });
+  expect(closed.overflow).toBe(false);
+  expect(closed.brandHeight).toBeGreaterThanOrEqual(44);
+  expect(closed.headerHeight).toBeLessThan(100);
+
+  await toggle.click();
+  await expect(page.getByRole("link", { name: "Ops", exact: true })).toBeVisible();
   const header = await page.evaluate(() => {
     const headerElement = document.querySelector(".site-header");
     if (headerElement === null) {
@@ -198,18 +214,15 @@ test("mobile portal header wraps into two rows with 44px targets", async ({ page
     return {
       headerHeight: Math.round(headerElement.getBoundingClientRect().height),
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      brandHeight: Math.round(document.querySelector(".brand")?.getBoundingClientRect().height ?? 0),
       linkHeights: links.map((link) => Math.round(link.getBoundingClientRect().height)),
       linkCount: links.length,
     };
   });
 
   expect(header).not.toBeNull();
-  // Two stacked rows (brand + nav) instead of a single cramped row.
   expect(header!.headerHeight).toBeGreaterThanOrEqual(88);
   expect(header!.overflow).toBe(false);
   expect(header!.linkCount).toBeGreaterThanOrEqual(4);
-  expect(header!.brandHeight).toBeGreaterThanOrEqual(44);
   expect(header!.linkHeights.filter((height) => height < 44)).toEqual([]);
 
   await page.goto("/results/E2E-DEMO");

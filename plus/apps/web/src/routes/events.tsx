@@ -1,27 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
 import { fetchPublicEvents, type PublicEventSummary } from "../api/publicEvent.js";
+import { EventCard } from "../components/portal/EventCard.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { Input } from "../components/ui/Input.js";
-
-function formatEventDate(value: string | null): string {
-  if (value === null) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("zh-CN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-}
-
-function formatRange(event: PublicEventSummary): string {
-  const start = formatEventDate(event.startsAt);
-  const end = formatEventDate(event.endsAt);
-  if (start === "") return end;
-  return end === "" ? start : `${start} – ${end}`;
-}
 
 function matches(event: PublicEventSummary, needle: string): boolean {
   if (needle === "") return true;
@@ -79,27 +62,7 @@ export function EventsPage() {
         ) : (
           <ul className="events-grid">
             {filtered.map((event) => (
-              <li className="event-card" key={event.publicCode}>
-                <div className="event-card__head">
-                  <span className={`event-card__badge event-card__badge--${event.status}`}>
-                    {event.status === "active" ? "进行中" : "已结束"}
-                  </span>
-                  {event.organizer === "" ? null : (
-                    <span className="event-card__organizer">{event.organizer}</span>
-                  )}
-                </div>
-                <h2 className="event-card__title">
-                  <Link to="/e/$publicCode" params={{ publicCode: event.publicCode }}>
-                    {event.title}
-                  </Link>
-                </h2>
-                {event.tagline === "" ? null : (
-                  <p className="event-card__tagline">{event.tagline}</p>
-                )}
-                <p className="event-card__meta">
-                  {[formatRange(event), event.venue].filter(Boolean).join(" · ")}
-                </p>
-              </li>
+              <EventCard event={event} key={event.publicCode} />
             ))}
           </ul>
         )

@@ -36,7 +36,7 @@ test("key surfaces have no serious or critical accessibility violations", async 
   // Public surfaces are audited before login; /login redirects authenticated
   // sessions to /workspace, so it cannot be audited after signing in.
   await page.goto("/");
-  await expect(page.locator(".landing")).toBeVisible();
+  await expect(page.locator(".home")).toBeVisible();
   await assertNoBlockingViolations(page, "/");
 
   await page.goto("/e/E2E-DEMO");
