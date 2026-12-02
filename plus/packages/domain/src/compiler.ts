@@ -4,6 +4,7 @@ import type {
   ActivityDefinitionPackage,
   CapabilityBinding,
   CapabilityCompiler,
+  CapabilityCompileResult,
   CapabilityDefinition,
   CompileIssue,
   CompiledActivityDefinition,
@@ -92,17 +93,39 @@ export function compileActivityDefinitionPackage(
   compilers: readonly CapabilityCompiler[],
 ): PackageCompileResult {
   const issues: CompileIssue[] = [];
+  if (pkg === null || typeof pkg !== "object" || Array.isArray(pkg)) {
+    return deepFreeze({
+      ok: false,
+      issues: [issue("PACKAGE_INVALID", "A definition package must be an object.", "package")],
+    });
+  }
   if (pkg.schemaVersion !== 1) {
     issues.push(issue("SCHEMA_VERSION", "Only schemaVersion 1 is supported.", "schemaVersion"));
   }
-  if (!pkg.manifest.key.trim()) {
-    issues.push(issue("MANIFEST_KEY", "The manifest needs a key.", "manifest.key"));
-  }
-  if (!pkg.manifest.title.trim()) {
-    issues.push(issue("MANIFEST_TITLE", "The manifest needs a title.", "manifest.title"));
+  const manifest = (pkg as { readonly manifest?: unknown }).manifest;
+  if (
+    manifest === null ||
+    typeof manifest !== "object" ||
+    Array.isArray(manifest) ||
+    typeof (manifest as { readonly key?: unknown }).key !== "string" ||
+    typeof (manifest as { readonly title?: unknown }).title !== "string"
+  ) {
+    issues.push(issue("MANIFEST_INVALID", "The manifest needs a string key and title.", "manifest"));
+  } else {
+    if (!(manifest as { readonly key: string }).key.trim()) {
+      issues.push(issue("MANIFEST_KEY", "The manifest needs a key.", "manifest.key"));
+    }
+    if (!(manifest as { readonly title: string }).title.trim()) {
+      issues.push(issue("MANIFEST_TITLE", "The manifest needs a title.", "manifest.title"));
+    }
   }
 
-  const capabilityKeys = Object.keys(pkg.capabilities);
+  const capabilities = (pkg as { readonly capabilities?: unknown }).capabilities;
+  if (capabilities === null || typeof capabilities !== "object" || Array.isArray(capabilities)) {
+    issues.push(issue("CAPABILITIES_INVALID", "The capabilities map must be an object.", "capabilities"));
+    return deepFreeze({ ok: false, issues });
+  }
+  const capabilityKeys = Object.keys(capabilities);
   if (capabilityKeys.length === 0) {
     issues.push(
       issue("NO_CAPABILITIES", "An activity definition needs at least one capability.", "capabilities"),
@@ -133,7 +156,22 @@ export function compileActivityDefinitionPackage(
       );
       continue;
     }
-    const result = compiler.compile(definition);
+    let result: CapabilityCompileResult;
+    try {
+      result = compiler.compile(definition);
+    } catch (error) {
+      // The API accepts advanced JSON from Studio. A compiler that meets a
+      // shape it did not defend must still become a compile issue, never a 500.
+      const message = error instanceof Error ? error.message : String(error);
+      issues.push(
+        issue(
+          "CAPABILITY_COMPILER_EXCEPTION",
+          `${key}: ${message}`,
+          `capabilities.${key}`,
+        ),
+      );
+      continue;
+    }
     if (!result.ok) {
       for (const item of result.issues) {
         issues.push(
@@ -159,8 +197,22 @@ export function compileActivityDefinitionPackage(
     compiled[key] = result;
   }
 
+  const bindings = (pkg as { readonly bindings?: unknown }).bindings;
+  if (bindings !== undefined && !Array.isArray(bindings)) {
+    issues.push(issue("BINDINGS_INVALID", "Bindings must be an array.", "bindings"));
+  }
   const bindingKeys = new Set<string>();
-  for (const binding of pkg.bindings ?? []) {
+  for (const binding of Array.isArray(bindings) ? bindings : []) {
+    if (
+      binding === null ||
+      typeof binding !== "object" ||
+      typeof (binding as { readonly from?: unknown }).from !== "string" ||
+      typeof (binding as { readonly to?: unknown }).to !== "string" ||
+      typeof (binding as { readonly kind?: unknown }).kind !== "string"
+    ) {
+      issues.push(issue("BINDING_INVALID", "A binding needs string from, to, and kind.", "bindings"));
+      continue;
+    }
     if (!capabilityKeys.includes(binding.from) || !capabilityKeys.includes(binding.to)) {
       issues.push(
         issue(

@@ -51,6 +51,7 @@ ArtFlow-Plus 的架构决策。状态：`proposed`（规划中）、`accepted`�
 | [0044](0044-ha-identity-and-recovery.md) | 多副本 + S3 存储 + CNPG/PITR、TOTP/OIDC、SMTP 密码找回、手动 release readiness | accepted |
 | [0045](0045-outbox-email-notifications.md) | worker 扫描 outbox 发送报名/审核/日程/赛果邮件；cursor + 去重 + 重试 | accepted |
 | [0046](0046-resources-booking-authority.md) | resources 定义随 release 冻结；预约 draft/confirmed/cancelled；advisory lock 裁决冲突 | accepted |
+| [0047](0047-notification-and-storage-reliability.md) | 邮件领取租约与 settle 游标；收件人不截断；归档 Range 不重算全量哈希；封面延迟回收；编译异常转 issue | accepted |
 
 新增 ADR 的规则：
 

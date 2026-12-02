@@ -1,19 +1,20 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { Database } from "@artflow-plus/db";
 import {
   advanceNotificationCursor,
+  claimPendingNotificationDeliveries,
   getNotificationCursorState,
   getOutboxHead,
   getRegistrationRecipient,
   insertNotificationDeliveries,
   listApprovedParticipantRecipients,
-  listPendingNotificationDeliveries,
   markNotificationFailed,
   markNotificationSent,
   readOutboxAfter,
   type NewNotificationDelivery,
   type NotificationRecipient,
+  type OutboxNotificationEvent,
 } from "@artflow-plus/db";
 import type { Kysely } from "kysely";
 
@@ -21,7 +22,22 @@ import type { Mailer } from "./mail-service.js";
 
 const CHANNEL = "email";
 const MAX_EVENTS_PER_PASS = 100;
-const MAX_RECIPIENTS_PER_EVENT = 500;
+/** Bound one pass; a single large event is still processed in full. */
+const MAX_DELIVERIES_PER_PASS = 5_000;
+/**
+ * Events younger than this are not consumed yet. A row allocated just before
+ * a concurrent transaction commits can otherwise be skipped forever by the
+ * id cursor; waiting longer than any command transaction makes it visible.
+ */
+const DEFAULT_SETTLE_MS = 120_000;
+/** A crashed worker's claim becomes claimable again after this lease. */
+const CLAIM_LEASE_SECONDS = 600;
+
+export interface EnqueueEmailOptions {
+  readonly limit?: number;
+  readonly settleMs?: number;
+  readonly now?: Date;
+}
 
 export function emailNotificationsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.ARTFLOW_PLUS_EMAIL_NOTIFICATIONS === "1";
@@ -137,7 +153,7 @@ async function recipientsFor(
 
 export async function enqueueEmailNotifications(
   db: Kysely<Database>,
-  options: { readonly limit?: number } = {},
+  options: EnqueueEmailOptions = {},
 ): Promise<{ readonly enqueued: number }> {
   if (!emailNotificationsEnabled()) return { enqueued: 0 };
   const state = await getNotificationCursorState(db, CHANNEL);
@@ -151,29 +167,44 @@ export async function enqueueEmailNotifications(
   const events = await readOutboxAfter(db, cursor, Math.min(options.limit ?? MAX_EVENTS_PER_PASS, MAX_EVENTS_PER_PASS));
   if (events.length === 0) return { enqueued: 0 };
 
-  const rows: NewNotificationDelivery[] = [];
+  const settleMs = Math.max(options.settleMs ?? DEFAULT_SETTLE_MS, 0);
+  const cutoff = (options.now ?? new Date()).getTime() - settleMs;
+  const eligible: OutboxNotificationEvent[] = [];
   for (const event of events) {
+    if (new Date(event.occurredAt).getTime() > cutoff) break;
+    eligible.push(event);
+  }
+  if (eligible.length === 0) return { enqueued: 0 };
+
+  const prepared: { readonly id: number; readonly rows: NewNotificationDelivery[] }[] = [];
+  let enqueued = 0;
+  for (const event of eligible) {
     // TEST/REHEARSAL facts must never leave the building as participant email.
-    if (event.mode !== undefined && event.mode !== "formal") continue;
+    if (event.mode !== undefined && event.mode !== "formal") {
+      prepared.push({ id: event.id, rows: [] });
+      continue;
+    }
     const resolved = await recipientsFor(db, event);
-    if (resolved === null) continue;
-    const recipients = resolved.recipients.slice(0, MAX_RECIPIENTS_PER_EVENT);
-    for (const recipient of recipients) {
-      const content = render(resolved.kind, recipient, resolved.payload);
-      rows.push({
-        ...content,
+    const rows = resolved === null
+      ? []
+      : resolved.recipients.map((recipient) => ({
+        ...render(resolved.kind, recipient, resolved.payload),
         id: deliveryId(event.eventId, recipient.email),
         eventId: event.eventId,
-      });
-    }
+      }));
+    prepared.push({ id: event.id, rows });
+    enqueued += rows.length;
+    if (enqueued >= MAX_DELIVERIES_PER_PASS) break;
   }
 
-  const lastId = events[events.length - 1]?.id ?? cursor;
+  const lastId = prepared[prepared.length - 1]?.id ?? cursor;
   await db.transaction().execute(async (trx) => {
-    await insertNotificationDeliveries(trx, rows);
+    for (const item of prepared) {
+      await insertNotificationDeliveries(trx, item.rows);
+    }
     await advanceNotificationCursor(trx, CHANNEL, lastId);
   });
-  return { enqueued: rows.length };
+  return { enqueued };
 }
 
 export async function deliverPendingEmailNotifications(
@@ -182,7 +213,13 @@ export async function deliverPendingEmailNotifications(
   options: { readonly limit?: number } = {},
 ): Promise<{ readonly sent: number; readonly failed: number }> {
   if (mailer?.sendNotification === undefined) return { sent: 0, failed: 0 };
-  const pending = await listPendingNotificationDeliveries(db, Math.min(options.limit ?? 20, 100));
+  const claimToken = randomUUID();
+  const pending = await claimPendingNotificationDeliveries(
+    db,
+    Math.min(options.limit ?? 20, 100),
+    claimToken,
+    CLAIM_LEASE_SECONDS,
+  );
   let sent = 0;
   let failed = 0;
   for (const delivery of pending) {
@@ -193,11 +230,15 @@ export async function deliverPendingEmailNotifications(
         text: delivery.body,
         html: `<p>${escapeHtml(delivery.body).replace(/\n/g, "<br>")}</p><p><a href="${escapeHtml(delivery.link)}">打开 ArtFlow</a></p>`,
       });
-      await markNotificationSent(db, delivery.id);
-      sent += 1;
+      if (await markNotificationSent(db, delivery.id, claimToken)) sent += 1;
     } catch (error) {
-      await markNotificationFailed(db, delivery.id, error instanceof Error ? error.message : String(error));
-      failed += 1;
+      const marked = await markNotificationFailed(
+        db,
+        delivery.id,
+        claimToken,
+        error instanceof Error ? error.message : String(error),
+      );
+      if (marked) failed += 1;
     }
   }
   return { sent, failed };

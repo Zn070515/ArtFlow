@@ -45,6 +45,8 @@ import { migration as m0041_manual_advancement } from "./migrations/0041_manual_
 import { migration as m0042_activity_cover } from "./migrations/0042_activity_cover.js";
 import { migration as m0043_ranking_dependencies } from "./migrations/0043_ranking_dependencies.js";
 import { migration as m0044_podium_source_rankings } from "./migrations/0044_podium_source_rankings.js";
+import { migration as m0045_email_notification_claims } from "./migrations/0045_email_notification_claims.js";
+import { migration as m0046_storage_gc } from "./migrations/0046_storage_gc.js";
 
 import type { Database } from "./types.js";
 
@@ -93,6 +95,8 @@ const migrations: Record<string, Migration> = {
   "0042_activity_cover": m0042_activity_cover,
   "0043_ranking_dependencies": m0043_ranking_dependencies,
   "0044_podium_source_rankings": m0044_podium_source_rankings,
+  "0045_email_notification_claims": m0045_email_notification_claims,
+  "0046_storage_gc": m0046_storage_gc,
 };
 
 class StaticMigrationProvider implements MigrationProvider {

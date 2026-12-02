@@ -35,7 +35,17 @@ export function runtimeActor(deps: RuntimeDeps): ActorContext {
 }
 
 
-function storageFromEnv(): Pick<RuntimeDeps, "archiveStorage" | "materialStorage"> {
+interface StorageFromEnv {
+  readonly archiveStorage: ArchiveStorage;
+  readonly materialStorage: MaterialStorage;
+}
+
+/** Shared by the API deps and the worker's storage garbage collector. */
+export function createStorageFromEnv(): StorageFromEnv {
+  return storageFromEnv();
+}
+
+function storageFromEnv(): StorageFromEnv {
   if (process.env.ARTFLOW_PLUS_STORAGE_DRIVER === "s3") {
     const client = createS3ClientFromEnv();
     const bucket = process.env.ARTFLOW_PLUS_S3_BUCKET ?? "";

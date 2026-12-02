@@ -104,30 +104,37 @@ export interface NewNotificationDelivery {
   readonly link: string;
 }
 
+/** Keep one statement well below PostgreSQL's bind-parameter ceiling. */
+const INSERT_CHUNK_SIZE = 500;
+
 export async function insertNotificationDeliveries(
   db: Kysely<Database>,
   rows: readonly NewNotificationDelivery[],
 ): Promise<void> {
-  if (rows.length === 0) return;
-  await db
-    .insertInto("notification_delivery")
-    .values(rows.map((row) => ({
-      id: row.id,
-      event_id: row.eventId,
-      channel: row.channel,
-      recipient: row.recipient,
-      kind: row.kind,
-      subject: row.subject,
-      body: row.body,
-      link: row.link,
-      status: "pending",
-      attempts: 0,
-      last_error: null,
-      created_at: new Date(),
-      sent_at: null,
-    })))
-    .onConflict((conflict) => conflict.columns(["event_id", "channel", "recipient"]).doNothing())
-    .execute();
+  for (let index = 0; index < rows.length; index += INSERT_CHUNK_SIZE) {
+    const chunk = rows.slice(index, index + INSERT_CHUNK_SIZE);
+    await db
+      .insertInto("notification_delivery")
+      .values(chunk.map((row) => ({
+        id: row.id,
+        event_id: row.eventId,
+        channel: row.channel,
+        recipient: row.recipient,
+        kind: row.kind,
+        subject: row.subject,
+        body: row.body,
+        link: row.link,
+        status: "pending",
+        attempts: 0,
+        last_error: null,
+        created_at: new Date(),
+        sent_at: null,
+        claim_token: null,
+        claimed_at: null,
+      })))
+      .onConflict((conflict) => conflict.columns(["event_id", "channel", "recipient"]).doNothing())
+      .execute();
+  }
 }
 
 export interface PendingNotificationDelivery {
@@ -140,19 +147,47 @@ export interface PendingNotificationDelivery {
   readonly attempts: number;
 }
 
-export async function listPendingNotificationDeliveries(
+/**
+ * Atomically leases up to `limit` pending deliveries to one worker. Two
+ * replicas never receive the same row: the inner SELECT skips rows already
+ * locked by a concurrent claim, and the lease makes abandoned claims
+ * reclaimable after `leaseSeconds`.
+ */
+export async function claimPendingNotificationDeliveries(
   db: Kysely<Database>,
   limit: number,
+  claimToken: string,
+  leaseSeconds: number,
 ): Promise<readonly PendingNotificationDelivery[]> {
-  const rows = await db
-    .selectFrom("notification_delivery")
-    .select(["id", "recipient", "kind", "subject", "body", "link", "attempts"])
-    .where("status", "=", "pending")
-    .where("attempts", "<", 3)
-    .orderBy("created_at", "asc")
-    .limit(limit)
-    .execute();
-  return rows.map((row) => ({
+  if (!Number.isInteger(limit) || limit <= 0) return [];
+  const lease = Math.max(1, Math.floor(leaseSeconds));
+  const result = await sql<{
+    readonly id: string;
+    readonly recipient: string;
+    readonly kind: string;
+    readonly subject: string;
+    readonly body: string;
+    readonly link: string;
+    readonly attempts: number | string;
+  }>`
+    with claimed as (
+      select id
+        from notification_delivery
+       where status = 'pending'
+         and attempts < 3
+         and (claimed_at is null or claimed_at < now() - (${lease} * interval '1 second'))
+       order by created_at asc
+       limit ${limit}
+       for update skip locked
+    )
+    update notification_delivery delivery
+       set claim_token = ${claimToken}, claimed_at = now()
+      from claimed
+     where delivery.id = claimed.id
+    returning delivery.id, delivery.recipient, delivery.kind,
+              delivery.subject, delivery.body, delivery.link, delivery.attempts
+  `.execute(db);
+  return result.rows.map((row) => ({
     id: row.id,
     recipient: row.recipient,
     kind: row.kind,
@@ -166,28 +201,44 @@ export async function listPendingNotificationDeliveries(
 export async function markNotificationSent(
   db: Kysely<Database>,
   id: string,
-): Promise<void> {
-  await db
+  claimToken: string,
+): Promise<boolean> {
+  const rows = await db
     .updateTable("notification_delivery")
-    .set({ status: "sent", sent_at: new Date(), last_error: null })
+    .set({
+      status: "sent",
+      sent_at: new Date(),
+      last_error: null,
+      claim_token: null,
+      claimed_at: null,
+    })
     .where("id", "=", id)
+    .where("claim_token", "=", claimToken)
+    .returning("id")
     .execute();
+  return rows.length > 0;
 }
 
 export async function markNotificationFailed(
   db: Kysely<Database>,
   id: string,
+  claimToken: string,
   error: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const rows = await db
     .updateTable("notification_delivery")
     .set({
       attempts: sql`attempts + 1`,
       last_error: error.slice(0, 1000),
       status: sql`case when attempts + 1 >= 3 then 'failed' else 'pending' end`,
+      claim_token: null,
+      claimed_at: null,
     })
     .where("id", "=", id)
+    .where("claim_token", "=", claimToken)
+    .returning("id")
     .execute();
+  return rows.length > 0;
 }
 
 export interface NotificationRecipient {

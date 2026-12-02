@@ -1,6 +1,6 @@
 import type { ApiContext } from "../http/context.js";
 import { ArchiveActivityBodySchema, ArchiveFileQuerySchema, UnarchiveActivityBodySchema } from "@artflow-plus/contracts";
-import { archiveActivity, getArchiveState, readArchiveFile, unarchiveActivity } from "@artflow-plus/runtime";
+import { archiveActivity, getArchiveState, readArchiveFile, statArchiveFile, unarchiveActivity } from "@artflow-plus/runtime";
 import { ActivityParams } from "../http/schemas.js";
 import { requireIdempotency } from "../http/helpers.js";
 import { parseRange } from "../http/range.js";
@@ -64,29 +64,22 @@ export function registerArchiveRoutes(ctx: ApiContext): void {
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const query = request.query as { version?: number };
-      // The size must be known before the range decision; a stat is cheap and
-      // the integrity check only runs once per download.
-      const probe = await readArchiveFile(db, await requestDeps(request), {
+      const deps = await requestDeps(request);
+      const versioned = {
         activityId: id,
         ...(query.version === undefined ? {} : { version: query.version }),
-      });
-      const range = parseRange(request.headers.range, probe.size);
+      };
+      // Size the range decision from metadata only; a Range download never
+      // needs to open, let alone hash, the whole package.
+      const info = await statArchiveFile(db, deps, versioned);
+      const range = parseRange(request.headers.range, info.size);
       if (range === "invalid") {
-        probe.stream.destroy();
-        return reply.code(416).header("content-range", `bytes */${probe.size}`).send();
+        return reply.code(416).header("content-range", `bytes */${info.size}`).send();
       }
-      // Without a Range header the probe stream is the response. With one, the
-      // probe's descriptor is closed before a second, partial stream is opened.
-      const file = range === null
-        ? probe
-        : await (async () => {
-            probe.stream.destroy();
-            return await readArchiveFile(db, await requestDeps(request), {
-              activityId: id,
-              ...(query.version === undefined ? {} : { version: query.version }),
-              range,
-            });
-          })();
+      const file = await readArchiveFile(db, deps, {
+        ...versioned,
+        ...(range === null ? {} : { range }),
+      });
       reply
         .type("application/zip")
         .header("content-disposition", `attachment; filename="${file.filename}"`)

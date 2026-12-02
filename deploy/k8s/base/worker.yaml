@@ -21,6 +21,9 @@ spec:
                 name: plus-config
             - secretRef:
                 name: plus-secrets
+          volumeMounts:
+            - name: media
+              mountPath: /app/var/media
           startupProbe:
             exec:
               command: ["sh", "-c", "test -f /tmp/artflow-worker-ready"]
@@ -43,3 +46,7 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: plus-media

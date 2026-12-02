@@ -375,6 +375,46 @@ async function digestStream(stream: import("node:stream").Readable): Promise<str
   return hash.digest("hex");
 }
 
+async function requireArchivePackage(
+  db: Kysely<Database>,
+  deps: RuntimeDeps,
+  input: { readonly activityId: string; readonly version?: number },
+): Promise<{ readonly storage: ReturnType<typeof requireStorage>; readonly stored: StoredArchivePackage }> {
+  requirePermission(runtimeActor(deps), "archive.manage");
+  const storage = requireStorage(deps);
+  const stored = input.version === undefined
+    ? await getCurrentArchivePackage(db, input.activityId)
+    : await getArchivePackage(db, input.activityId, input.version);
+  if (stored === null) throw new DomainError("ARCHIVE_NOT_FOUND", "The archive package was not found.");
+  return { storage, stored };
+}
+
+/**
+ * Size and filename only. The HTTP layer can size a Range request without
+ * opening, let alone hashing, the whole package.
+ */
+export async function statArchiveFile(
+  db: Kysely<Database>,
+  deps: RuntimeDeps,
+  input: { readonly activityId: string; readonly version?: number },
+): Promise<{ readonly size: number; readonly version: number; readonly filename: string }> {
+  const { storage, stored } = await requireArchivePackage(db, deps, input);
+  try {
+    const info = await storage.stat(stored.key);
+    if (info.size !== stored.sizeBytes) {
+      throw new DomainError("ARCHIVE_INTEGRITY_FAILED", "The archive package failed its integrity check.");
+    }
+    return {
+      size: info.size,
+      version: stored.version,
+      filename: `archive-${input.activityId}-v${stored.version}.zip`,
+    };
+  } catch (error) {
+    if (error instanceof DomainError) throw error;
+    throw new DomainError("ARCHIVE_INTEGRITY_FAILED", "The archive package file is missing or unreadable.");
+  }
+}
+
 export async function readArchiveFile(
   db: Kysely<Database>,
   deps: RuntimeDeps,
@@ -384,17 +424,20 @@ export async function readArchiveFile(
     readonly range?: { readonly start: number; readonly end: number };
   },
 ): Promise<ArchiveFile> {
-  requirePermission(runtimeActor(deps), "archive.manage");
-  const storage = requireStorage(deps);
-  const stored = input.version === undefined
-    ? await getCurrentArchivePackage(db, input.activityId)
-    : await getArchivePackage(db, input.activityId, input.version);
-  if (stored === null) throw new DomainError("ARCHIVE_NOT_FOUND", "The archive package was not found.");
+  const { storage, stored } = await requireArchivePackage(db, deps, input);
   try {
     const info = await storage.stat(stored.key);
-    const digest = await digestStream((await storage.readStream(stored.key)).stream);
-    if (info.size !== stored.sizeBytes || digest !== stored.sha256) {
+    if (info.size !== stored.sizeBytes) {
       throw new DomainError("ARCHIVE_INTEGRITY_FAILED", "The archive package failed its integrity check.");
+    }
+    // A range read serves partial bytes, which cannot be hashed as a whole;
+    // the sealed package is immutable and its size was just checked. Full
+    // downloads still verify the stored SHA-256 before any byte is sent.
+    if (input.range === undefined) {
+      const digest = await digestStream((await storage.readStream(stored.key)).stream);
+      if (digest !== stored.sha256) {
+        throw new DomainError("ARCHIVE_INTEGRITY_FAILED", "The archive package failed its integrity check.");
+      }
     }
     const { stream } = await storage.readStream(stored.key, input.range);
     return {

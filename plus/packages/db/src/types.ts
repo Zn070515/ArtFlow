@@ -38,6 +38,15 @@ export interface ActivityCoverRow {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface ActivityCoverOrphanRow {
+  id: string;
+  activity_id: string;
+  storage_key: string;
+  replaced_at: ColumnType<Date, Date | string, Date | string>;
+  attempts: ColumnType<number, number | undefined, number>;
+  last_error: string | null;
+}
+
 export interface ActivityFeedbackRow {
   id: string;
   activity_id: string;
@@ -450,6 +459,8 @@ export interface NotificationDeliveryRow {
   last_error: string | null;
   created_at: ColumnType<Date, Date | string | undefined, never>;
   sent_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  claim_token: string | null;
+  claimed_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
 }
 
 export interface OutboxRow {
@@ -899,6 +910,7 @@ export interface Database {
   account_invite: AccountInviteRow;
   activity: ActivityRow;
   activity_cover: ActivityCoverRow;
+  activity_cover_orphan: ActivityCoverOrphanRow;
   activity_feedback: ActivityFeedbackRow;
   activity_public_profile: ActivityPublicProfileRow;
   advancement_decision: AdvancementDecisionRow;
