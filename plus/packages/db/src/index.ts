@@ -1,4 +1,5 @@
 export * from "./activity-repository.js";
+export * from "./activity-cover-repository.js";
 export * from "./activity-public-profile-repository.js";
 export * from "./participant-notification-repository.js";
 export * from "./notification-repository.js";

@@ -3,7 +3,7 @@ import { sessionCookie } from "../cookies.js";
 import { JudgeEntryBodySchema, PublicResultsParamsSchema, PublicResultsQuerySchema, TicketCredentialBodySchema } from "@artflow-plus/contracts";
 import { selectPublicResults } from "@artflow-plus/db";
 import { DomainError, MAX_MATERIAL_UPLOAD_BYTES } from "@artflow-plus/domain";
-import { authenticateTicketSession, claimJudgeSeat, getJudgeContext, getLiveState as getLiveActivityState, getPublicActivity, getPublicCurrentProgram, getPublicEventList, getPublicEventSite, getPublicProgram, getPublicSchedule, getPublicTicketLookup, getPublicVoteEntry, getSupplementContext, readPublicVoteSession, submitActivityFeedback, submitSupplement, uploadSupplementMaterial } from "@artflow-plus/runtime";
+import { authenticateTicketSession, claimJudgeSeat, getJudgeContext, getLiveState as getLiveActivityState, getPublicActivity, getPublicCurrentProgram, getPublicEventList, getPublicEventSite, getPublicProgram, getPublicSchedule, getPublicTicketLookup, getPublicVoteEntry, getSupplementContext, readPublicEventCover, readPublicVoteSession, submitActivityFeedback, submitSupplement, uploadSupplementMaterial } from "@artflow-plus/runtime";
 import { Type } from "@sinclair/typebox";
 import { ActivityParams, PublicActivityParams, PublicVoteParams } from "../http/schemas.js";
 import { cookieValue, requireIdempotency, sessionTokenValue, setSessionCookie } from "../http/helpers.js";
@@ -315,6 +315,24 @@ export function registerPublicRoutes(ctx: ApiContext): void {
         setSessionCookie(reply, "artflow_judge_session", judgeToken, outcome.body.expiresAt);
       }
       return reply.status(outcome.status).send({ ...outcome.body, sessionToken: null });
+    },
+  );
+
+  app.get(
+    "/api/public/events/:publicCode/cover",
+    { schema: { params: PublicActivityParams }, config: { access: "public" } },
+    async (request, reply) => { // codeql[js/missing-rate-limiting] requirePublicRateLimit enforces the route budget.
+      const { publicCode } = request.params as { publicCode: string };
+      await requirePublicRateLimit(request, `public-cover:${publicCode}`, 240);
+      const cover = await readPublicEventCover(db, publicDeps(), publicCode);
+      if (cover === null) {
+        return reply.status(404).send({ code: "NOT_FOUND", message: "This event has no cover." });
+      }
+      return reply
+        .type(cover.cover.contentType)
+        .header("cache-control", "public, max-age=300")
+        .header("content-length", String(cover.cover.byteLength))
+        .send(cover.stream);
     },
   );
 }

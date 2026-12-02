@@ -22,7 +22,17 @@ const base: PublicProfileDraft = {
 
 function Harness() {
   const [draft, setDraft] = useState(base);
-  return <PublicProfileEditor draft={draft} onChange={setDraft} disabled={false} />;
+  return (
+    <PublicProfileEditor
+      draft={draft}
+      onChange={setDraft}
+      disabled={false}
+      activityId="act-1"
+      coverUrl={null}
+      coverBaseUrl="/api/public/events/SPRING-1/cover"
+      onCoverChanged={() => undefined}
+    />
+  );
 }
 
 describe("PublicProfileEditor", () => {

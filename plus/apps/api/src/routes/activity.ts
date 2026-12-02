@@ -3,9 +3,11 @@ import { ActivityAnalyticsParamsSchema, ActivityAnalyticsResponseSchema, CloseAc
 import { getOutboxRelayHealth } from "@artflow-plus/db";
 import { DomainError, instantiateActivityPack } from "@artflow-plus/domain";
 import type { ActivityDefinitionPackage, ExecutionMode } from "@artflow-plus/domain";
-import { activateActivity, appendRuntimeFact, closeActivity, closeExecution, compileDefinition, createActivity, duplicateActivity, getActivity, getActivityAnalytics, getExecutionState, getStudioState, listActivitiesForReview, listEvents, listExecutions, releaseDefinitionCommand, renameActivity, startExecution, updateActivityPublicProfile } from "@artflow-plus/runtime";
+import { activateActivity, appendRuntimeFact, closeActivity, closeExecution, compileDefinition, createActivity, duplicateActivity, getActivity, getActivityAnalytics, getExecutionState, getStudioState, listActivitiesForReview, listEvents, listExecutions, MAX_COVER_UPLOAD_BYTES, releaseDefinitionCommand, renameActivity, saveActivityCover, startExecution, updateActivityPublicProfile } from "@artflow-plus/runtime";
 import { ActivateBody, ActivityParams, CompileBody, CreateActivityBody, DuplicateActivityBody, EventsQuery, ReleaseBody, RuntimeFactBody, SessionParams, StateQuery, UpdatePublicProfileBody } from "../http/schemas.js";
 import { asPackage, requireIdempotency } from "../http/helpers.js";
+import { receiveUpload, removeUpload } from "../http/upload.js";
+import type { Readable } from "node:stream";
 
 export function registerActivityRoutes(ctx: ApiContext): void {
   const {
@@ -329,6 +331,33 @@ export function registerActivityRoutes(ctx: ApiContext): void {
         ...body,
       });
       return reply.status(outcome.status).send(outcome.body);
+    },
+  );
+
+  app.put(
+    "/api/activities/:id/cover",
+    { schema: { params: ActivityParams } },
+    async (request, reply) => {
+      const commandId = requireIdempotency(request);
+      const { id } = request.params as { id: string };
+      const body = request.body;
+      if (body === null || typeof body !== "object" || !("pipe" in body)) {
+        throw new DomainError("INVALID_INPUT", "A cover must be sent as application/octet-stream.");
+      }
+      const contentType = String(request.headers["x-artflow-cover-type"] ?? "");
+      const upload = await receiveUpload(body as Readable, MAX_COVER_UPLOAD_BYTES);
+      try {
+        const outcome = await saveActivityCover(db, await requestDeps(request), {
+          commandId,
+          activityId: id,
+          contentType,
+          tempPath: upload.path,
+          byteLength: upload.size,
+        });
+        return reply.status(outcome.status).send(outcome.body);
+      } finally {
+        await removeUpload(upload);
+      }
     },
   );
 

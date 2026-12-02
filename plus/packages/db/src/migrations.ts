@@ -42,6 +42,7 @@ import { migration as m0038_public_articles } from "./migrations/0038_public_art
 import { migration as m0039_resource_bookings } from "./migrations/0039_resource_bookings.js";
 import { migration as m0040_teams } from "./migrations/0040_teams.js";
 import { migration as m0041_manual_advancement } from "./migrations/0041_manual_advancement.js";
+import { migration as m0042_activity_cover } from "./migrations/0042_activity_cover.js";
 
 import type { Database } from "./types.js";
 
@@ -87,6 +88,7 @@ const migrations: Record<string, Migration> = {
   "0039_resource_bookings": m0039_resource_bookings,
   "0040_teams": m0040_teams,
   "0041_manual_advancement": m0041_manual_advancement,
+  "0042_activity_cover": m0042_activity_cover,
 };
 
 class StaticMigrationProvider implements MigrationProvider {

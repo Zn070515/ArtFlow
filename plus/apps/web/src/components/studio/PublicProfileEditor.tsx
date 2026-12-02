@@ -1,4 +1,7 @@
-import type { StudioPublicProfile } from "../../api/studio.js";
+import { useState } from "react";
+
+import { uploadActivityCover, type StudioPublicProfile } from "../../api/studio.js";
+import { apiErrorText } from "../ui/apiError.js";
 import { Button } from "../ui/Button.js";
 import { DateTimeField } from "../ui/DateTimeField.js";
 import { Input } from "../ui/Input.js";
@@ -70,13 +73,64 @@ export function PublicProfileEditor({
   draft,
   onChange,
   disabled,
+  activityId,
+  coverUrl,
+  coverBaseUrl,
+  onCoverChanged,
 }: {
   readonly draft: PublicProfileDraft;
   readonly onChange: (next: PublicProfileDraft) => void;
   readonly disabled: boolean;
+  readonly activityId: string;
+  readonly coverUrl: string | null;
+  readonly coverBaseUrl: string;
+  readonly onCoverChanged: (next: string) => void;
 }) {
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
+
+  async function upload(file: File | undefined): Promise<void> {
+    if (file === undefined || disabled) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setCoverError("封面不能超过 5MB。");
+      return;
+    }
+    setCoverBusy(true);
+    setCoverError(null);
+    try {
+      const saved = await uploadActivityCover(activityId, file);
+      onCoverChanged(`${coverBaseUrl}?v=${saved.revision}`);
+    } catch (caught) {
+      setCoverError(apiErrorText(caught, "封面上传失败，请稍后重试。", "封面已被其他操作更新，请刷新后重试。"));
+    } finally {
+      setCoverBusy(false);
+    }
+  }
+
   return (
     <div className="editor-grid">
+      <div className="cover-field">
+        <span className="ui-field__label">活动封面</span>
+        {coverUrl === null ? (
+          <div className="cover-preview cover-preview--empty">还没有封面，活动卡会使用生成式占位图。</div>
+        ) : (
+          <img className="cover-preview" src={coverUrl} alt="活动封面预览" />
+        )}
+        <label className="event-button event-button--muted cover-upload">
+          {coverBusy ? "正在上传…" : coverUrl === null ? "上传封面" : "更换封面"}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={disabled || coverBusy}
+            onChange={(event) => {
+              void upload(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </label>
+        <p className="ui-field__hint">建议 16:7；PNG / JPEG / WebP，最大 5MB。</p>
+        {coverError === null ? null : <p className="ui-field__error" role="alert">{coverError}</p>}
+      </div>
       <Input
         label="标语"
         value={draft.tagline}

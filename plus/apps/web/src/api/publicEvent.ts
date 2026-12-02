@@ -10,6 +10,7 @@ export interface PublicEventSummary {
   readonly startsAt: string | null;
   readonly endsAt: string | null;
   readonly organizer: string;
+  readonly coverUrl?: string | null;
 }
 
 export async function fetchPublicEvents(signal?: AbortSignal): Promise<readonly PublicEventSummary[]> {
@@ -29,6 +30,7 @@ export interface PublicEventSite {
     readonly registrationOpen: boolean;
   };
   readonly profile: {
+    readonly coverUrl?: string | null;
     readonly tagline: string;
     readonly description: string;
     readonly venue: string;

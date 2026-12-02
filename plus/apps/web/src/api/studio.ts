@@ -75,6 +75,25 @@ export interface StudioPublicProfile {
   readonly updatedAt: string;
 }
 
+export async function uploadActivityCover(
+  activityId: string,
+  file: File,
+): Promise<{ readonly revision: number }> {
+  return apiFetch<{ readonly revision: number }>(`/api/activities/${activityId}/cover`, {
+    method: "PUT",
+    headers: {
+      "content-type": "application/octet-stream",
+      "x-artflow-cover-type": file.type,
+      "idempotency-key": crypto.randomUUID(),
+    },
+    body: file,
+  });
+}
+
+export function publicCoverUrl(publicCode: string): string {
+  return `/api/public/events/${encodeURIComponent(publicCode)}/cover`;
+}
+
 export interface StudioState {
   readonly activity: StudioActivity;
   readonly draft: StudioDraft | null;

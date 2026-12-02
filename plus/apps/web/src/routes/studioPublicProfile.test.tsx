@@ -19,6 +19,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("../api/studio.js", () => ({
   fetchStudioState: fetchStudioStateMock,
   savePublicProfile: savePublicProfileMock,
+  publicCoverUrl: (publicCode: string) => `/api/public/events/${publicCode}/cover`,
 }));
 vi.mock("../auth/RequireSession.js", () => ({
   RequireSession: ({ children }: { readonly children: ReactNode }) => <>{children}</>,
