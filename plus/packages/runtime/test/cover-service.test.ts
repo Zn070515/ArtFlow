@@ -173,6 +173,74 @@ describe.skipIf(!connectionString)("activity cover storage", () => {
     expect(await findActivityCover(db, activityId)).toBeNull();
   });
 
+  it("keeps the write-ahead intent when compensating deletion fails", async () => {
+    const activityId = `act-${randomUUID()}`;
+    await db.insertInto("activity").values({
+      id: activityId,
+      public_code: activityId,
+      title: "封面补偿失败活动",
+      status: "active",
+      revision: 1,
+      enabled_capabilities: JSON.stringify([]),
+      active_definition_version: 1,
+    }).execute();
+    const storage = createLocalMaterialStorage({ root });
+    const written: string[] = [];
+    let removals = 0;
+    const failing = {
+      ...storage,
+      putFile: (key: string, sourcePath: string) => {
+        written.push(key);
+        return storage.putFile(key, sourcePath);
+      },
+      remove: async () => {
+        removals += 1;
+        throw new Error("object store down");
+      },
+    };
+    await sql`
+      create or replace function fail_audit_entry() returns trigger
+      language plpgsql as $$
+      begin
+        raise exception 'audit down';
+      end;
+      $$
+    `.execute(db);
+    await sql`
+      create trigger fail_audit_entry before insert on audit_entry
+      for each row execute function fail_audit_entry()
+    `.execute(db);
+    try {
+      await expect(saveActivityCover(db, deps(failing), {
+        commandId: "cover-compensation-fails",
+        activityId,
+        contentType: "image/png",
+        tempPath: await pngFile("compensation-fails.png"),
+        byteLength: 12,
+      })).rejects.toThrow(/audit down/);
+    } finally {
+      await sql`drop trigger if exists fail_audit_entry on audit_entry`.execute(db);
+      await sql`drop function if exists fail_audit_entry()`.execute(db);
+    }
+
+    expect(removals).toBe(1);
+    expect(written).toHaveLength(1);
+    // The object could not be deleted, so the only record of it must survive
+    // for the next GC pass.
+    await expect(storage.stat(written[0] ?? "")).resolves.toBeTruthy();
+    const intents = await db.selectFrom("activity_cover_orphan")
+      .select("storage_key")
+      .where("activity_id", "=", activityId)
+      .execute();
+    expect(intents.map((intent) => intent.storage_key)).toContain(written[0]);
+
+    // Leave no due intent for the following crash-reclaim test.
+    await db.deleteFrom("activity_cover_orphan")
+      .where("activity_id", "=", activityId)
+      .execute();
+    await storage.remove(written[0] ?? "").catch(() => undefined);
+  });
+
   it("reclaims an object left by an upload that crashed before commit", async () => {
     const activityId = `act-${randomUUID()}`;
     await db.insertInto("activity").values({

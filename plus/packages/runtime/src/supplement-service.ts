@@ -75,6 +75,7 @@ export async function issueSupplementGrant(
   const actor = runtimeActor(deps);
   const allowedKeys = [...new Set(input.allowedKeys.map((key) => key.trim()).filter(Boolean))].sort();
   if (allowedKeys.length === 0) throw new DomainError("INVALID_INPUT", "At least one supplement slot is required.");
+  requirePermission(actor, "registration.review");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,

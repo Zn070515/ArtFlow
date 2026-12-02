@@ -43,6 +43,7 @@ export async function resetRehearsalRound(
   input: ResetRehearsalInput,
 ): Promise<CommandOutcome<ResetRehearsalResult>> {
   const actor = runtimeActor(deps);
+  requirePermission(actor, "competition.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,

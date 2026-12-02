@@ -147,6 +147,7 @@ export async function syncTasks(
 ): Promise<CommandOutcome<TaskSyncResult>> {
   const actor = input.actor;
   const eventDeps = withActor(deps, actor);
+  requirePermission(actor, "tasks.manage");
   return executeCommand(
     db,
     {

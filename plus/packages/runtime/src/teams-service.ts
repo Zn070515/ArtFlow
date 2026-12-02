@@ -283,6 +283,7 @@ export async function createTeam(
   const actor = runtimeActor(deps);
   const teamKey = normalizeKey(input.teamKey);
   const name = normalizeName(input.name);
+  requirePermission(actor, "teams.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -349,6 +350,7 @@ export async function updateTeam(
 ): Promise<CommandOutcome<StoredTeam>> {
   const actor = runtimeActor(deps);
   const name = normalizeName(input.name);
+  requirePermission(actor, "teams.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -406,6 +408,7 @@ export async function addTeamMember(
   const role = normalizeRole(input.role ?? "member");
   const participantId = input.participantId.trim();
   if (participantId === "") throw new DomainError("INVALID_INPUT", "A participant id is required.");
+  requirePermission(actor, "teams.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -481,6 +484,7 @@ export async function removeTeamMemberCommand(
   input: RemoveTeamMemberInput,
 ): Promise<CommandOutcome<StoredTeam>> {
   const actor = runtimeActor(deps);
+  requirePermission(actor, "teams.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -537,6 +541,7 @@ export async function withdrawTeamCommand(
 ): Promise<CommandOutcome<StoredTeam>> {
   const actor = runtimeActor(deps);
   const reason = normalizeReason(input.reason);
+  requirePermission(actor, "teams.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -588,6 +593,7 @@ export async function freezeTeamRoster(
   input: FreezeRosterInput,
 ): Promise<CommandOutcome<RosterSummary>> {
   const actor = runtimeActor(deps);
+  requirePermission(actor, "teams.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -701,6 +707,7 @@ export async function correctTeamRoster(
 ): Promise<CommandOutcome<RosterSummary>> {
   const actor = runtimeActor(deps);
   const reason = normalizeReason(input.reason);
+  requirePermission(actor, "teams.roster.correct");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -812,6 +819,7 @@ export async function importTeamsFromGrouping(
   input: ImportTeamsInput,
 ): Promise<CommandOutcome<RosterSummary>> {
   const actor = runtimeActor(deps);
+  requirePermission(actor, "teams.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,

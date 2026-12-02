@@ -23,6 +23,7 @@ export const CLOSE_CODES = {
   notFound: 4404,
   heartbeatTimeout: 4408,
   limit: 4429,
+  internal: 1011,
 } as const;
 
 export const REALTIME_ERROR_CODES = [

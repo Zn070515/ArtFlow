@@ -515,6 +515,18 @@ describe.skipIf(!connectionString)("registration commands on PostgreSQL", () => 
       note: "complete",
     });
     expect(reviewed.body.status).toBe("approved");
+    const downgraded: ActorContext = {
+      ...staff,
+      permissions: staff.permissions.filter((permission) => permission !== "registration.review"),
+    };
+    await expect(reviewRegistration(db, deps(downgraded), {
+      commandId: "review-registration-2",
+      activityId,
+      registrationId: started.body.id,
+      expectedRevision: submitted.body.revision,
+      status: "approved",
+      note: "complete",
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
     const roster = await finalizeRoster(db, deps(staff), {
       commandId: "finalize-roster-2",
       activityId,

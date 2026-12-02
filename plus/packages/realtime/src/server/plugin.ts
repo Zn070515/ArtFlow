@@ -91,8 +91,12 @@ export async function createRealtimeServer(
     for (const connection of connections) {
       connection.checkAlive();
       // A revoked or deactivated account must not keep an open subscription;
-      // the sweep bounds that window to one heartbeat.
-      void connection.refreshActor();
+      // the sweep bounds that window to one heartbeat. refreshActor handles
+      // its own failures; this catch is the final guard against a rejection
+      // escaping into Node's unhandled-rejection termination path.
+      void connection.refreshActor().catch((error) => {
+        options.fastify.log.error({ error }, "realtime revalidation escaped");
+      });
     }
   }, options.heartbeatTimeoutMs ?? HEARTBEAT.serverPongTimeoutMs);
   aliveTimer.unref?.();

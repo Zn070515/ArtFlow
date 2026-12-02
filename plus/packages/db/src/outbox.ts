@@ -45,11 +45,23 @@ function toRuntimeEvent(row: Selectable<OutboxRow>): RuntimeEvent {
   };
 }
 
+/** The projection partition key; the relay and appendEvent must agree. */
+export function outboxPartitionKey(activityId: string | null, mode: string | null): string {
+  return `${activityId ?? "legacy"}:${mode ?? "engine"}`;
+}
+
 /** Appends an event in the same transaction as the fact it describes. */
 export async function appendEvent(
   trx: Kysely<Database>,
   event: AppendEventInput,
 ): Promise<number> {
+  // Postgres sequence allocation is not commit order. Serialize appends per
+  // projection partition so a transaction that gets id N commits before one
+  // that gets N+1; the relay then applies ids in commit order and the
+  // activity/realtime heads cannot skip a late-committing lower id. The lock
+  // is transaction-scoped and released at commit/rollback.
+  const partitionKey = outboxPartitionKey(event.activityId, event.mode ?? null);
+  await sql`select pg_advisory_xact_lock(hashtext(${partitionKey}))`.execute(trx);
   const row = await trx
     .insertInto("outbox")
     .values({

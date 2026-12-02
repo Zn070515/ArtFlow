@@ -67,7 +67,11 @@ export class RealtimeConnection implements RealtimePeer {
       maxSubscriptions: LIMITS.maxSubscriptions,
     });
     this.socket.on("message", (raw) => {
-      void this.onMessage(raw);
+      // A handler rejection must not become an unhandled rejection: Node 24
+      // terminates the process by default. Fail this connection, not the API.
+      void this.onMessage(raw).catch((error) => {
+        this.fail(error);
+      });
     });
     this.socket.on("pong", () => {
       this.alive = true;
@@ -104,31 +108,45 @@ export class RealtimeConnection implements RealtimePeer {
     this.socket.close(code, reason);
   }
 
+  private fail(error: unknown): void {
+    this.logger.error({ error }, "realtime connection failed");
+    this.close(CLOSE_CODES.internal, "internal error");
+  }
+
   /**
    * A socket proves who connected, not who is still authorized. Re-read the
    * account before serving another subscribe and on the liveness sweep.
    */
   async refreshActor(): Promise<boolean> {
     if (this.revalidate === undefined) return true;
-    const next = await this.revalidate(this.actor);
-    if (this.closed) return false;
-    if (next === null) {
-      this.close(CLOSE_CODES.unauthenticated, "session revoked");
+    try {
+      const next = await this.revalidate(this.actor);
+      if (this.closed) return false;
+      if (next === null) {
+        this.close(CLOSE_CODES.unauthenticated, "session revoked");
+        return false;
+      }
+      this.actor = next;
+      // A live socket proves who connected once, not that every existing
+      // subscription is still authorized after a role/permission change.
+      for (const [topic, subscription] of [...this.subscriptions]) {
+        const allowed = await subscription.definition.authorize(this.actor, subscription.target);
+        if (this.closed) return false;
+        if (!allowed) {
+          this.subscriptions.delete(topic);
+          this.hub.removeTopic(this.id, topic);
+          this.error(undefined, "FORBIDDEN", "subscription revoked");
+        }
+      }
+      return true;
+    } catch (error) {
+      // A database outage during revalidation is a transient fault, not an
+      // authorization decision. Fail closed for this socket; the client
+      // reconnects, and the API process stays alive.
+      this.logger.error({ error }, "realtime revalidation failed");
+      this.close(CLOSE_CODES.internal, "revalidation failed");
       return false;
     }
-    this.actor = next;
-    // A live socket proves who connected once, not that every existing
-    // subscription is still authorized after a role/permission change.
-    for (const [topic, subscription] of [...this.subscriptions]) {
-      const allowed = await subscription.definition.authorize(this.actor, subscription.target);
-      if (this.closed) return false;
-      if (!allowed) {
-        this.subscriptions.delete(topic);
-        this.hub.removeTopic(this.id, topic);
-        this.error(undefined, "FORBIDDEN", "subscription revoked");
-      }
-    }
-    return true;
   }
 
   private error(id: string | undefined, code: RealtimeErrorCode, message: string): void {
@@ -212,7 +230,13 @@ export class RealtimeConnection implements RealtimePeer {
     }
     const target: RealtimeTarget = { topic, ...parsedTarget };
     if (!(await this.refreshActor())) return;
-    const allowed = await definition.authorize(this.actor, target);
+    let allowed: boolean;
+    try {
+      allowed = await definition.authorize(this.actor, target);
+    } catch (error) {
+      this.fail(error);
+      return;
+    }
     if (this.closed) return;
     if (!allowed) {
       this.error(id, "FORBIDDEN", "not allowed to subscribe");

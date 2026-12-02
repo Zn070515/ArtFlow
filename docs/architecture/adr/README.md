@@ -59,6 +59,7 @@ ArtFlow-Plus 的架构决策。状态：`proposed`（规划中）、`accepted`�
 | [0052](0052-review-fixes-session-mfa-storage.md) | 会话返回原始 token 供续期/CSRF；关闭 MFA 消费步；GC 加锁；封面预检；补索引与毫秒规范化 | accepted |
 | [0053](0053-reliability-invariants-gate.md) | 可靠性模式写成结构门禁；CodeQL 例外改为代码内注释；补会话续期与 MFA 行为测试 | accepted |
 | [0054](0054-global-audit-realtime-and-upgrade.md) | 实时订阅随会话/权限撤权；会话摘要改为 expand-contract；补偿失败保留 intent；材料用上传序号 | accepted |
+| [0055](0055-cross-module-seams.md) | Outbox 分区锁保证提交顺序；命令重放前重验权限；实时异常隔离；跨模块 seam 契约清单 | accepted |
 
 新增 ADR 的规则：
 

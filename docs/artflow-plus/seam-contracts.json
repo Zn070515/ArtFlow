@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "seams": [
+    {
+      "id": "outbox-projection-commit-order",
+      "producer": ["plus/packages/db/src/outbox.ts"],
+      "consumer": ["plus/packages/runtime/src/outbox-relay.ts"],
+      "invariant": "Outbox appends and the relay share one partition lock, so id order equals commit order per activity/mode.",
+      "covers": ["relayOutboxOnce", "outboxPartitionKey"],
+      "tests": [
+        {
+          "path": "plus/packages/db/test/outbox.test.ts",
+          "evidence": "serializes appends with the relay's projection partition lock"
+        },
+        {
+          "path": "plus/packages/runtime/test/relay.test.ts",
+          "evidence": "blocks a partition"
+        }
+      ]
+    },
+    {
+      "id": "outbox-email-cursor",
+      "producer": ["plus/packages/db/src/outbox.ts"],
+      "consumer": ["plus/packages/runtime/src/email-notification-service.ts"],
+      "invariant": "Notification cursors only move forward; a settle window and reconcile sweep recover reordered events.",
+      "covers": ["deliverPendingEmailNotifications", "reconcileEmailNotifications"],
+      "tests": [
+        {
+          "path": "plus/packages/runtime/test/email-notification.test.ts",
+          "evidence": "never moves the notification cursor backwards"
+        },
+        {
+          "path": "plus/packages/runtime/test/email-notification-first-enable.test.ts",
+          "evidence": "commits after the forward cursor passed it"
+        }
+      ]
+    },
+    {
+      "id": "outbox-realtime-head",
+      "producer": ["plus/packages/db/src/outbox.ts"],
+      "consumer": ["plus/apps/api/src/realtime-topics.ts", "plus/packages/realtime/src/server/hub.ts"],
+      "invariant": "Realtime heads are commit-ordered per partition; a late event cannot remain below the sent head.",
+      "covers": ["voting", "activity"],
+      "tests": [
+        {
+          "path": "plus/packages/db/test/outbox.test.ts",
+          "evidence": "serializes appends with the relay's projection partition lock"
+        }
+      ]
+    },
+    {
+      "id": "command-receipt-replay",
+      "producer": ["plus/packages/runtime/src/command.ts"],
+      "consumer": ["plus/packages/runtime/src/registration-service.ts"],
+      "invariant": "A receipt replay re-checks the current permission before returning the cached body.",
+      "covers": ["executeCommand"],
+      "tests": [
+        {
+          "path": "plus/packages/runtime/test/registration-service.test.ts",
+          "evidence": "downgraded"
+        },
+        {
+          "path": "tests/gates/test_plus_reliability_invariants.py",
+          "evidence": "test_command_replay_rechecks_authorization"
+        }
+      ]
+    },
+    {
+      "id": "realtime-session-revocation",
+      "producer": ["plus/packages/db/src/auth-repository.ts", "plus/apps/api/src/app.ts"],
+      "consumer": ["plus/packages/realtime/src/server/connection.ts"],
+      "invariant": "A live socket re-resolves its session, re-authorizes subscriptions, checks Origin, and isolates DB faults.",
+      "covers": ["voting", "activity"],
+      "tests": [
+        {
+          "path": "plus/packages/realtime/test/connection-revocation.test.ts",
+          "evidence": "database fault"
+        },
+        {
+          "path": "plus/packages/realtime/test/connection-revocation.test.ts",
+          "evidence": "drops a subscription"
+        },
+        {
+          "path": "plus/apps/api/test/auth.test.ts",
+          "evidence": "cross-origin"
+        }
+      ]
+    },
+    {
+      "id": "storage-intent-gc",
+      "producer": [
+        "plus/packages/runtime/src/cover-service.ts",
+        "plus/packages/runtime/src/archive-service.ts",
+        "plus/packages/runtime/src/material-service.ts"
+      ],
+      "consumer": ["plus/apps/worker/src/worker.ts"],
+      "invariant": "An external write has a write-ahead intent; a failed compensation keeps it for GC.",
+      "covers": [
+        "sweepCoverOrphans",
+        "sweepArchiveOrphans",
+        "sweepStaleMaterialStaging"
+      ],
+      "tests": [
+        {
+          "path": "plus/packages/runtime/test/cover-service.test.ts",
+          "evidence": "keeps the write-ahead intent"
+        },
+        {
+          "path": "plus/packages/runtime/test/archive-service.test.ts",
+          "evidence": "reclaims an archive object"
+        },
+        {
+          "path": "tests/gates/test_plus_reliability_invariants.py",
+          "evidence": "test_storage_compensation_keeps_intent_on_delete_failure"
+        }
+      ]
+    }
+  ]
+}
