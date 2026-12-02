@@ -42,7 +42,13 @@
 必须接收 session 并重新授权已有订阅；任何迁移出现 `set token =` 直接失败；
 `drop ... token` 只能出现在文件名带 `contract` 的迁移；封面/归档必须保留
 `keepIntent`；材料晚到保护必须使用 `uploadSeq`；备份文档必须写明写屏障是
-opt-in。结构门禁不替代 realtime 单测与数据库集成测试。
+opt-in。
+
+这些检查按模式扫描整个模块面，而不是只覆盖审计点名的文件：`plus/**` 的每个
+`storage.put/putFile`、runtime 的每个 `insert*Orphan` 与 `sweep*`、每个
+`getPublic*` 读者、DB 的每个 `advance*Cursor`、每个 `verifyTotp(` 调用点、
+每个设置 session cookie 的路由、全部迁移，以及 worker 的三类存储回收。新增
+同类代码会自动进入检查；结构门禁不替代 realtime 单测与数据库集成测试。
 
 ## 后果
 
