@@ -15,6 +15,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { SessionProvider } from "./auth/SessionProvider.js";
+import { ToastProvider } from "./components/ui/Toast.js";
 import { router } from "./router.js";
 import { ThemeProvider } from "./theme/ThemeProvider.js";
 
@@ -35,7 +36,9 @@ createRoot(root).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="paper">
         <SessionProvider>
-          <RouterProvider router={router} />
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
         </SessionProvider>
       </ThemeProvider>
     </QueryClientProvider>

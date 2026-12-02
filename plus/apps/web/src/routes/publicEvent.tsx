@@ -179,6 +179,7 @@ export function PublicEventPage() {
         registrationOpen={site.activity.registrationOpen}
         resultsAvailable={hasResults}
         compact={isActive}
+        coverUrl={site.profile.coverUrl}
       />
       {isActive && (current !== null || hasProgram) ? (
         current === null ? (

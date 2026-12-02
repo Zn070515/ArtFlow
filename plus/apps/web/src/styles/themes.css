@@ -11,9 +11,11 @@
     --color-text: var(--p-neutral-700);
     --color-text-muted: var(--p-neutral-500);
     --color-text-subtle: var(--p-neutral-500);
-    --color-accent: var(--p-blue-500);
+    /* The console keeps the brand's warm accent; blue is reserved for links
+       and information, so primary actions read the same in both surfaces. */
+    --color-accent: #7a4a12;
     --color-accent-contrast: var(--p-neutral-0);
-    --color-focus: var(--p-blue-500);
+    --color-focus: #7a4a12;
     --color-success: var(--p-green-600);
     --color-warning: var(--p-amber-600);
     --color-danger: var(--p-red-600);
@@ -33,9 +35,9 @@
     --color-text: var(--p-graphite-50);
     --color-text-muted: var(--p-graphite-200);
     --color-text-subtle: var(--p-graphite-300);
-    --color-accent: var(--p-blue-400);
-    --color-accent-contrast: var(--p-neutral-900);
-    --color-focus: var(--p-blue-400);
+    --color-accent: var(--p-warm-500);
+    --color-accent-contrast: var(--p-warm-contrast);
+    --color-focus: var(--p-warm-500);
     --color-success: var(--p-green-400);
     --color-warning: var(--p-amber-400);
     --color-danger: var(--p-red-400);

@@ -15,6 +15,30 @@ function scoreText(decision: PublicDecision): string {
   return decision.unit === "percent" ? `${decision.score}%` : decision.score;
 }
 
+function contestantName(decision: PublicDecision): string {
+  return decision.contestantName ??
+    (decision.unit === "percent" ? decision.contestantId : `选手 ${decision.rank}`);
+}
+
+function Podium({ decisions }: { readonly decisions: readonly PublicDecision[] }) {
+  const top = [...decisions].sort((left, right) => left.rank - right.rank).slice(0, 3);
+  if (top.length < 3) return null;
+  // Visual order is 2-1-3; the DOM keeps the real ranking order for readers.
+  const visual = [top[1], top[0], top[2]].filter((item): item is PublicDecision => item !== undefined);
+  return (
+    <ol className="podium" aria-label="前三名">
+      {visual.map((decision) => (
+        <li className={`podium__place podium__place--${decision.rank}`} key={`podium-${decision.contestantId}`}>
+          <span className="podium__rank" aria-hidden="true">{String(decision.rank).padStart(2, "0")}</span>
+          <strong className="podium__name">{contestantName(decision)}</strong>
+          <span className="podium__score">{scoreText(decision)}</span>
+          <span className="sr-only">第 {decision.rank} 名</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function supportsSiblingIndex(): boolean {
   return typeof CSS !== "undefined" && CSS.supports("animation-delay: calc(sibling-index() * 0.1s)");
 }
@@ -37,10 +61,10 @@ function RankRow({
       <span className="rank-number" aria-hidden="true">
         {String(decision.rank).padStart(2, "0")}
       </span>
-      <span className="rank-contestant">{decision.contestantName ?? (decision.unit === "percent" ? decision.contestantId : `选手 ${decision.rank}`)}</span>
+      <span className="rank-contestant">{contestantName(decision)}</span>
       <span className="rank-score">{scoreText(decision)}</span>
       <span className="sr-only">
-        第 {decision.rank} 名，{decision.contestantName ?? (decision.unit === "percent" ? decision.contestantId : `选手 ${decision.rank}`)}，
+        第 {decision.rank} 名，{contestantName(decision)}，
         {decision.unit === "percent" ? scoreText(decision) : `${decision.score} 分`}
       </span>
     </li>
@@ -75,6 +99,7 @@ export function ResultsView({ data }: { readonly data: PublicResults }) {
             <h2>{result.publicTitle}</h2>
             <time dateTime={result.releasedAt}>{formatReleasedAt(result.releasedAt)}</time>
           </div>
+          <Podium decisions={result.decisions} />
           <ol className="rank-list">
             {result.decisions.map((decision, index) => (
               <RankRow

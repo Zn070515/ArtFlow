@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { fetchStudioState, savePublicProfile } from "../api/studio.js";
+import { fetchStudioState, publicCoverUrl, savePublicProfile } from "../api/studio.js";
 import { RequireSession } from "../auth/RequireSession.js";
 import { hasStudioAccess, useSession } from "../auth/SessionProvider.js";
 import { EventAbout } from "../components/portal/EventAbout.js";
@@ -19,6 +19,7 @@ import { Card } from "../components/ui/Card.js";
 import { EmptyState } from "../components/ui/EmptyState.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { apiErrorText } from "../components/ui/apiError.js";
+import { useToast } from "../components/ui/Toast.js";
 
 export function StudioPublicProfilePage() {
   return (
@@ -44,11 +45,17 @@ function StudioPublicProfileContent() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     if (query.data === undefined) return;
     setDraft(toDraft(query.data.publicProfile));
     setRevision(query.data.publicProfile.revision);
+    const probe = new Image();
+    const url = publicCoverUrl(query.data.activity.publicCode);
+    probe.onload = () => setCoverUrl((current) => current ?? url);
+    probe.src = url;
   }, [query.data]);
 
   async function save(): Promise<void> {
@@ -75,9 +82,12 @@ function StudioPublicProfileContent() {
       });
       setRevision(saved.revision);
       setMessage("已保存");
+      toast.push("公开主页已保存。");
       void queryClient.invalidateQueries({ queryKey: ["studio-state", activityId] });
     } catch (caught) {
-      setError(apiErrorText(caught, "保存失败，请稍后重试。", "公开资料已被其他操作更新，请刷新后重试。"));
+      const messageText = apiErrorText(caught, "保存失败，请稍后重试。", "公开资料已被其他操作更新，请刷新后重试。");
+      setError(messageText);
+      toast.push(messageText, "error");
     } finally {
       setBusy(false);
     }
@@ -131,7 +141,15 @@ function StudioPublicProfileContent() {
       {error === null ? null : <p className="ui-field__error" role="alert">{error}</p>}
       <div className="studio-grid studio-workspace">
         <Card className="studio-main-column">
-          <PublicProfileEditor draft={draft} onChange={setDraft} disabled={readOnly} />
+          <PublicProfileEditor
+            draft={draft}
+            onChange={setDraft}
+            disabled={readOnly}
+            activityId={state.activity.id}
+            coverUrl={coverUrl}
+            coverBaseUrl={publicCoverUrl(state.activity.publicCode)}
+            onCoverChanged={setCoverUrl}
+          />
         </Card>
         <aside className="studio-rail" aria-label="公开页预览">
           <Card>
@@ -146,6 +164,7 @@ function StudioPublicProfileContent() {
               endsAt={fromLocalInput(draft.endsAt)}
               venue={draft.venue}
               organizer={draft.organizer}
+              coverUrl={coverUrl}
               registrationEnabled={false}
               registrationOpen={false}
               resultsAvailable={false}

@@ -125,6 +125,60 @@
       ]
     },
     {
+      "name": "activity_cover",
+      "columns": [
+        {
+          "name": "activity_id",
+          "dataType": "character varying",
+          "nullable": false,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "storage_key",
+          "dataType": "text",
+          "nullable": false,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "content_type",
+          "dataType": "character varying",
+          "nullable": false,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "byte_length",
+          "dataType": "integer",
+          "nullable": false,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "revision",
+          "dataType": "integer",
+          "nullable": false,
+          "default": "1",
+          "identity": false
+        },
+        {
+          "name": "updated_by",
+          "dataType": "character varying",
+          "nullable": false,
+          "default": "''::character varying",
+          "identity": false
+        },
+        {
+          "name": "updated_at",
+          "dataType": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()",
+          "identity": false
+        }
+      ]
+    },
+    {
       "name": "activity_feedback",
       "columns": [
         {

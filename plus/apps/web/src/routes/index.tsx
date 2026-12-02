@@ -5,7 +5,7 @@ import { useEffect, useMemo } from "react";
 import { fetchPublicEvents, type PublicEventSummary } from "../api/publicEvent.js";
 import { useSession } from "../auth/SessionProvider.js";
 import { CodeEntry } from "../components/CodeEntry.js";
-import { EventCard } from "../components/portal/EventCard.js";
+import { EventCard, EventCardSkeleton } from "../components/portal/EventCard.js";
 
 const FEATURES = [
   {
@@ -87,7 +87,11 @@ export function Landing() {
           <h2 id="home-events-title">正在发生</h2>
           <Link className="event-link" to="/events">全部活动 →</Link>
         </div>
-        {events.isPending ? <p className="ui-state__copy">正在加载活动…</p> : null}
+        {events.isPending ? (
+          <ul className="events-grid home-events" aria-label="正在加载活动">
+            {[0, 1, 2].map((index) => <EventCardSkeleton key={index} />)}
+          </ul>
+        ) : null}
         {events.error !== null ? (
           <p className="ui-state__copy">活动目录暂时无法加载，稍后再试。</p>
         ) : null}

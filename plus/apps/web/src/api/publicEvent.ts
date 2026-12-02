@@ -29,6 +29,7 @@ export interface PublicEventSite {
     readonly registrationOpen: boolean;
   };
   readonly profile: {
+    readonly coverUrl?: string | null;
     readonly tagline: string;
     readonly description: string;
     readonly venue: string;

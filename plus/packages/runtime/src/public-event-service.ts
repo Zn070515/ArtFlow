@@ -5,6 +5,7 @@ import type {
   PublicLink,
 } from "@artflow-plus/db";
 import {
+  findActivityCover,
   getActivityPublicProfile,
   listListedPublicEvents,
   selectPublicResults,
@@ -12,6 +13,7 @@ import {
 } from "@artflow-plus/db";
 import type { Kysely } from "kysely";
 
+import { publicCoverUrl } from "./cover-service.js";
 import {
   getPublicActivity,
   getPublicParticipants,
@@ -29,6 +31,7 @@ export interface PublicEventSite {
     readonly registrationOpen: boolean;
   };
   readonly profile: {
+    readonly coverUrl?: string | null;
     readonly tagline: string;
     readonly description: string;
     readonly venue: string;
@@ -90,8 +93,9 @@ export async function getPublicEventSite(
     ? activity.status
     : null;
   if (status === null) return null;
-  const [profile, schedule, program, results] = await Promise.all([
+  const [profile, cover, schedule, program, results] = await Promise.all([
     getActivityPublicProfile(db, activity.id),
+    findActivityCover(db, activity.id),
     getPublicSchedule(db, publicCode),
     getPublicProgram(db, publicCode),
     selectPublicResults(db, publicCode),
@@ -108,6 +112,7 @@ export async function getPublicEventSite(
       registrationOpen: activity.registrationOpen,
     },
     profile: {
+      coverUrl: cover === null ? null : publicCoverUrl(activity.publicCode, cover.revision),
       tagline: profile.tagline,
       description: profile.description,
       venue: profile.venue,

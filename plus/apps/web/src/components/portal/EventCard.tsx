@@ -34,6 +34,20 @@ function coverInitial(title: string): string {
     ?? "A";
 }
 
+export function EventCardSkeleton() {
+  return (
+    <li className="event-card event-card--skeleton" aria-hidden="true">
+      <span className="event-card__cover skeleton-block" />
+      <div className="event-card__body">
+        <span className="skeleton-block skeleton-block--badge" />
+        <span className="skeleton-block skeleton-block--title" />
+        <span className="skeleton-block skeleton-block--line" />
+        <span className="skeleton-block skeleton-block--meta" />
+      </div>
+    </li>
+  );
+}
+
 /**
  * A cover is generated from the public code, not uploaded yet: the card still
  * gets a stable visual anchor without asking organizers for artwork first.

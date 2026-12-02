@@ -21,6 +21,7 @@ export interface EventHeroProps {
   readonly resultsAvailable: boolean;
   readonly preview?: boolean;
   readonly compact?: boolean;
+  readonly coverUrl?: string | null;
 }
 
 export function EventHero(props: EventHeroProps) {
@@ -31,6 +32,9 @@ export function EventHero(props: EventHeroProps) {
   if (props.compact === true) {
     return (
       <header className="event-hero event-hero--compact">
+        {props.coverUrl === undefined || props.coverUrl === null ? null : (
+          <img className="event-hero__cover" src={props.coverUrl} alt="" />
+        )}
         <p className="eyebrow">EVENT · 活动进行中</p>
         <h1 className="event-hero__title">{props.title}</h1>
         {props.tagline === "" ? null : <p className="event-hero__tagline">{props.tagline}</p>}
@@ -50,6 +54,9 @@ export function EventHero(props: EventHeroProps) {
   const showMuted = props.preview !== true && mutedLabel !== null;
   return (
     <header className="event-hero">
+      {props.coverUrl === undefined || props.coverUrl === null ? null : (
+        <img className="event-hero__cover" src={props.coverUrl} alt="" />
+      )}
       <p className="eyebrow">EVENT · {props.status === "closed" ? "已结束" : "活动"}</p>
       <h1 className="event-hero__title">{props.title}</h1>
       {props.tagline === "" ? null : <p className="event-hero__tagline">{props.tagline}</p>}

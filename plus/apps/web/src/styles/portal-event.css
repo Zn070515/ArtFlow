@@ -37,6 +37,15 @@
   font-size: 0.82rem;
 }
 
+.event-hero__cover {
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  object-fit: cover;
+}
+
 .event-hero__title {
   margin: 0;
   font-family: var(--display);

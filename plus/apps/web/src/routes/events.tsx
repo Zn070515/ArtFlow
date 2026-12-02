@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
 import { fetchPublicEvents, type PublicEventSummary } from "../api/publicEvent.js";
-import { EventCard } from "../components/portal/EventCard.js";
+import { EventCard, EventCardSkeleton } from "../components/portal/EventCard.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { Input } from "../components/ui/Input.js";
 
@@ -47,7 +47,11 @@ export function EventsPage() {
           placeholder="按名称、地点或主办方搜索"
         />
       </div>
-      {events.isPending ? <p className="ui-state__copy">正在加载活动…</p> : null}
+      {events.isPending ? (
+        <ul className="events-grid" aria-label="正在加载活动">
+          {[0, 1, 2].map((index) => <EventCardSkeleton key={index} />)}
+        </ul>
+      ) : null}
       {events.error !== null ? (
         <ErrorState
           description="活动目录暂时无法加载。"

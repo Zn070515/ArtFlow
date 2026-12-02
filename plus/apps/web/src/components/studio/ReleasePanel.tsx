@@ -5,6 +5,7 @@ import { Badge } from "../ui/Badge.js";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
 import { apiErrorText } from "../ui/apiError.js";
+import { useToast } from "../ui/Toast.js";
 
 export function ReleasePanel({
   state,
@@ -15,6 +16,7 @@ export function ReleasePanel({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const canRelease =
     state.activity.status === "active" && state.compiled !== null && state.draft !== null;
 
@@ -29,8 +31,11 @@ export function ReleasePanel({
         state.draft.revision,
       );
       onChanged();
+      toast.push("定义已发布，公开页会读取新的快照。");
     } catch (caught) {
-      setError(apiErrorText(caught, "发布失败，请稍后重试。", "草稿已被更新，请刷新后重新发布。"));
+      const message = apiErrorText(caught, "发布失败，请稍后重试。", "草稿已被更新，请刷新后重新发布。");
+      setError(message);
+      toast.push(message, "error");
     } finally {
       setBusy(false);
     }

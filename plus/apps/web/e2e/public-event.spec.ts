@@ -22,7 +22,7 @@ test("organizer edits the public profile and sees it on the public page", async 
   await page.goto("/studio/act-e2e-demo/public");
   await page.getByLabel("标语").fill("新标语");
   await page.getByRole("button", { name: "保存" }).click();
-  await expect(page.getByText("已保存")).toBeVisible();
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
 
   await page.goto("/e/E2E-DEMO");
   await expect(page.getByText("新标语")).toBeVisible();

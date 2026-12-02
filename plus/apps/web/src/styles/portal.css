@@ -122,6 +122,66 @@
   text-wrap: balance;
 }
 
+.podium {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  gap: 10px;
+  align-items: end;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.podium__place {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 120px;
+  padding: 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 4%), transparent);
+}
+
+.podium__place--1 {
+  min-height: 160px;
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
+  background: linear-gradient(180deg, rgb(232 180 90 / 18%), rgb(232 180 90 / 4%));
+}
+
+.podium__rank {
+  color: var(--gold);
+  font-family: var(--display);
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.podium__name {
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.podium__score {
+  color: var(--bone-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 640px) {
+  .podium {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .podium__place,
+  .podium__place--1 {
+    min-height: 0;
+  }
+
+  .podium__place--1 {
+    order: -1;
+  }
+}
+
 .result-stage {
   padding: clamp(22px, 3vw, 38px);
   border: 1px solid var(--line);

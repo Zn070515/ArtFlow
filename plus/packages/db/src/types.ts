@@ -28,6 +28,16 @@ export interface ActivityRow {
   judge_entry_version: ColumnType<number, number | undefined, number | undefined>;
 }
 
+export interface ActivityCoverRow {
+  activity_id: string;
+  storage_key: string;
+  content_type: string;
+  byte_length: number;
+  revision: ColumnType<number, number | undefined, number>;
+  updated_by: ColumnType<string, string | undefined, string>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface ActivityFeedbackRow {
   id: string;
   activity_id: string;
@@ -886,6 +896,7 @@ export interface VoteSessionRow {
 export interface Database {
   account_invite: AccountInviteRow;
   activity: ActivityRow;
+  activity_cover: ActivityCoverRow;
   activity_feedback: ActivityFeedbackRow;
   activity_public_profile: ActivityPublicProfileRow;
   advancement_decision: AdvancementDecisionRow;
