@@ -156,8 +156,8 @@ export function compileCompetitionDefinition(
   const incoming = new Map<string, number>();
   const outgoing = new Map<string, string[]>();
   for (const node of payload.nodes) {
-    if (node === null || typeof node !== "object" || Array.isArray(node)) {
-      issues.push(issue("NODE_INVALID", "A node must be an object.", "nodes"));
+    if (node === null || typeof node !== "object" || Array.isArray(node) || typeof node.key !== "string") {
+      issues.push(issue("NODE_INVALID", "A node must be an object with a string key.", "nodes"));
       continue;
     }
     if (!node.key.trim()) {
@@ -215,7 +215,7 @@ export function compileCompetitionDefinition(
 
   const roundNodes = new Set(
     payload.nodes
-      .filter((node) => node !== null && typeof node === "object" && !Array.isArray(node) && node.type === "round")
+      .filter((node) => node !== null && typeof node === "object" && !Array.isArray(node) && typeof node.key === "string" && node.type === "round")
       .map((node) => node.key),
   );
   const configuredRounds = payload.rounds ?? [];
@@ -235,8 +235,8 @@ export function compileCompetitionDefinition(
   const COMPONENT_FIELDS = new Set(["source", "roundKey", "weight"]);
   const weightedRankingRounds: string[] = [];
   for (const round of configuredRounds) {
-    if (round === null || typeof round !== "object" || Array.isArray(round)) {
-      issues.push(issue("ROUND_INVALID", "A round must be an object.", "rounds"));
+    if (round === null || typeof round !== "object" || Array.isArray(round) || typeof round.key !== "string") {
+      issues.push(issue("ROUND_INVALID", "A round must be an object with a string key.", "rounds"));
       continue;
     }
     for (const field of Object.keys(round)) {
@@ -340,8 +340,8 @@ export function compileCompetitionDefinition(
   }
   const criterionKeys = new Set<string>();
   for (const criterion of rubric.criteria ?? []) {
-    if (criterion === null || typeof criterion !== "object" || Array.isArray(criterion)) {
-      issues.push(issue("CRITERION_INVALID", "A rubric criterion must be an object.", "rubric.criteria"));
+    if (criterion === null || typeof criterion !== "object" || Array.isArray(criterion) || typeof criterion.key !== "string") {
+      issues.push(issue("CRITERION_INVALID", "A rubric criterion must be an object with a string key.", "rubric.criteria"));
       continue;
     }
     if (!criterion.key.trim()) {

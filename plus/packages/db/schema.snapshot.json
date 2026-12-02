@@ -3093,6 +3093,13 @@
           "nullable": false,
           "default": "'[]'::jsonb",
           "identity": false
+        },
+        {
+          "name": "source_rankings",
+          "dataType": "jsonb",
+          "nullable": false,
+          "default": "'[]'::jsonb",
+          "identity": false
         }
       ]
     },

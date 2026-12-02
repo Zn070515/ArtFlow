@@ -127,12 +127,20 @@ export async function confirmStageResult(
       if (round === undefined) continue;
       const expected = candidate.sourceScoreVersions
         .find((item) => item.roundId === round.id)?.sourceScoreVersion;
+      const sourceRanking = candidate.sourceRankings
+        .find((item) => item.roundId === round.id);
       const ranking = await getCurrentRankingSnapshot(trx, round.id, session.mode);
       if (
         expected === undefined ||
         expected !== round.scoreVersion ||
         ranking === null ||
         ranking.sourceScoreVersion !== round.scoreVersion ||
+        (candidate.sourceRankings.length > 0 && (
+          sourceRanking === undefined ||
+          ranking.id !== sourceRanking.rankingSnapshotId ||
+          ranking.sourceScoreVersion !== sourceRanking.sourceScoreVersion ||
+          ranking.inputFingerprint !== sourceRanking.inputFingerprint
+        )) ||
         !(await rankingDependenciesCurrent(trx, ranking, session.mode))
       ) {
         throw new DomainError(

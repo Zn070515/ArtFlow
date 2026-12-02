@@ -185,6 +185,7 @@ async function seedActivity(
     placements,
     sourceRoundIds: [roundId],
     sourceScoreVersions: [{ roundId, sourceScoreVersion: 1 }],
+    sourceRankings: [],
     revision: sourceRevision,
   });
   return activityId;
@@ -205,6 +206,45 @@ describe.skipIf(!connectionString)("publishing service", () => {
     await closeDb(db);
     await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
     await admin.end();
+  });
+
+  it("refuses to confirm a candidate built from a replaced ranking snapshot", async () => {
+    const activityId = await seedActivity();
+    const roundId = `round-${activityId}`;
+    await db.updateTable("podium_candidate")
+      .set({
+        source_rankings: JSON.stringify([{
+          roundId,
+          rankingSnapshotId: `ranking-final-${activityId}`,
+          sourceScoreVersion: 1,
+          inputFingerprint: "final-fp",
+        }]),
+      })
+      .where("activity_id", "=", activityId)
+      .execute();
+    await insertRankingSnapshot(db, {
+      id: `ranking-final-2-${activityId}`,
+      activityId,
+      roundId,
+      mode: "formal",
+      sourceScoreVersion: 1,
+      inputFingerprint: "final-fp-2",
+      status: "ready",
+      rows: [],
+      tieGroups: [],
+      dependencies: [],
+      revision: 2,
+    });
+
+    await expect(confirmStageResult(db, deps(staff), {
+      commandId: "m7-confirm-replaced-ranking",
+      activityId,
+      stageKey: "final_podium",
+      scope: "publishing",
+      expectedSourceRevision: 3,
+      expectedInputFingerprint: "fp-1",
+      awards: [{ award: "冠军", contestantId: "singer-a" }],
+    })).rejects.toMatchObject({ code: "STALE_RESOLUTION_INPUT" });
   });
 
   it("refuses to confirm after an upstream round changed", async () => {
@@ -552,6 +592,7 @@ describe.skipIf(!connectionString)("publishing service", () => {
       placements: [{ place: 1, contestantId: "singer-b", total: "99.00" }],
       sourceRoundIds: [`round-${activityId}`],
       sourceScoreVersions: [{ roundId: `round-${activityId}`, sourceScoreVersion: 2 }],
+      sourceRankings: [],
       revision: 4,
     });
     await expect(releaseResult(db, deps(staff), {

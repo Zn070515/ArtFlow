@@ -357,6 +357,7 @@ async function seedResult(roundId: string, scoreVersion: number): Promise<void> 
       })),
       sourceRoundIds: [roundId],
       sourceScoreVersions: [{ roundId, sourceScoreVersion: scoreVersion }],
+      sourceRankings: [],
       revision: 3,
     });
 

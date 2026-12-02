@@ -127,6 +127,7 @@ async function seed(activityId: string, publicCode: string): Promise<void> {
     ],
     sourceRoundIds: [`round-${activityId}`],
     sourceScoreVersions: [{ roundId: `round-${activityId}`, sourceScoreVersion: 1 }],
+    sourceRankings: [],
     revision: 3,
   });
 }

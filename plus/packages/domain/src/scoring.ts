@@ -102,7 +102,7 @@ export function weightedPercentageTotal(
   const total = parts.reduce((sum, part) => {
     const maximum = new Decimal(part.maximum);
     if (!maximum.isFinite() || maximum.lte(0)) {
-      throw new Error("A weighted score input needs a positive maximum.");
+      fail("RELEASE_SNAPSHOT_INCOMPLETE", "A weighted score input needs a positive maximum.");
     }
     const percent = new Decimal(part.value).dividedBy(maximum).times(100);
     return sum.plus(percent.times(part.weight));

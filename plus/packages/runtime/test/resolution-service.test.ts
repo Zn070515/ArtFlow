@@ -341,6 +341,95 @@ describe.skipIf(!connectionString)("resolution commands on PostgreSQL", () => {
     ]);
   });
 
+  async function attachStaleVoteDependency(activityId: string, roundId: string): Promise<void> {
+    const voteSessionId = `vote-${randomUUID()}`;
+    await insertVoteSession(db, {
+      id: voteSessionId,
+      activityId,
+      definitionVersion: 1,
+      mode: "formal",
+      purpose: "score_component",
+      selectionType: "single",
+      maxSelections: 1,
+      identityPolicy: "anonymous",
+      scoringRule: { kind: "ballot_share_percent", scale: 100, decimals: 2 },
+      status: "closed",
+      revision: 1,
+    });
+    const prior = await getCurrentRankingSnapshot(db, roundId, "formal");
+    if (prior === null) throw new Error("Missing ranking snapshot for the dependency fixture.");
+    await db.updateTable("ranking_snapshot")
+      .set({ dependencies: JSON.stringify([{ kind: "vote", sessionId: voteSessionId, totalBallots: 10 }]) })
+      .where("id", "=", prior.id)
+      .execute();
+  }
+
+  it("rejects building on a prior ranking whose own upstream vote changed", async () => {
+    const context = await seedSequentialRounds(db);
+    await attachStaleVoteDependency(context.activityId, context.semiRoundId);
+
+    await expect(resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "sequential-nested-resolve",
+      activityId: context.activityId,
+      roundId: context.finalRoundId,
+      scope: "judging",
+    })).rejects.toMatchObject({ code: "STALE_RESOLUTION_INPUT" });
+  });
+
+  it("rejects finalizing when a prior ranking's own upstream vote changed", async () => {
+    const context = await seedSequentialRounds(db);
+    const ranking = await resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "sequential-nested-final-resolve",
+      activityId: context.activityId,
+      roundId: context.finalRoundId,
+      scope: "judging",
+    });
+    await attachStaleVoteDependency(context.activityId, context.semiRoundId);
+
+    await expect(finalizeAdvancement(db, recoveryDeps(recoveryStaff), {
+      commandId: "sequential-nested-final-advance",
+      activityId: context.activityId,
+      roundId: context.finalRoundId,
+      expectedRankingRevision: ranking.body.revision,
+      scope: "judging",
+    })).rejects.toMatchObject({ code: "STALE_RESOLUTION_INPUT" });
+  });
+
+  it("rejects a weighted prior ranking that predates normalized snapshots", async () => {
+    const context = await seedSequentialRounds(db);
+    const releaseRow = await db.selectFrom("definition_release")
+      .select("capabilities")
+      .where("activity_id", "=", context.activityId)
+      .where("version", "=", 1)
+      .executeTakeFirstOrThrow();
+    const capabilities = (typeof releaseRow.capabilities === "string"
+      ? JSON.parse(releaseRow.capabilities)
+      : releaseRow.capabilities) as {
+        competition: { artifact: { rounds: { key: string; ranking?: unknown }[] } };
+      };
+    const semi = capabilities.competition.artifact.rounds.find((round) => round.key === "semi");
+    if (semi === undefined) throw new Error("Missing semi round definition.");
+    semi.ranking = [{ source: "own", weight: 0.5 }, { source: "vote", weight: 0.5 }];
+    await db.updateTable("definition_release")
+      .set({ capabilities: JSON.stringify(capabilities) })
+      .where("activity_id", "=", context.activityId)
+      .where("version", "=", 1)
+      .execute();
+    const prior = await getCurrentRankingSnapshot(db, context.semiRoundId, "formal");
+    if (prior === null) throw new Error("Missing semi ranking snapshot.");
+    await db.updateTable("ranking_snapshot")
+      .set({ dependencies: JSON.stringify([]) })
+      .where("id", "=", prior.id)
+      .execute();
+
+    await expect(resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "sequential-legacy-weighted",
+      activityId: context.activityId,
+      roundId: context.finalRoundId,
+      scope: "judging",
+    })).rejects.toMatchObject({ code: "STALE_RESOLUTION_INPUT" });
+  });
+
   it("rejects a prior round from another definition release", async () => {
     const context = await seedSequentialRounds(db);
     await db.updateTable("competition_round")
@@ -393,6 +482,21 @@ describe.skipIf(!connectionString)("resolution commands on PostgreSQL", () => {
       expectedRankingRevision: ranking.body.revision,
       scope: "judging",
     })).rejects.toMatchObject({ code: "STALE_RESOLUTION_INPUT" });
+
+    const reranked = await resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "sequential-final-rerank",
+      activityId: context.activityId,
+      roundId: context.finalRoundId,
+      scope: "judging",
+    });
+    const recovered = await finalizeAdvancement(db, recoveryDeps(recoveryStaff), {
+      commandId: "sequential-final-advance-recovered",
+      activityId: context.activityId,
+      roundId: context.finalRoundId,
+      expectedRankingRevision: reranked.body.revision,
+      scope: "judging",
+    });
+    expect(recovered.body.status).toBe("auto");
   });
 
   it("holds a podium candidate when a required round is missing", () => {

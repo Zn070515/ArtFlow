@@ -338,6 +338,7 @@ export function createPublishingContractAdapter(
         placements,
         sourceRoundIds: [roundId],
         sourceScoreVersions: [{ roundId, sourceScoreVersion: 1 }],
+        sourceRankings: [],
         revision: 3,
       });
     },
