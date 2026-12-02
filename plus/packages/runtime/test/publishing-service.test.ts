@@ -5,6 +5,7 @@ import {
   closeDb,
   createDb,
   insertPodiumCandidate,
+  insertRankingSnapshot,
   insertRelease,
   insertSession,
   migrate,
@@ -96,6 +97,53 @@ async function seedActivity(
     scoring_method: "average",
     advance_count: 0,
   }).execute();
+  const upstreamRoundId = `upstream-${activityId}`;
+  await db.insertInto("competition_round").values({
+    id: upstreamRoundId,
+    activity_id: activityId,
+    round_key: "semi",
+    release_version: 1,
+    state: "locked",
+    revision: 1,
+    score_version: 1,
+    minimum_judges: 1,
+    judge_count: 1,
+    completion_mode: "full_matrix",
+    scoring_method: "average",
+    advance_count: 0,
+  }).execute();
+  await insertRankingSnapshot(db, {
+    id: `ranking-upstream-${activityId}`,
+    activityId,
+    roundId: upstreamRoundId,
+    mode: "formal",
+    sourceScoreVersion: 1,
+    inputFingerprint: "upstream-fp",
+    status: "ready",
+    rows: [],
+    tieGroups: [],
+    dependencies: [],
+    revision: 1,
+  });
+  await insertRankingSnapshot(db, {
+    id: `ranking-final-${activityId}`,
+    activityId,
+    roundId,
+    mode: "formal",
+    sourceScoreVersion: 1,
+    inputFingerprint: "final-fp",
+    status: "ready",
+    rows: [],
+    tieGroups: [],
+    dependencies: [{
+      kind: "round",
+      roundId: upstreamRoundId,
+      revision: 1,
+      scoreVersion: 1,
+      inputFingerprint: "upstream-fp",
+    }],
+    revision: 1,
+  });
   await insertRelease(db, {
     activityId,
     version: 1,
@@ -157,6 +205,24 @@ describe.skipIf(!connectionString)("publishing service", () => {
     await closeDb(db);
     await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
     await admin.end();
+  });
+
+  it("refuses to confirm after an upstream round changed", async () => {
+    const activityId = await seedActivity();
+    await db.updateTable("competition_round")
+      .set({ score_version: 2 })
+      .where("id", "=", `upstream-${activityId}`)
+      .execute();
+
+    await expect(confirmStageResult(db, deps(staff), {
+      commandId: "m7-confirm-upstream",
+      activityId,
+      stageKey: "final_podium",
+      scope: "publishing",
+      expectedSourceRevision: 3,
+      expectedInputFingerprint: "fp-1",
+      awards: [{ award: "冠军", contestantId: "singer-a" }],
+    })).rejects.toMatchObject({ code: "STALE_RESOLUTION_INPUT" });
   });
 
   it("confirms the latest podium candidate and exposes the staff state", async () => {

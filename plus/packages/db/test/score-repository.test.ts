@@ -170,6 +170,7 @@ describe.skipIf(!connectionString)("score persistence on PostgreSQL", () => {
       status: "ready" as const,
       rows: [],
       tieGroups: [],
+      dependencies: [],
       revision: 1,
     };
     await insertRankingSnapshot(db, { ...base, id: "ranking-formal", mode: "formal" });
@@ -188,6 +189,7 @@ describe.skipIf(!connectionString)("score persistence on PostgreSQL", () => {
       status: "ready" as const,
       rows: [],
       tieGroups: [],
+      dependencies: [],
     };
     await insertRankingSnapshot(db, {
       ...base, id: "ranking-fp-old", inputFingerprint: "fp-old", revision: 1,

@@ -9,6 +9,7 @@ import type {
 import {
   getActiveResultRelease,
   getActivity,
+  getCurrentRankingSnapshot,
   getLatestPodiumCandidate,
   getRelease,
   getResultPublicationForUpdate,
@@ -43,6 +44,7 @@ import { executeCommand, type CommandOutcome } from "./command.js";
 import { runtimeActor, type RuntimeDeps } from "./deps.js";
 import { appendEngineEvent } from "./events.js";
 import { idFromCommand } from "./hash.js";
+import { rankingDependenciesCurrent } from "./resolution-service.js";
 import { requireSourceFingerprint } from "./result-consumption.js";
 import { voteResultData } from "./result-candidate-service.js";
 import {
@@ -120,6 +122,24 @@ export async function confirmStageResult(
         "SOURCE_RELEASE_MISMATCH",
         "The podium candidate was produced by a different definition release.",
       );
+    }
+    for (const round of sourceRounds) {
+      if (round === undefined) continue;
+      const expected = candidate.sourceScoreVersions
+        .find((item) => item.roundId === round.id)?.sourceScoreVersion;
+      const ranking = await getCurrentRankingSnapshot(trx, round.id, session.mode);
+      if (
+        expected === undefined ||
+        expected !== round.scoreVersion ||
+        ranking === null ||
+        ranking.sourceScoreVersion !== round.scoreVersion ||
+        !(await rankingDependenciesCurrent(trx, ranking, session.mode))
+      ) {
+        throw new DomainError(
+          "STALE_RESOLUTION_INPUT",
+          "A source round or its upstream input changed after the podium candidate was produced; recompute the candidate.",
+        );
+      }
     }
     const source: StoredResultSource = {
       kind: "podium_candidate",

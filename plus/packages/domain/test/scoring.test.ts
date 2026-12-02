@@ -5,7 +5,7 @@ import {
   applyTieDecision,
   computeRanking,
   normalizeScoreSubmission,
-  weightedScoreTotal,
+  weightedPercentageTotal,
 } from "../src/index.js";
 
 const rubric = {
@@ -89,11 +89,11 @@ it("keeps other unresolved tie groups on hold after one tie decision", () => {
   expect(decided.rows.map((item) => item.contestantId)).toEqual(["b", "a", "c", "d"]);
 });
 
-it("combines round weights and an audience-vote share into one total", () => {
-  expect(weightedScoreTotal([
-    { value: "88.50", weight: 0.6 },
-    { value: "92.00", weight: 0.3 },
-    { value: "70.00", weight: 0.1 },
+it("normalizes each weighted input to its own scale before combining", () => {
+  expect(weightedPercentageTotal([
+    { value: "88.50", weight: 0.6, maximum: "100" },
+    { value: "276.00", weight: 0.3, maximum: "300" },
+    { value: "70.00", weight: 0.1, maximum: "100" },
   ])).toBe("87.70");
 });
 

@@ -1,7 +1,7 @@
 import { PUBLISHING_COMMAND_SCOPES } from "@artflow-plus/domain";
 import { randomUUID } from "node:crypto";
 
-import { closeDb, createDb, insertPodiumCandidate, insertRelease, insertSession, migrate } from "@artflow-plus/db";
+import { closeDb, createDb, insertPodiumCandidate, insertRankingSnapshot, insertRelease, insertSession, migrate } from "@artflow-plus/db";
 import type { Database } from "@artflow-plus/db";
 import type { ActorContext, ExecutionSession } from "@artflow-plus/domain";
 import type { RuntimeDeps } from "@artflow-plus/runtime";
@@ -70,6 +70,19 @@ async function seed(activityId: string, publicCode: string): Promise<void> {
     scoring_method: "average",
     advance_count: 0,
   }).execute();
+  await insertRankingSnapshot(db, {
+    id: `ranking-${activityId}`,
+    activityId,
+    roundId: `round-${activityId}`,
+    mode: "formal",
+    sourceScoreVersion: 1,
+    inputFingerprint: "ranking-fp",
+    status: "ready",
+    rows: [],
+    tieGroups: [],
+    dependencies: [],
+    revision: 1,
+  });
   await insertRelease(db, {
     activityId,
     version: 1,

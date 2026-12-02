@@ -156,6 +156,10 @@ export function compileCompetitionDefinition(
   const incoming = new Map<string, number>();
   const outgoing = new Map<string, string[]>();
   for (const node of payload.nodes) {
+    if (node === null || typeof node !== "object" || Array.isArray(node)) {
+      issues.push(issue("NODE_INVALID", "A node must be an object.", "nodes"));
+      continue;
+    }
     if (!node.key.trim()) {
       issues.push(issue("EMPTY_KEY", "A node key cannot be empty.", "nodes"));
       continue;
@@ -198,6 +202,7 @@ export function compileCompetitionDefinition(
 
   let outputCount = 0;
   for (const node of payload.nodes) {
+    if (node === null || typeof node !== "object" || Array.isArray(node)) continue;
     if (!keys.has(node.key)) continue;
     if (node.type === "output") outputCount += 1;
     if (node.type !== "roster" && (incoming.get(node.key) ?? 0) === 0) {
@@ -209,7 +214,9 @@ export function compileCompetitionDefinition(
   }
 
   const roundNodes = new Set(
-    payload.nodes.filter((node) => node.type === "round").map((node) => node.key),
+    payload.nodes
+      .filter((node) => node !== null && typeof node === "object" && !Array.isArray(node) && node.type === "round")
+      .map((node) => node.key),
   );
   const configuredRounds = payload.rounds ?? [];
   const roundKeys = new Set<string>();
@@ -226,7 +233,12 @@ export function compileCompetitionDefinition(
     "ranking",
   ]);
   const COMPONENT_FIELDS = new Set(["source", "roundKey", "weight"]);
+  const weightedRankingRounds: string[] = [];
   for (const round of configuredRounds) {
+    if (round === null || typeof round !== "object" || Array.isArray(round)) {
+      issues.push(issue("ROUND_INVALID", "A round must be an object.", "rounds"));
+      continue;
+    }
     for (const field of Object.keys(round)) {
       if (!ROUND_FIELDS.has(field)) {
         issues.push(issue("UNKNOWN_ROUND_FIELD", `Round ${round.key} has an unknown field: ${field}.`, round.key));
@@ -273,6 +285,10 @@ export function compileCompetitionDefinition(
         let ownCount = 0;
         let voteCount = 0;
         for (const component of round.ranking) {
+          if (component === null || typeof component !== "object" || Array.isArray(component)) {
+            issues.push(issue("RANKING_COMPONENT_INVALID", `Round ${round.key} has a malformed ranking component.`, round.key));
+            continue;
+          }
           for (const field of Object.keys(component)) {
             if (!COMPONENT_FIELDS.has(field)) {
               issues.push(issue("UNKNOWN_COMPONENT_FIELD", `Round ${round.key} has an unknown ranking field: ${field}.`, round.key));
@@ -311,6 +327,10 @@ export function compileCompetitionDefinition(
         }
       }
     }
+    const roundComponents = roundRankingComponents(round);
+    if (!(roundComponents.length === 1 && roundComponents[0]?.source === "own" && roundComponents[0].weight === 1)) {
+      weightedRankingRounds.push(round.key);
+    }
     earlierRoundKeys.add(round.key);
   }
 
@@ -320,6 +340,10 @@ export function compileCompetitionDefinition(
   }
   const criterionKeys = new Set<string>();
   for (const criterion of rubric.criteria ?? []) {
+    if (criterion === null || typeof criterion !== "object" || Array.isArray(criterion)) {
+      issues.push(issue("CRITERION_INVALID", "A rubric criterion must be an object.", "rubric.criteria"));
+      continue;
+    }
     if (!criterion.key.trim()) {
       issues.push(issue("EMPTY_CRITERION_KEY", "A criterion key cannot be empty.", "rubric.criteria"));
       continue;
@@ -337,6 +361,23 @@ export function compileCompetitionDefinition(
     }
     if (criterion.minimum !== undefined && (!Number.isFinite(criterion.minimum) || criterion.minimum < 0 || criterion.minimum > criterion.maximum)) {
       issues.push(issue("CRITERION_MINIMUM_INVALID", `Criterion ${criterion.key} has an invalid minimum.`, criterion.key));
+    }
+  }
+  if (weightedRankingRounds.length > 0) {
+    const maximum = (rubric.criteria ?? []).reduce<number>((sum, criterion) => {
+      if (criterion === null || typeof criterion !== "object") return sum;
+      return Number.isFinite(criterion.weight) && Number.isFinite(criterion.maximum)
+        ? sum + criterion.weight * criterion.maximum
+        : sum;
+    }, 0);
+    if (!(maximum > 0)) {
+      for (const roundKey of weightedRankingRounds) {
+        issues.push(issue(
+          "RUBRIC_MAXIMUM_REQUIRED",
+          `Round ${roundKey} has a weighted ranking but the rubric has no positive maximum.`,
+          roundKey,
+        ));
+      }
     }
   }
   const tiePolicy = payload.tiePolicy ?? "review";

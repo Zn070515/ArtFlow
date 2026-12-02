@@ -1,7 +1,13 @@
+import { randomUUID } from "node:crypto";
+
 import {
   closeDb,
   createDb,
   getCurrentRankingSnapshot,
+  insertBallot,
+  insertVoteOptions,
+  insertVoteRecords,
+  insertVoteSession,
   migrate,
 } from "@artflow-plus/db";
 import type { Database } from "@artflow-plus/db";
@@ -20,6 +26,7 @@ import {
   recoveryDeps,
   recoveryStaff,
   seedLockedRound,
+  seedSequentialRounds,
 } from "./helpers/recovery-fixture.js";
 
 const connectionString = process.env.ARTFLOW_PLUS_DATABASE_URL;
@@ -200,6 +207,100 @@ describe.skipIf(!connectionString)("resolution commands on PostgreSQL", () => {
     })).rejects.toMatchObject({ code: "VOTE_SESSION_REQUIRED" });
   });
 
+  it("normalizes judge points and vote share before weighting", async () => {
+    const context = await seedLockedRound(db, "formal", {
+      ranking: [{ source: "own", weight: 0.5 }, { source: "vote", weight: 0.5 }],
+      rubricMaximum: 300,
+    });
+    const voteSessionId = `vote-${randomUUID()}`;
+    await insertVoteSession(db, {
+      id: voteSessionId,
+      activityId: context.activityId,
+      definitionVersion: 1,
+      mode: "formal",
+      purpose: "score_component",
+      selectionType: "single",
+      maxSelections: 1,
+      identityPolicy: "anonymous",
+      scoringRule: { kind: "ballot_share_percent", scale: 100, decimals: 2 },
+      status: "closed",
+      revision: 1,
+    });
+    const optionIds = ["singer-a", "singer-b", "singer-c"].map((candidateId, index) => ({
+      id: `option-${voteSessionId}-${candidateId}`,
+      activityId: context.activityId,
+      sessionId: voteSessionId,
+      candidateId,
+      ordinal: index + 1,
+    }));
+    await insertVoteOptions(db, optionIds);
+    const counts = [["singer-a", 3], ["singer-b", 2], ["singer-c", 5]] as const;
+    let ballotIndex = 0;
+    for (const [candidateId, count] of counts) {
+      const option = optionIds.find((item) => item.candidateId === candidateId);
+      if (option === undefined) throw new Error(`Missing vote option for ${candidateId}.`);
+      for (let index = 0; index < count; index += 1) {
+        const ballotId = `ballot-${voteSessionId}-${ballotIndex++}`;
+        await insertBallot(db, {
+          id: ballotId,
+          activityId: context.activityId,
+          sessionId: voteSessionId,
+          identityType: "anonymous",
+          submittedAt: "2026-10-19T18:00:00Z",
+        });
+        await insertVoteRecords(db, [{
+          id: `record-${ballotId}`,
+          activity_id: context.activityId,
+          session_id: voteSessionId,
+          ballot_id: ballotId,
+          option_id: option.id,
+        }]);
+      }
+    }
+
+    const ranking = await resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "weighted-normalize-resolve",
+      activityId: context.activityId,
+      roundId: context.roundId,
+      scope: "judging",
+      voteSessionId,
+    });
+
+    expect(ranking.body.rows).toEqual([
+      { contestantId: "singer-c", total: "38.33", judgeCount: 1 },
+      { contestantId: "singer-a", total: "30.00", judgeCount: 1 },
+      { contestantId: "singer-b", total: "25.00", judgeCount: 1 },
+    ]);
+  });
+
+  it("rejects a vote session opened by another definition release", async () => {
+    const context = await seedLockedRound(db, "formal", {
+      ranking: [{ source: "own", weight: 0.9 }, { source: "vote", weight: 0.1 }],
+    });
+    const voteSessionId = `vote-${randomUUID()}`;
+    await db.insertInto("vote_session").values({
+      id: voteSessionId,
+      activity_id: context.activityId,
+      definition_version: 2,
+      mode: "formal",
+      purpose: "score_component",
+      selection_type: "single",
+      max_selections: 1,
+      identity_policy: "anonymous",
+      scoring_rule: JSON.stringify({ kind: "ballot_share_percent", scale: 100, decimals: 2 }),
+      status: "closed",
+      revision: 1,
+    }).execute();
+
+    await expect(resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "vote-wrong-release",
+      activityId: context.activityId,
+      roundId: context.roundId,
+      scope: "judging",
+      voteSessionId,
+    })).rejects.toMatchObject({ code: "SOURCE_RELEASE_MISMATCH" });
+  });
+
   it("records a manual advancement choice and requires the explicit list", async () => {
     const context = await seedLockedRound(db, "formal", { advanceMode: "manual" });
     const ranking = await resolveRound(db, recoveryDeps(recoveryStaff), {
@@ -238,6 +339,60 @@ describe.skipIf(!connectionString)("resolution commands on PostgreSQL", () => {
       { contestantId: "singer-b", advanced: false },
       { contestantId: "singer-c", advanced: false },
     ]);
+  });
+
+  it("rejects a prior round from another definition release", async () => {
+    const context = await seedSequentialRounds(db);
+    await db.updateTable("competition_round")
+      .set({ release_version: 2 })
+      .where("id", "=", context.semiRoundId)
+      .execute();
+
+    await expect(resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "sequential-wrong-release",
+      activityId: context.activityId,
+      roundId: context.finalRoundId,
+      scope: "judging",
+    })).rejects.toMatchObject({ code: "SOURCE_RELEASE_MISMATCH" });
+  });
+
+  it("refuses to advance on a ranking whose upstream round changed", async () => {
+    const context = await seedSequentialRounds(db);
+    const ranking = await resolveRound(db, recoveryDeps(recoveryStaff), {
+      commandId: "sequential-final-resolve",
+      activityId: context.activityId,
+      roundId: context.finalRoundId,
+      scope: "judging",
+    });
+    const prior = await getCurrentRankingSnapshot(db, context.semiRoundId, "formal");
+    expect(prior).not.toBeNull();
+    if (prior === null) return;
+    const nextVersion = prior.sourceScoreVersion + 1;
+    await db.updateTable("competition_round")
+      .set({ score_version: nextVersion })
+      .where("id", "=", context.semiRoundId)
+      .execute();
+    await db.insertInto("ranking_snapshot").values({
+      id: `rerank-${randomUUID()}`,
+      activity_id: context.activityId,
+      round_id: context.semiRoundId,
+      mode: "formal",
+      source_score_version: nextVersion,
+      input_fingerprint: "upstream-recalculated",
+      status: "ready",
+      rows: JSON.stringify(prior.rows),
+      tie_groups: JSON.stringify(prior.tieGroups),
+      dependencies: JSON.stringify(prior.dependencies),
+      revision: prior.revision + 1,
+    }).execute();
+
+    await expect(finalizeAdvancement(db, recoveryDeps(recoveryStaff), {
+      commandId: "sequential-final-advance",
+      activityId: context.activityId,
+      roundId: context.finalRoundId,
+      expectedRankingRevision: ranking.body.revision,
+      scope: "judging",
+    })).rejects.toMatchObject({ code: "STALE_RESOLUTION_INPUT" });
   });
 
   it("holds a podium candidate when a required round is missing", () => {

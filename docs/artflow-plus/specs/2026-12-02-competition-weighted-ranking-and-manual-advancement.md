@@ -40,10 +40,13 @@ interface CompetitionRankingComponent {
 ```
 
 - `own`：当前回合的评委总分（保留 `average` / `drop_high_low`）。
-- `round`：引用一个更早回合的当前排名快照总分；要求该快照为 `ready`、`sourceScoreVersion` 与该回合当前 `scoreVersion` 一致。
-- `vote`：在生成排名时选择一场已关闭、同模式、`purpose = score_component` 的投票场次，取其百分比得分。
+- `round`：引用一个更早回合的当前排名快照总分；要求该快照为 `ready`、`sourceScoreVersion` 与该回合当前 `scoreVersion` 一致，且该回合与本回合属于同一个 Definition Release。
+- `vote`：在生成排名时选择一场已关闭、同模式、`purpose = score_component` 的投票场次，取其百分比得分；该投票场次必须由与本回合相同的 Definition Release 打开。
+- **统一量纲**：每个组件先换算成「自身满分的百分比」，再加权。`own` 与未加权的 `round` 用 rubric 满分（`Σ weight × maximum`）归一；已加权的 `round` 本身已是 0–100；`vote` 用 `scoringRule.scale` 归一。最终总分固定为 0–100，权重才表示真实占比。rubric 满分不是 100 时不再直接与投票百分比相加。
 - 每个回合必须恰好有一个 `own` 组件；最多一个 `vote` 组件。
 - 未知字段直接编译失败（此前 `weight` 会被静默保留但不生效）。
+- **上游依赖失效**：排名快照记录它消费的 `round` / `vote` 依赖（回合快照 fingerprint 与 scoreVersion、投票场次与有效票数）。`finalizeAdvancement`、`recordTieDecision`、`recomputePodiumCandidate`、`confirmStageResult` 在消费前重新校验这些依赖；上游重算、评分更正或票据吊销导致有效票数变化时返回 `STALE_RESOLUTION_INPUT`（Podium 生成记为 `upstream-changed` HOLD），必须重新生成排名与候选。
+- 畸形输入（`rounds`、`nodes`、`ranking` 数组中的 `null`）返回 `CompileIssue`，不再抛 `TypeError` 导致 HTTP 500。
 
 ### 晋级
 
@@ -63,9 +66,9 @@ interface CompetitionRankingComponent {
 - **受影响的消费者与读模型**：Live 回合配置与排名面板、异常处理面板、Ops 投票结果预览、发布状态、公开赛果；Consumer Graph 由 `graph:check` 复核，无新增路由或事件类型。
 - **生命周期边界与模式隔离**：排名只能由锁定回合生成；前序快照、投票场次必须与当前 `mode` 一致；`finalizeAdvancement` 仍要求 `formal`；手动名单在排名 revision 变化后失效。
 - **适配器**：沿用现有 `competition` 契约适配器与真实 PostgreSQL；恢复夹具新增 `advanceMode`、`ranking` 选项，不新增 mock。
-- **故障与恢复路径**：投票场次缺失/未关闭/非计分用途/无有效票、前序回合未排名/有平局/分数已变、手动名单包含未知选手，分别返回可定位的 DomainError；修正评分后重新生成排名即可恢复。
-- **为什么现有测试不够**：旧测试只覆盖单回合平均分与自动晋级，无法证明加权、投票并入、手动名单和阶段来源门禁；新增 `weightedScoreTotal` 单元测试、domain 编译测试、resolution 集成测试与投票发布夹具的 `source: "vote"`。
-- **反臃肿决定（anti-bloat）**：扩展现有 `competition` 契约与编辑器，不新增能力或第二套评分系统；只新增一个迁移和一个纯函数。
+- **故障与恢复路径**：投票场次缺失/未关闭/非计分用途/无有效票/来自其他 Release、前序回合未排名/有平局/分数已变/来自其他 Release、手动名单包含未知选手，分别返回可定位的 DomainError；修正评分或上游重算后重新生成排名即可恢复。
+- **为什么现有测试不够**：旧测试只覆盖单回合平均分与自动晋级，无法证明加权、投票并入、手动名单和阶段来源门禁；新增 `weightedPercentageTotal` 单元测试、domain 编译测试、resolution 集成测试、双回合上游失效测试与投票发布夹具的 `source: "vote"`。
+- **反臃肿决定（anti-bloat）**：扩展现有 `competition` 契约与编辑器，不新增能力或第二套评分系统；只新增一个迁移、一个评分依赖列和两个纯函数。
 - **聚焦门禁**：`pnpm run check`、domain/runtime/web 测试、`schema:check`、`graph:check`、`uv run pytest tests/gates -q`。
 
 ## 验收
