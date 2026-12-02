@@ -12,7 +12,7 @@ import {
 import type { Database } from "@artflow-plus/db";
 import type { ActorContext } from "@artflow-plus/domain";
 import { Client } from "pg";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { saveActivityCover, sweepCoverOrphans } from "../src/index.js";
@@ -121,5 +121,55 @@ describe.skipIf(!connectionString)("activity cover storage", () => {
     await expect(storage.stat(secondKey ?? "")).resolves.toMatchObject({ size: 12 });
     expect(await db.selectFrom("activity_cover_orphan").selectAll()
       .where("activity_id", "=", activityId).execute()).toHaveLength(0);
+  });
+
+  it("removes the new object when the command fails after the upload", async () => {
+    const activityId = `act-${randomUUID()}`;
+    await db.insertInto("activity").values({
+      id: activityId,
+      public_code: activityId,
+      title: "封面回滚测试活动",
+      status: "active",
+      revision: 1,
+      enabled_capabilities: JSON.stringify([]),
+      active_definition_version: 1,
+    }).execute();
+    const storage = createLocalMaterialStorage({ root });
+    const written: string[] = [];
+    const recording = {
+      ...storage,
+      putFile: (key: string, sourcePath: string) => {
+        written.push(key);
+        return storage.putFile(key, sourcePath);
+      },
+    };
+    await sql`
+      create or replace function fail_audit_entry() returns trigger
+      language plpgsql as $$
+      begin
+        raise exception 'audit down';
+      end;
+      $$
+    `.execute(db);
+    await sql`
+      create trigger fail_audit_entry before insert on audit_entry
+      for each row execute function fail_audit_entry()
+    `.execute(db);
+    try {
+      await expect(saveActivityCover(db, deps(recording), {
+        commandId: "cover-fail-after-upload",
+        activityId,
+        contentType: "image/png",
+        tempPath: await pngFile("fail.png"),
+        byteLength: 12,
+      })).rejects.toThrow(/audit down/);
+    } finally {
+      await sql`drop trigger if exists fail_audit_entry on audit_entry`.execute(db);
+      await sql`drop function if exists fail_audit_entry()`.execute(db);
+    }
+
+    expect(written).toHaveLength(1);
+    await expect(storage.stat(written[0] ?? "")).rejects.toBeTruthy();
+    expect(await findActivityCover(db, activityId)).toBeNull();
   });
 });

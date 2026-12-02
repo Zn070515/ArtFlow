@@ -427,6 +427,27 @@ describe.skipIf(!connectionString)("schedule service", () => {
     expect(first.body.version).toBe(1);
   });
 
+  it("does not expose raw registration answers before a schedule is released", async () => {
+    const activityId = await seed();
+    await db.insertInto("registration").values({
+      id: `reg-${randomUUID()}`,
+      activity_id: activityId,
+      participant_id: "participant-private",
+      questionnaire_version: "v1",
+      questionnaire_hash: "hash",
+      status: "approved",
+      answers: JSON.stringify({ name: "林晓", song: "后来", description: "内部备注" }),
+      revision: 1,
+      review_note: "",
+      reviewed_by: "staff",
+      created_at: new Date(),
+      updated_at: new Date(),
+    }).execute();
+    const activity = await db.selectFrom("activity").select("public_code")
+      .where("id", "=", activityId).executeTakeFirstOrThrow();
+    expect((await getPublicProgram(db, activity.public_code))?.entries).toEqual([]);
+  });
+
   it("never exposes a rehearsal schedule release", async () => {
     const activityId = await seed();
     await upsertScheduleEntry(db, deps, {

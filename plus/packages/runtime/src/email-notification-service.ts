@@ -159,8 +159,10 @@ export async function enqueueEmailNotifications(
   const state = await getNotificationCursorState(db, CHANNEL);
   if (state === null) {
     // First enable: start at the head so historical events are not emailed.
+    // Persist even a zero head; otherwise an empty outbox leaves no cursor,
+    // and the next pass treats the first real event as history.
     const head = await getOutboxHead(db);
-    if (head > 0) await advanceNotificationCursor(db, CHANNEL, head);
+    await advanceNotificationCursor(db, CHANNEL, head);
     return { enqueued: 0 };
   }
   const cursor = state.lastOutboxId;

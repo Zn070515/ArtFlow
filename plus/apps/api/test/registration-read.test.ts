@@ -269,7 +269,7 @@ describe.skipIf(!connectionString)("registration read endpoints", () => {
     expect(forbiddenRoster.statusCode).toBe(403);
   });
 
-  it("serves an approved program and exports registrations as CSV", async () => {
+  it("does not expose approved registrations as a public program and exports them as CSV", async () => {
     await insertRegistration(db, {
       id: "reg-approved",
       activityId,
@@ -287,7 +287,7 @@ describe.skipIf(!connectionString)("registration read endpoints", () => {
     expect(program.statusCode).toBe(200);
     expect(program.json()).toMatchObject({
       activity: { publicCode: "READ-1", title: "2026 院十佳" },
-      entries: [{ name: "林晓雨", song: "夜空中最亮的星" }],
+      entries: [],
     });
 
     const exported = await staffApp.inject({
