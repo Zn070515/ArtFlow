@@ -14,6 +14,7 @@ import {
   listPendingPartitions,
   markPublished,
   migrate,
+  outboxAppendKey,
   readEventsSince,
   recordFailure,
   retryEvent,
@@ -175,7 +176,7 @@ describe.skipIf(!connectionString)("outbox repository", () => {
     const second = await append(activity, "EngineNote");
 
     await db.transaction().execute(async (trx) => {
-      expect(await tryLockPartition(trx, `${activity}:null`)).toBe(true);
+      expect(await tryLockPartition(trx, `${activity}:engine`)).toBe(true);
       const claimed = await claimPendingEventsForPartition(trx, activity, null, 1);
       expect(claimed.map((event) => event.sequence)).toEqual([first]);
 
@@ -183,7 +184,7 @@ describe.skipIf(!connectionString)("outbox repository", () => {
         // The partition lock is what serializes relays; a relay that cannot
         // take it never claims. Skip-locked is the second line of defence and
         // must never hand out the row the first relay still holds.
-        expect(await tryLockPartition(other, `${activity}:null`)).toBe(false);
+        expect(await tryLockPartition(other, `${activity}:engine`)).toBe(false);
         return claimPendingEventsForPartition(other, activity, null, 10);
       });
       expect(competing.map((event) => event.sequence)).toEqual([second]);
@@ -197,10 +198,10 @@ describe.skipIf(!connectionString)("outbox repository", () => {
     }
   });
 
-  it("serializes appends with the relay's projection partition lock", async () => {
+  it("serializes appends per activity across modes", async () => {
     const activity = `act-${randomUUID()}`;
     await seedActivity(activity);
-    const event = (type: string) => ({
+    const event = (type: string, mode?: "test" | "rehearsal" | "formal") => ({
       eventId: `${type}-${randomUUID()}`,
       type,
       occurredAt: new Date().toISOString(),
@@ -209,17 +210,20 @@ describe.skipIf(!connectionString)("outbox repository", () => {
       aggregateId: activity,
       capability: "engine",
       revision: 1,
+      ...(mode === undefined ? {} : { mode }),
       payload: { type },
     });
     let first = 0;
     await db.transaction().execute(async (holder) => {
-      first = await appendEvent(holder, event("First"));
+      first = await appendEvent(holder, event("First", "formal"));
+      // The activity feed and realtime head merge modes, so a test-mode
+      // append must wait for the formal append, not just its own partition.
       const locked = await otherDb.transaction().execute((contender) =>
-        tryLockPartition(contender, `${activity}:engine`));
+        tryLockPartition(contender, outboxAppendKey(activity)));
       expect(locked).toBe(false);
     });
     const second = await db.transaction().execute((trx) =>
-      appendEvent(trx, event("Second")));
+      appendEvent(trx, event("Second", "test")));
     expect(second).toBeGreaterThan(first);
   });
 

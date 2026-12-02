@@ -147,6 +147,19 @@ def test_worker_sweeps_every_storage_kind() -> None:
     )
 
 
+def test_outbox_appends_serialize_per_activity() -> None:
+    text = read(DB / "outbox.ts")
+    append = function_span(text, "export async function appendEvent")
+    assert "outboxAppendKey(" in append, (
+        "appends must take the activity-level lock; the activity feed and realtime "
+        "head merge every mode"
+    )
+    assert "outboxPartitionKey(" not in append, (
+        "a per-mode append lock lets another mode commit a later id first"
+    )
+    assert "export function outboxAppendKey(" in text
+
+
 def test_every_cursor_advance_is_monotonic() -> None:
     for path in source_files(DB):
         text = read(path)
