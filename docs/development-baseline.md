@@ -166,6 +166,10 @@ cursors are monotonic and reconciled; storage GC locks the rows/keys it deletes;
 authorization precedes a write-ahead mutation; session-creating routes check the login
 origin; login/disable TOTP paths consume a step; the session lookup returns the raw
 token; readiness uses the migration registry; and the E2E API knows the web origin.
+The same file checks realtime revalidation (session + subscriptions), that no migration
+rewrites a session token in place or drops the raw column outside a contract file,
+that cover/archive keep their intent when deletion cannot be confirmed, that material
+staging order uses a DB sequence, and that the backup barrier is documented as opt-in.
 Security CodeQL exceptions are `codeql[rule]` comments at the code (with a narrow
 rule/file fallback), and the gate rejects line-number allowlists because they break on
 the next unrelated edit.
