@@ -20,9 +20,9 @@
 
 ## 决策
 
-1. **公开节目单只来自正式发布**：没有 Schedule Release 时返回空节目单，
-   不再读取原始报名；最新 release 被撤销仍返回 `null`（fail closed）。
-   内部主持预览需要独立的授权读，不复用公开读。
+1. **公开节目单只来自正式发布**：没有 Schedule Release 时返回 `null`
+   （公开路由 404，页面显示“节目单未发布”），不再读取原始报名；最新 release
+   被撤销同样 `null`（fail closed）。内部主持预览需要独立的授权读，不复用公开读。
 2. **通知游标**：首次启用即使 head 为 0 也持久化 cursor；写入使用
    `greatest(existing, new)`，双副本不会把游标推回。
 3. **封面补偿**：`saveActivityCover` 在 `executeCommand` 外层捕获失败；若

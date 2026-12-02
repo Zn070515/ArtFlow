@@ -3,6 +3,7 @@ import {
   getActivityForUpdate,
   findReleaseByQuestionnaireHash,
   activateMaterialContent,
+  getCurrentMaterialForUpdate,
   getMaterial,
   getMaterialByIdForUpdate,
   getMaterialForUpdate,
@@ -204,6 +205,7 @@ export async function uploadMaterial(
       const { questionnaire, materials } = await releasedMaterialRules(trx, activity, registration.questionnaireHash);
       const slot = fileSlotFor(questionnaire, input.questionKey);
       validateMaterial(slot, materials, input);
+      const now = deps.now();
       const material: StoredMaterial = {
         id: idFromCommand("mat", input.commandId),
         activityId: input.activityId,
@@ -223,6 +225,8 @@ export async function uploadMaterial(
         // previous current material stays authoritative if the upload fails.
         current: false,
         contentReady: false,
+        createdAt: now,
+        updatedAt: now,
       };
       await insertMaterial(trx, material);
       await appendEngineEvent(trx, deps, {
@@ -316,6 +320,23 @@ export async function attachMaterialContent(
           !staff
         ) {
           throw new DomainError("FORBIDDEN", "The actor cannot store content for this material.");
+        }
+        // A late attach for an older staging row must not overwrite a newer
+        // upload that already became current (for example a slow 600 MiB PUT
+        // finishing after a quick replacement).
+        const current = await getCurrentMaterialForUpdate(
+          trx,
+          material.registrationId,
+          material.questionKey,
+        );
+        if (
+          current !== null &&
+          current.id !== material.id &&
+          current.createdAt !== undefined &&
+          material.createdAt !== undefined &&
+          current.createdAt > material.createdAt
+        ) {
+          throw new DomainError("STALE_REVISION", "A newer upload superseded this material.");
         }
         if (input.byteLength !== material.byteLength) {
           throw new DomainError("MATERIAL_NOT_ALLOWED", "The uploaded content does not match the registered size.");

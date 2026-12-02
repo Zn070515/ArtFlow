@@ -169,15 +169,20 @@ export async function advanceReconciledThrough(
   throughAt: string,
   throughId: number,
 ): Promise<void> {
-  await db
-    .updateTable("notification_cursor")
-    .set({
-      reconciled_through: new Date(throughAt),
-      reconciled_outbox_id: throughId,
-      updated_at: new Date(),
-    })
-    .where("channel", "=", channel)
-    .execute();
+  // Two worker replicas can finish sweeps out of order. Only move forward, so
+  // a slower sweep cannot make the backstop re-scan an older window.
+  await sql`
+    update notification_cursor
+       set reconciled_through = ${throughAt}::timestamptz,
+           reconciled_outbox_id = ${throughId},
+           updated_at = now()
+     where channel = ${channel}
+       and (
+         reconciled_through is null
+         or reconciled_through < ${throughAt}::timestamptz
+         or (reconciled_through = ${throughAt}::timestamptz and reconciled_outbox_id < ${throughId})
+       )
+  `.execute(db);
 }
 
 export interface NewNotificationDelivery {
