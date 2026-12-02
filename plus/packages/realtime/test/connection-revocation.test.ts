@@ -98,6 +98,29 @@ describe("realtime revocation", () => {
     await hub.stop();
   });
 
+  it("closes the socket, without rejecting, when revalidation hits a database fault", async () => {
+    const socket = new FakeSocket();
+    const hub = new RealtimeHub({ pollIntervalMs: 60_000, logger });
+    const connection = new RealtimeConnection(
+      socket as unknown as WebSocket,
+      { actorId: "actor-1", roles: [], permissions: ["voting.manage"] },
+      new Map([["voting", votingTopic({ seq: 1 })]]),
+      hub,
+      logger,
+      "peer-3",
+      1_000,
+      async () => {
+        throw new Error("database unavailable");
+      },
+    );
+    connection.start();
+
+    await expect(connection.refreshActor()).resolves.toBe(false);
+
+    expect(socket.closed?.code).toBe(CLOSE_CODES.internal);
+    await hub.stop();
+  });
+
   it("closes the socket when the original session is revoked", async () => {
     const socket = new FakeSocket();
     const hub = new RealtimeHub({ pollIntervalMs: 60_000, logger });

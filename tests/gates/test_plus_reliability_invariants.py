@@ -353,6 +353,34 @@ def test_backup_barrier_docs_match_the_opt_in_script() -> None:
     )
 
 
+def test_command_replay_rechecks_authorization() -> None:
+    offenders: list[str] = []
+    for path in source_files(RUNTIME):
+        text = read(path)
+        for match in re.finditer(r"executeCommand\(", text):
+            start = text.rfind("export async function", 0, match.start())
+            if start < 0:
+                continue
+            end = text.find("\nexport ", match.start())
+            call = text[match.start():end if end >= 0 else len(text)]
+            before = text[start:match.start()]
+            guarded_in_handler = any(
+                token in call
+                for token in ("requirePermission(", "requireAny(", "requireActor(")
+            )
+            guarded_before_replay = any(
+                token in before
+                for token in ("requirePermission(", "requireAny(", "requireActor(", "authorize:")
+            )
+            if guarded_in_handler and not guarded_before_replay:
+                name = re.search(r"export async function (\w+)", text[start:])
+                offenders.append(f"{path.name}:{name.group(1) if name else '?'}")
+    assert not offenders, (
+        "a receipt replay returns before the handler runs; re-check the current "
+        f"permission before executeCommand: {offenders}"
+    )
+
+
 def test_storage_compensation_keeps_intent_on_delete_failure() -> None:
     for name in ("cover-service.ts", "archive-service.ts"):
         text = read(RUNTIME / name)

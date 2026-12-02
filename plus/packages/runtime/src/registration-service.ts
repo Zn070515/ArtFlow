@@ -387,6 +387,9 @@ export async function reviewRegistration(
   input: ReviewRegistrationInput,
 ): Promise<CommandOutcome<StoredRegistration>> {
   const actor = runtimeActor(deps);
+  // Receipt replay returns the stored response before the handler runs, so the
+  // permission must be re-checked outside the handler as well.
+  requirePermission(actor, "registration.review");
   return executeCommand(
     db,
     {
@@ -444,6 +447,7 @@ export async function finalizeRoster(
   input: FinalizeRosterInput,
 ): Promise<CommandOutcome<StoredRoster>> {
   const actor = runtimeActor(deps);
+  requirePermission(actor, "registration.roster.finalize");
   return executeCommand(
     db,
     {
@@ -514,6 +518,7 @@ export async function reopenRoster(
   const actor = runtimeActor(deps);
   const reason = input.reason.trim();
   if (!reason) throw new DomainError("INVALID_INPUT", "A reason is required to reopen the roster.");
+  requirePermission(actor, "registration.roster.finalize");
   return executeCommand(
     db,
     {

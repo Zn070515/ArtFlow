@@ -10,6 +10,7 @@ import {
   getLiveState,
   listPendingPartitions,
   markPublished,
+  outboxPartitionKey,
   readExecutionHistory,
   readEventsSince,
   recordFailure,
@@ -54,9 +55,6 @@ function executionMode(event: RuntimeEvent): ExecutionMode | null {
   return event.mode ?? null;
 }
 
-function partitionKey(activityId: string | null, mode: string | null): string {
-  return `${activityId ?? "legacy"}:${mode ?? "engine"}`;
-}
 
 async function applyToProjection(
   trx: Transaction<Database>,
@@ -130,7 +128,7 @@ export async function relayOutboxOnce(
       if (
         !(await tryLockPartition(
           trx,
-          partitionKey(partition.activityId, partition.mode),
+          outboxPartitionKey(partition.activityId, partition.mode),
         ))
       ) {
         lockedPartitions += 1;
@@ -247,7 +245,7 @@ export async function rebuildVotingLiveProjection(
   mode: ExecutionMode,
 ): Promise<RebuildVotingLiveResult> {
   return db.transaction().execute(async (trx) => {
-    if (!(await tryLockPartition(trx, partitionKey(activityId, mode)))) {
+    if (!(await tryLockPartition(trx, outboxPartitionKey(activityId, mode)))) {
       throw new Error(`Voting live projection ${activityId}/${sessionId} is being updated by the relay; retry the rebuild.`);
     }
     await deleteLiveState(trx, activityId, "vote_session", sessionId);
@@ -293,7 +291,7 @@ export async function rebuildExecutionProjection(
     // partition. Rebuilding without it could force-write a snapshot that a
     // concurrent relay pass has already superseded, dropping an event that is
     // already marked published and will never be applied again.
-    if (!(await tryLockPartition(trx, partitionKey(activityId, mode)))) {
+    if (!(await tryLockPartition(trx, outboxPartitionKey(activityId, mode)))) {
       throw new Error(
         `Projection ${activityId}/${mode} is being updated by the relay; retry the rebuild.`,
       );

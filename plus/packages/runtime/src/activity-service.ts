@@ -134,6 +134,7 @@ export async function duplicateActivity(
   const activityId = idFromCommand("act", input.commandId);
   const publicCode = publicCodeFromCommand(input.commandId);
 
+  requirePermission(runtimeActor(deps), "studio.manage");
   return executeCommand(
     db,
     {
@@ -248,6 +249,7 @@ export async function closeActivity(
   deps: RuntimeDeps,
   input: CloseActivityInput,
 ): Promise<CommandOutcome<Activity>> {
+  requirePermission(runtimeActor(deps), "studio.manage");
   return executeCommand(
     db,
     {
@@ -292,6 +294,7 @@ export async function renameActivity(
   deps: RuntimeDeps,
   input: RenameActivityInput,
 ): Promise<CommandOutcome<Activity>> {
+  requirePermission(runtimeActor(deps), "studio.manage");
   return executeCommand(
     db,
     {

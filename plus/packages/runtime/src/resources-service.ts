@@ -136,6 +136,7 @@ export async function createResourceBooking(
   const window = normalizeWindow(input.startsAt, input.endsAt);
   const title = normalizeTitle(input.title);
   const note = normalizeNote(input.note);
+  requirePermission(actor, "resources.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -192,6 +193,7 @@ export async function updateResourceBooking(
   input: UpdateBookingInput,
 ): Promise<CommandOutcome<StoredResourceBooking>> {
   const actor = runtimeActor(deps);
+  requirePermission(actor, "resources.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -250,6 +252,7 @@ export async function confirmResourceBookingCommand(
   input: { readonly commandId: string; readonly activityId: string; readonly bookingId: string; readonly expectedRevision: number },
 ): Promise<CommandOutcome<StoredResourceBooking>> {
   const actor = runtimeActor(deps);
+  requirePermission(actor, "resources.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -300,6 +303,7 @@ export async function cancelResourceBookingCommand(
   const actor = runtimeActor(deps);
   const reason = input.reason.trim();
   if (reason === "") throw new DomainError("INVALID_INPUT", "A cancellation reason is required.");
+  requirePermission(actor, "resources.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,

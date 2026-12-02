@@ -133,6 +133,7 @@ export async function updateActivityPublicProfile(
   input: UpdatePublicProfileInput,
 ): Promise<CommandOutcome<StoredActivityPublicProfile>> {
   const actor = runtimeActor(deps);
+  requirePermission(actor, "studio.manage");
   return executeCommand(
     db,
     {

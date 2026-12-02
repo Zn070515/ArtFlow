@@ -128,6 +128,7 @@ export async function archiveActivity(
   let written: StoredArchiveFile | null = null;
   let intentId: string | null = null;
   try {
+    requirePermission(actor, "archive.manage");
     const outcome = await executeCommand(db, {
       commandId: input.commandId,
       activityId: input.activityId,
@@ -332,6 +333,7 @@ export async function unarchiveActivity(
   const actor = runtimeActor(deps);
   const note = input.note.trim();
   if (!note) throw new DomainError("INVALID_INPUT", "An unarchive note is required.");
+  requirePermission(actor, "archive.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,

@@ -179,6 +179,15 @@ Security CodeQL exceptions are `codeql[rule]` comments at the code (with a narro
 rule/file fallback), and the gate rejects line-number allowlists because they break on
 the next unrelated edit.
 
+Cross-module runtime semantics are declared in
+`docs/artflow-plus/seam-contracts.json` and checked by
+`tests/gates/test_plus_seam_contracts.py`: every seam names its producer, consumer,
+invariant, covered entry points, and at least one executable test whose evidence
+string is still present. New realtime namespaces and worker consumers must be
+declared. The gate proves the declaration is complete; the referenced tests prove the
+behavior (outbox partition-ordering, command replay after a permission downgrade,
+realtime database-fault isolation).
+
 ## Local PostgreSQL
 
 The dev container is disposable; it stores only local development data:

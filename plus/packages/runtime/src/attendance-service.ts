@@ -152,6 +152,7 @@ export async function createAttendancePoint(
   const eventDeps = withActor(deps, actor);
   const subjectTypes = [...new Set(input.subjectTypes.map(requireSubjectType))];
   if (subjectTypes.length === 0) throw new DomainError("INVALID_INPUT", "At least one subject type is required.");
+  requirePermission(actor, "attendance.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -219,6 +220,7 @@ export async function updateAttendancePointCommand(
   const eventDeps = withActor(deps, actor);
   const subjectTypes = [...new Set(input.subjectTypes.map(requireSubjectType))];
   if (subjectTypes.length === 0) throw new DomainError("INVALID_INPUT", "At least one subject type is required.");
+  requirePermission(actor, "attendance.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -287,6 +289,7 @@ export async function addAttendanceStaff(
 ): Promise<CommandOutcome<StoredAttendanceStaff>> {
   const actor = input.actor;
   const eventDeps = withActor(deps, actor);
+  requirePermission(actor, "attendance.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -344,6 +347,7 @@ export async function updateAttendanceStaffCommand(
 ): Promise<CommandOutcome<StoredAttendanceStaff>> {
   const actor = input.actor;
   const eventDeps = withActor(deps, actor);
+  requirePermission(actor, "attendance.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -435,6 +439,7 @@ export async function checkIn(
   const note = normalizeNote(input.note);
   const subjectType = requireSubjectType(input.subjectType);
   const checkinSource = normalizeCheckinSource(input.source, input.sourceReference);
+  requirePermission(actor, "attendance.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,
@@ -541,6 +546,7 @@ export async function undoCheckIn(
   const eventDeps = withActor(deps, actor);
   const note = normalizeNote(input.note);
   const subjectType = requireSubjectType(input.subjectType);
+  requirePermission(actor, "attendance.manage");
   return executeCommand(db, {
     commandId: input.commandId,
     activityId: input.activityId,

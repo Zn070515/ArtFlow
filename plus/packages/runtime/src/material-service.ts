@@ -426,6 +426,7 @@ export async function reviewMaterial(
   input: ReviewMaterialInput,
 ): Promise<CommandOutcome<StoredMaterial>> {
   const actor = runtimeActor(deps);
+  requirePermission(actor, "materials.review");
   return executeCommand(
     db,
     {

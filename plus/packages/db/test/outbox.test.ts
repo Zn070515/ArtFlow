@@ -197,6 +197,32 @@ describe.skipIf(!connectionString)("outbox repository", () => {
     }
   });
 
+  it("serializes appends with the relay's projection partition lock", async () => {
+    const activity = `act-${randomUUID()}`;
+    await seedActivity(activity);
+    const event = (type: string) => ({
+      eventId: `${type}-${randomUUID()}`,
+      type,
+      occurredAt: new Date().toISOString(),
+      activityId: activity,
+      aggregateType: "activity",
+      aggregateId: activity,
+      capability: "engine",
+      revision: 1,
+      payload: { type },
+    });
+    let first = 0;
+    await db.transaction().execute(async (holder) => {
+      first = await appendEvent(holder, event("First"));
+      const locked = await otherDb.transaction().execute((contender) =>
+        tryLockPartition(contender, `${activity}:engine`));
+      expect(locked).toBe(false);
+    });
+    const second = await db.transaction().execute((trx) =>
+      appendEvent(trx, event("Second")));
+    expect(second).toBeGreaterThan(first);
+  });
+
   it("retries a dead letter and dead-letters after the retry budget", async () => {
     const activity = `act-${randomUUID()}`;
     await seedActivity(activity);
