@@ -18,10 +18,12 @@
 
 ## 决策
 
-1. **提交顺序**：`appendEvent` 在插入前取与投影 Relay 相同的
-   `activity:mode` advisory transaction lock。同一分区的 append 串行化，
-   id 顺序等于提交顺序；Relay 按 id 应用、实时 head 单调、按 id 的增量读取
-   不再跳过迟提交事件。全局邮件流仍使用 settle window + reconcile。
+1. **提交顺序**：`appendEvent` 在插入前取 **activity 级** advisory transaction
+   lock（不是 `activity:mode`）。活动级事件流和实时 head 合并所有 mode；若只按
+   mode 加锁，不同 mode 的事务仍可能以不同于 id 的顺序提交，使活动级游标跳过
+   迟提交事件。activity 级锁使同一活动的 id 顺序等于提交顺序；Relay 仍按
+   `(activity, mode)` 逐个分区、按 id 应用。全局邮件流跨活动，保留 settle
+   window + reconcile。
 2. **重放授权**：所有在 Handler 内检查权限的命令，在 `executeCommand` 之前
    再执行一次同样的当前权限检查。Receipt 命中时先过这个检查，再返回缓存
    响应；首次执行时重复检查是无害的。门禁
@@ -41,8 +43,8 @@
 
 ## 后果
 
-- 同一活动/模式的命令在 append 处串行，换取了游标与实时 head 的提交安全；
-  这是有意的吞吐换正确性。
+- 同一活动所有 mode 的命令在 append 处串行，换取了活动级游标与实时 head 的
+  提交安全；这是有意的吞吐换正确性。
 - 新命令若只在 Handler 内检查权限，会直接让结构门禁失败。
 - 新的实时 namespace 或 worker 消费者必须更新 seam 清单并给出测试证据，
   否则 Gates 失败。
@@ -54,5 +56,5 @@
 - db：106 项（含 Outbox 分区锁串行化）；runtime：298 项（含重放撤权、
   封面补偿失败保留 intent）。
 - realtime：22 项（含数据库故障关闭、权限移除、Session 撤销）。
-- `tests/gates`：57 项；`ruff`；`schema:check`；golden；`check_docs`；
+- `tests/gates`：58 项；`ruff`；`schema:check`；golden；`check_docs`；
   `graph:check`。

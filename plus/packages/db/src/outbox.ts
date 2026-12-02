@@ -45,9 +45,18 @@ function toRuntimeEvent(row: Selectable<OutboxRow>): RuntimeEvent {
   };
 }
 
-/** The projection partition key; the relay and appendEvent must agree. */
+/** The projection partition key used by the relay (one mode at a time). */
 export function outboxPartitionKey(activityId: string | null, mode: string | null): string {
   return `${activityId ?? "legacy"}:${mode ?? "engine"}`;
+}
+
+/**
+ * Appends serialize per activity, not per mode. Activity-level readers and the
+ * realtime head merge every mode, so a per-mode lock would still let a later
+ * id from another mode commit (and be read) before an earlier id.
+ */
+export function outboxAppendKey(activityId: string): string {
+  return `outbox:${activityId}`;
 }
 
 /** Appends an event in the same transaction as the fact it describes. */
@@ -56,12 +65,12 @@ export async function appendEvent(
   event: AppendEventInput,
 ): Promise<number> {
   // Postgres sequence allocation is not commit order. Serialize appends per
-  // projection partition so a transaction that gets id N commits before one
-  // that gets N+1; the relay then applies ids in commit order and the
-  // activity/realtime heads cannot skip a late-committing lower id. The lock
-  // is transaction-scoped and released at commit/rollback.
-  const partitionKey = outboxPartitionKey(event.activityId, event.mode ?? null);
-  await sql`select pg_advisory_xact_lock(hashtext(${partitionKey}))`.execute(trx);
+  // activity so a transaction that gets id N commits before one that gets N+1;
+  // the activity-level event feed and realtime head merge all modes, so a
+  // per-mode key would not protect that merged order. The relay still applies
+  // one (activity, mode) partition at a time in id order. The lock is
+  // transaction-scoped and released at commit/rollback.
+  await sql`select pg_advisory_xact_lock(hashtext(${outboxAppendKey(event.activityId)}))`.execute(trx);
   const row = await trx
     .insertInto("outbox")
     .values({
