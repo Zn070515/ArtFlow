@@ -76,6 +76,9 @@ export default defineConfig({
         ARTFLOW_PLUS_DATABASE_URL: databaseUrl,
         ARTFLOW_PLUS_DB_SCHEMA: "artflow_e2e",
         ARTFLOW_PLUS_INLINE_RELAY: "1",
+        // The browser Origin is the Vite origin; the API runs on another
+        // port, so the login same-origin guard needs the configured app URL.
+        ARTFLOW_PLUS_APP_BASE_URL: webUrl,
         // The suite logs in as the same organizer from 127.0.0.1; the default
         // per-IP budget would rate-limit the last specs in a fast local run.
         ARTFLOW_PLUS_AUTH_PUBLIC_LIMIT: "200",

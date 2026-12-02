@@ -1,0 +1,198 @@
+"""Gate for the reliability invariants distilled from the 2026-12 review rounds.
+
+These are not business rules. They are the cross-cutting properties whose
+absence produced the recent defects:
+
+- an external object write has a compensation or write-ahead intent/GC;
+- public reads never fall back to mutable registration tables;
+- notification cursors only move forward and are backed by a reconcile sweep;
+- storage GC locks the rows/keys it deletes;
+- authorization happens before a write-ahead mutation;
+- every session-creating path checks the login Origin;
+- every TOTP verifier that establishes a session or removes MFA consumes a step;
+- the session lookup returns the caller's raw token (the digest is storage only);
+- readiness is derived from the migration registry, not a hand-kept list.
+
+Every check is text-based and intentionally narrow; a new abstraction should
+extend this file rather than silently bypass it.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNTIME = ROOT / "plus" / "packages" / "runtime" / "src"
+DB = ROOT / "plus" / "packages" / "db" / "src"
+AUTH_ROUTE = ROOT / "plus" / "apps" / "api" / "src" / "routes" / "auth.ts"
+PLAYWRIGHT = ROOT / "plus" / "apps" / "web" / "playwright.config.ts"
+SECURITY = ROOT / ".github" / "workflows" / "security.yml"
+
+WRITE_SINK = re.compile(r"(?:storage|materialStorage|archiveStorage)\.(?:put|putFile)\(")
+COMPENSATION = ("storage.remove(", "insertCoverOrphan(", "insertArchiveOrphan(")
+ROUTE_CALL = re.compile(r"app\.(?:post|get|put|patch|delete)\(")
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def function_span(text: str, marker: str) -> str:
+    """Return text from `marker` to the next top-level export.
+
+    TypeScript return types may contain braces, so a brace-balancing parser is
+    more fragile than bounding the span at the next export declaration.
+    """
+    start = text.find(marker)
+    if start < 0:
+        return ""
+    end = text.find("\nexport ", start + len(marker))
+    return text[start:end if end >= 0 else len(text)]
+
+
+def test_external_object_writes_have_a_compensation_path() -> None:
+    failures: list[str] = []
+    for path in sorted(RUNTIME.glob("*.ts")):
+        text = read(path)
+        if WRITE_SINK.search(text) and not any(marker in text for marker in COMPENSATION):
+            failures.append(path.name)
+    assert not failures, (
+        "an external object write needs a compensation or write-ahead intent/GC "
+        f"in the same service: {failures}"
+    )
+
+
+def test_public_program_has_no_raw_registration_fallback() -> None:
+    text = read(RUNTIME / "registration-read-service.ts")
+    body = function_span(text, "export async function getPublicProgram")
+    assert body, "getPublicProgram not found"
+    assert "listRegistrations" not in body, (
+        "the public program must only read a formal Schedule Release; "
+        "do not fall back to approved registration answers"
+    )
+    event_service = read(RUNTIME / "public-event-service.ts")
+    assert "profile.participantsVisible" in event_service
+    assert "getPublicParticipants" in event_service, (
+        "the participant directory must stay gated by participantsVisible"
+    )
+
+
+def test_notification_cursors_are_monotonic_and_reconciled() -> None:
+    repository = read(DB / "notification-repository.ts")
+    forward = function_span(repository, "export async function advanceNotificationCursor")
+    assert "greatest(" in forward, (
+        "the forward cursor must use greatest(...) so a slower replica cannot move it back"
+    )
+    reconcile = function_span(repository, "export async function advanceReconciledThrough")
+    assert "reconciled_through <" in reconcile or "greatest(" in reconcile, (
+        "the reconcile cursor must be conditional/monotonic"
+    )
+    service = read(RUNTIME / "email-notification-service.ts")
+    enqueue = function_span(service, "export async function enqueueEmailNotifications")
+    assert "reconcileEmailNotifications(" in enqueue, (
+        "enqueue must run the reorder backstop, not only the id cursor"
+    )
+    assert "readOutboxForReconcile(" in service
+
+
+def test_storage_gc_locks_rows_and_keys() -> None:
+    material_repository = read(DB / "material-repository.ts")
+    staging = function_span(
+        material_repository,
+        "export async function listStaleMaterialStagingForUpdate",
+    )
+    assert ".forUpdate()" in staging and ".skipLocked()" in staging, (
+        "material staging GC must lock rows and skip rows an attach is using"
+    )
+    archive = read(RUNTIME / "archive-service.ts")
+    sweep = function_span(archive, "export async function sweepArchiveOrphans")
+    assert "pg_advisory_xact_lock" in sweep, (
+        "archive GC must share the key lock with the archive command"
+    )
+    assert archive.count("pg_advisory_xact_lock") >= 2, (
+        "the archive command and its GC must both take the key advisory lock"
+    )
+
+
+def test_authorization_precedes_write_ahead_intent() -> None:
+    cover = read(RUNTIME / "cover-service.ts")
+    cover_body = function_span(cover, "export async function saveActivityCover")
+    assert "requirePermission(" in cover_body
+    assert cover_body.find("requirePermission(") < cover_body.find("insertCoverOrphan("), (
+        "the cover write-ahead intent must not run before authorization"
+    )
+    archive = read(RUNTIME / "archive-service.ts")
+    archive_body = function_span(archive, "export async function archiveActivity")
+    assert "requirePermission(" in archive_body
+    assert archive_body.find("requirePermission(") < archive_body.find("insertArchiveOrphan("), (
+        "the archive write-ahead intent must not run before authorization"
+    )
+
+
+def test_totp_verifiers_consume_a_step() -> None:
+    auth = read(RUNTIME / "auth-service.ts")
+    for function in ("authenticateLocalAccount", "completeMfaLogin", "disableMfa"):
+        body = function_span(auth, f"export async function {function}")
+        assert body, f"{function} not found"
+        assert "verifyTotpStep(" in body and "consumeMfaStep(" in body, (
+            f"{function} must verify and consume the TOTP step to prevent replay"
+        )
+
+
+def test_session_creating_routes_check_origin() -> None:
+    text = read(AUTH_ROUTE)
+    matches = list(ROUTE_CALL.finditer(text))
+    assert matches
+    offenders: list[str] = []
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        block = text[match.start():end]
+        if "setSessionCookies(" in block and "requireSameOrigin(request)" not in block:
+            offenders.append(text[match.start():match.start() + 80].splitlines()[0])
+    assert not offenders, (
+        "every route that sets a session cookie must check the login Origin: "
+        f"{offenders}"
+    )
+
+
+def test_session_lookup_returns_the_raw_token() -> None:
+    repository = read(DB / "auth-repository.ts")
+    body = function_span(repository, "export async function getLocalSessionWithAccount")
+    assert "token: row.token" not in body, (
+        "the digest is for lookup only; sliding renewal and CSRF need the raw token"
+    )
+    assert re.search(r"\btoken,\s*\n", body), (
+        "getLocalSessionWithAccount must return the caller's raw token"
+    )
+
+
+def test_readiness_uses_the_migration_registry() -> None:
+    readiness = read(DB / "readiness.ts")
+    assert "MIGRATION_NAMES" in readiness, (
+        "readiness must require every migration shipped by this binary"
+    )
+    assert "REQUIRED_MIGRATIONS" not in readiness, (
+        "a hand-kept migration list drifts from the registry"
+    )
+
+
+def test_e2e_api_knows_the_web_origin() -> None:
+    config = read(PLAYWRIGHT)
+    assert "ARTFLOW_PLUS_APP_BASE_URL: webUrl" in config, (
+        "the E2E API must know the Vite origin, or the login same-origin guard "
+        "rejects every browser login"
+    )
+
+
+def test_codeql_exceptions_are_not_bound_to_line_numbers() -> None:
+    text = read(SECURITY)
+    assert "inline_suppression(" in text, (
+        "CodeQL exceptions should be anchored to code comments, not line numbers"
+    )
+    assert "allowed_files" in text
+    line_bound = re.search(r'"js/[^"]+:[^"]+:\d+"', text)
+    assert line_bound is None, (
+        "a line-number CodeQL exception breaks on the next unrelated edit; "
+        "use a codeql[rule] comment or a rule/file entry"
+    )

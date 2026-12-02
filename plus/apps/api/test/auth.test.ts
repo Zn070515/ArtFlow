@@ -158,6 +158,32 @@ describe.skipIf(!connectionString)("cookie auth and CSRF", () => {
     expect(after.statusCode).toBe(401);
   });
 
+  it("slides a session expiry when it enters the renewal window", async () => {
+    const loggedIn = await login("auth-staff", "staff-password");
+    const cookies = setCookies(loggedIn);
+    const token = cookieValue(cookies, "artflow_session");
+    const digest = sessionTokenDigest(token);
+    await db.updateTable("local_session")
+      .set({ expires_at: new Date(Date.now() + 60 * 60 * 1000) })
+      .where("token", "=", digest)
+      .execute();
+
+    const me = await app.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { cookie: cookies },
+    });
+    expect(me.statusCode).toBe(200);
+
+    const row = await db.selectFrom("local_session")
+      .select("expires_at")
+      .where("token", "=", digest)
+      .executeTakeFirstOrThrow();
+    expect(Date.parse(String(row.expires_at))).toBeGreaterThan(
+      Date.now() + 7 * 60 * 60 * 1000,
+    );
+  });
+
   it("rejects a cross-origin login attempt", async () => {
     const response = await app.inject({
       method: "POST",

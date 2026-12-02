@@ -37,6 +37,7 @@ function credentialSecret(): string {
 
 export function sealValue(payload: Record<string, unknown>): string {
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  // codeql[js/insufficient-password-hash] HMAC seals opaque values; passwords use scrypt.
   const signature = createHmac("sha256", credentialSecret()).update(body).digest("base64url");
   return `${body}.${signature}`;
 }
