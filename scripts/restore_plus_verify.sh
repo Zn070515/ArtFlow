@@ -438,7 +438,7 @@ wait_for_restore_worker() {
             die 'isolated Plus worker stopped before becoming ready'
         fi
         if [[ "$state" == 'running' ]] && \
-            docker logs "$restore_worker_container" 2>/dev/null | grep -Fq 'ArtFlow-Plus worker started.'; then
+            docker logs "$restore_worker_container" 2>/dev/null | grep -Fq 'worker.started'; then
             return 0
         fi
         sleep 1
@@ -497,6 +497,8 @@ wait_for_restore_api
 
 restore_web_container() {
     docker run --rm --network "$restore_network" --name "$restore_web_container" -d \
+        -e ARTFLOW_NGINX_RESOLVER=127.0.0.11 \
+        -e ARTFLOW_NGINX_API_HOST=plus-api:3000 \
         "$manifest_web_image_id" >/dev/null
 }
 
