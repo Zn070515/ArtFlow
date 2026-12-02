@@ -150,13 +150,22 @@ export async function saveActivityCover(
     // The cover bytes are written before the transaction commits. If the
     // receipt/audit write or the commit fails, the row rolls back but the
     // object does not; remove it unless the committed row already points at it.
+    // Keep the intent whenever that cannot be proven, so the GC retries
+    // instead of losing the only record of the object.
+    let keepIntent = false;
     if (writtenKey !== null) {
       const current = await findActivityCover(db, input.activityId).catch(() => undefined);
-      if (current !== undefined && current?.storageKey !== writtenKey) {
-        await storage.remove(writtenKey).catch(() => undefined);
+      if (current === undefined) {
+        keepIntent = true;
+      } else if (current?.storageKey !== writtenKey) {
+        try {
+          await storage.remove(writtenKey);
+        } catch {
+          keepIntent = true;
+        }
       }
     }
-    await deleteCoverOrphan(db, intentId).catch(() => undefined);
+    if (!keepIntent) await deleteCoverOrphan(db, intentId).catch(() => undefined);
     throw error;
   }
 }

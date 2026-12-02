@@ -44,7 +44,7 @@ export class RealtimeConnection implements RealtimePeer {
     private readonly logger: RealtimeLogger,
     id: string,
     heartbeatTimeoutMs: number = HEARTBEAT.serverPongTimeoutMs,
-    private readonly revalidate?: (actorId: string) => Promise<RealtimeActor | null>,
+    private readonly revalidate?: (actor: RealtimeActor) => Promise<RealtimeActor | null>,
   ) {
     this.id = id;
     this.heartbeatTimeoutMs = heartbeatTimeoutMs;
@@ -110,13 +110,24 @@ export class RealtimeConnection implements RealtimePeer {
    */
   async refreshActor(): Promise<boolean> {
     if (this.revalidate === undefined) return true;
-    const next = await this.revalidate(this.actor.actorId);
+    const next = await this.revalidate(this.actor);
     if (this.closed) return false;
     if (next === null) {
       this.close(CLOSE_CODES.unauthenticated, "session revoked");
       return false;
     }
     this.actor = next;
+    // A live socket proves who connected once, not that every existing
+    // subscription is still authorized after a role/permission change.
+    for (const [topic, subscription] of [...this.subscriptions]) {
+      const allowed = await subscription.definition.authorize(this.actor, subscription.target);
+      if (this.closed) return false;
+      if (!allowed) {
+        this.subscriptions.delete(topic);
+        this.hub.removeTopic(this.id, topic);
+        this.error(undefined, "FORBIDDEN", "subscription revoked");
+      }
+    }
     return true;
   }
 

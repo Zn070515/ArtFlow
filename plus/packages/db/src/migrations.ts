@@ -52,6 +52,7 @@ import { migration as m0048_session_token_digest } from "./migrations/0048_sessi
 import { migration as m0049_mfa_last_step } from "./migrations/0049_mfa_last_step.js";
 import { migration as m0050_archive_orphan } from "./migrations/0050_archive_orphan.js";
 import { migration as m0051_audit_indexes } from "./migrations/0051_audit_indexes.js";
+import { migration as m0052_material_upload_sequence } from "./migrations/0052_material_upload_sequence.js";
 
 import type { Database } from "./types.js";
 
@@ -107,6 +108,7 @@ const migrations: Record<string, Migration> = {
   "0049_mfa_last_step": m0049_mfa_last_step,
   "0050_archive_orphan": m0050_archive_orphan,
   "0051_audit_indexes": m0051_audit_indexes,
+  "0052_material_upload_sequence": m0052_material_upload_sequence,
 };
 
 /** Every migration this binary knows about, in application order. */

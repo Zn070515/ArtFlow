@@ -18,7 +18,7 @@ import {
 import type { Database } from "@artflow-plus/db";
 import { DomainError } from "@artflow-plus/domain";
 import type { ActorContext, ExecutionSession } from "@artflow-plus/domain";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -405,6 +405,14 @@ describe.skipIf(!connectionString)("registration commands on PostgreSQL", () => 
       contentType: "audio/mpeg",
       byteLength: 100,
     });
+
+    // Millisecond timestamps can tie; the guard must use the upload sequence.
+    await sql`
+      update material
+         set created_at = ${new Date("2026-10-19T09:59:59.000Z")}
+       where registration_id = ${started.body.id}
+         and question_key = 'audio'
+    `.execute(db);
 
     await expect(tempBytes(audioBytes(100), (content) => attachMaterialContent(db, deps(participant), {
       commandId: "attach-late-old",

@@ -10,6 +10,11 @@ export interface RealtimeActor {
   readonly actorId: string;
   readonly roles: readonly string[];
   readonly permissions: readonly string[];
+  /**
+   * Server-side only: the original bearer/cookie token, used to revalidate the
+   * session and not to authorize topics. Never serialized to the client.
+   */
+  readonly sessionToken?: string;
 }
 
 export interface RealtimeTarget {

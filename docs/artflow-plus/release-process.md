@@ -13,6 +13,21 @@ builds the four digest-pinned images from that exact commit.
 3. Review `docs/artflow-plus/roadmap.md` and the ADR index for the changes that
    belong to the version.
 
+## Upgrade compatibility
+
+- Migrations run when the API starts. A migration that rewrites data in place
+  breaks older pods during a `RollingUpdate` and makes rollback unsafe.
+- `0048_session_token_digest` is an **expand** step: it adds `token_digest` and
+  leaves `token`. New code looks up the digest first and falls back to the raw
+  token; old pods keep working. Do **not** run the contract step (drop `token`)
+  in the same release. After every pod runs the new image and the rollback
+  window has passed, ship the contract migration as its own release.
+- For any other non-additive migration (rename/drop/in-place rewrite), either
+  split it into expand/contract releases or pause all old pods (`Recreate`) and
+  rehearse an isolated upgrade and rollback before production.
+- Backups: the write barrier is opt-in via `ARTFLOW_BACKUP_WRITE_LOCK=1`; the
+  default relies on `pg_dump`'s MVCC snapshot plus immutable file keys.
+
 ## Tag and publish
 
 ```bash

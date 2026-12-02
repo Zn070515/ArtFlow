@@ -21,6 +21,8 @@ export interface StoredMaterial {
   readonly revision: number;
   readonly current: boolean;
   readonly contentReady?: boolean;
+  /** Monotonic DB sequence; timestamps alone can tie at millisecond precision. */
+  readonly uploadSeq?: number;
   readonly createdAt?: string;
   readonly updatedAt?: string;
 }
@@ -48,6 +50,7 @@ function material(row: Selectable<MaterialRow>): StoredMaterial {
     revision: row.revision,
     current: row.current,
     contentReady: row.content_ready,
+    uploadSeq: Number(row.upload_seq),
     createdAt: iso(row.created_at) ?? "",
     updatedAt: iso(row.updated_at) ?? "",
   };

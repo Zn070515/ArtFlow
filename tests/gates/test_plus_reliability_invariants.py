@@ -185,6 +185,54 @@ def test_e2e_api_knows_the_web_origin() -> None:
     )
 
 
+def test_realtime_revalidation_covers_sessions_and_subscriptions() -> None:
+    connection = read(ROOT / "plus" / "packages" / "realtime" / "src" / "server" / "connection.ts")
+    assert "this.revalidate(this.actor)" in connection, (
+        "revalidation must receive the session identity, not only actorId"
+    )
+    assert "subscription.definition.authorize" in connection, (
+        "existing subscriptions must be re-authorized after a role/permission change"
+    )
+    app = read(ROOT / "plus" / "apps" / "api" / "src" / "app.ts")
+    assert "resolveActorFromBearer(db, actor.sessionToken)" in app, (
+        "the realtime revalidate path must re-resolve the original session"
+    )
+    assert "isSameOrigin(request)" in app, (
+        "the WebSocket handshake must reject a cross-origin browser connection"
+    )
+
+
+def test_session_token_migration_is_rolling_compatible() -> None:
+    migration = read(DB / "migrations" / "0048_session_token_digest.ts")
+    assert "add column token_digest" in migration, (
+        "session hashing must expand with a new column"
+    )
+    assert "set token = encode" not in migration, (
+        "do not rewrite the raw token in place; old pods still query it during a rollout"
+    )
+    repository = read(DB / "auth-repository.ts")
+    assert "s.token_digest" in repository and "s.token" in repository, (
+        "lookup must prefer the digest and fall back to the raw column"
+    )
+
+
+def test_storage_compensation_keeps_intent_on_delete_failure() -> None:
+    for name in ("cover-service.ts", "archive-service.ts"):
+        text = read(RUNTIME / name)
+        assert "keepIntent" in text, (
+            f"{name} must keep the orphan intent when object deletion cannot be confirmed"
+        )
+
+
+def test_material_upload_order_uses_a_sequence() -> None:
+    service = read(RUNTIME / "material-service.ts")
+    assert "uploadSeq" in service, (
+        "late-attach ordering must not rely on millisecond timestamps alone"
+    )
+    migration = read(DB / "migrations" / "0052_material_upload_sequence.ts")
+    assert "upload_seq bigserial" in migration
+
+
 def test_codeql_exceptions_are_not_bound_to_line_numbers() -> None:
     text = read(SECURITY)
     assert "inline_suppression(" in text, (
