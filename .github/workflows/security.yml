@@ -90,7 +90,7 @@ jobs:
               "js/missing-rate-limiting:plus/apps/api/src/routes/auth.ts:262",
               "js/missing-rate-limiting:plus/apps/api/src/routes/public.ts:138",
               # The public cover route calls requirePublicRateLimit as well.
-              "js/missing-rate-limiting:plus/apps/api/src/routes/public.ts:156",
+              "js/missing-rate-limiting:plus/apps/api/src/routes/public.ts:324",
               # Anchored trim/validation regexes over bounded input.
               "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts:62",
               "js/polynomial-redos:plus/packages/runtime/src/auth-service.ts:382",

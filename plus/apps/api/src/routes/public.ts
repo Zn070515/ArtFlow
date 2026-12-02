@@ -69,24 +69,6 @@ export function registerPublicRoutes(ctx: ApiContext): void {
     },
   );
 
-  app.get(
-    "/api/public/events/:publicCode/cover",
-    { schema: { params: PublicActivityParams }, config: { access: "public" } },
-    async (request, reply) => { // codeql[js/missing-rate-limiting] requirePublicRateLimit enforces the route budget.
-      const { publicCode } = request.params as { publicCode: string };
-      await requirePublicRateLimit(request, `public-cover:${publicCode}`, 240);
-      const cover = await readPublicEventCover(db, publicDeps(), publicCode);
-      if (cover === null) {
-        return reply.status(404).send({ code: "NOT_FOUND", message: "This event has no cover." });
-      }
-      return reply
-        .type(cover.cover.contentType)
-        .header("cache-control", "public, max-age=300")
-        .header("content-length", String(cover.cover.byteLength))
-        .send(cover.stream);
-    },
-  );
-
   app.post(
     "/api/public/activities/:publicCode/feedback",
     { schema: { params: PublicActivityParams, body: FeedbackBodySchema }, config: { access: "public" } },
@@ -333,6 +315,24 @@ export function registerPublicRoutes(ctx: ApiContext): void {
         setSessionCookie(reply, "artflow_judge_session", judgeToken, outcome.body.expiresAt);
       }
       return reply.status(outcome.status).send({ ...outcome.body, sessionToken: null });
+    },
+  );
+
+  app.get(
+    "/api/public/events/:publicCode/cover",
+    { schema: { params: PublicActivityParams }, config: { access: "public" } },
+    async (request, reply) => { // codeql[js/missing-rate-limiting] requirePublicRateLimit enforces the route budget.
+      const { publicCode } = request.params as { publicCode: string };
+      await requirePublicRateLimit(request, `public-cover:${publicCode}`, 240);
+      const cover = await readPublicEventCover(db, publicDeps(), publicCode);
+      if (cover === null) {
+        return reply.status(404).send({ code: "NOT_FOUND", message: "This event has no cover." });
+      }
+      return reply
+        .type(cover.cover.contentType)
+        .header("cache-control", "public, max-age=300")
+        .header("content-length", String(cover.cover.byteLength))
+        .send(cover.stream);
     },
   );
 }
