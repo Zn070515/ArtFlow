@@ -284,11 +284,8 @@ describe.skipIf(!connectionString)("registration read endpoints", () => {
       method: "GET",
       url: "/api/public/programs/READ-1",
     });
-    expect(program.statusCode).toBe(200);
-    expect(program.json()).toMatchObject({
-      activity: { publicCode: "READ-1", title: "2026 院十佳" },
-      entries: [],
-    });
+    expect(program.statusCode).toBe(404);
+    expect(program.json()).toMatchObject({ code: "NOT_FOUND" });
 
     const exported = await staffApp.inject({
       method: "GET",

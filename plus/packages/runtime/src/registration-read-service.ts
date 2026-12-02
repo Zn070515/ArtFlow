@@ -245,7 +245,7 @@ function programAnswer(answers: Readonly<Record<string, unknown>>, keys: readonl
   return "";
 }
 
-/** Read-only program/host sheet; approved registrations only, no private material data. */
+/** Read-only program; only a formal, non-revoked Schedule Release is public. */
 export async function getPublicProgram(
   db: Kysely<Database>,
   publicCode: string,
@@ -273,11 +273,9 @@ export async function getPublicProgram(
   }
   // Nothing is public until a formal schedule release exists. Raw registration
   // answers (including staff-only notes) are not a public program, and the
-  // participant-directory toggle does not govern this read path.
-  return {
-    activity: { publicCode: activity.publicCode, title: activity.title },
-    entries: [],
-  };
+  // participant-directory toggle does not govern this read path. Returning
+  // null makes the public route 404 so every UI shows "not published".
+  return null;
 }
 
 export interface PublicParticipant {

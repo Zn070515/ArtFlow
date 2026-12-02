@@ -445,7 +445,7 @@ describe.skipIf(!connectionString)("schedule service", () => {
     }).execute();
     const activity = await db.selectFrom("activity").select("public_code")
       .where("id", "=", activityId).executeTakeFirstOrThrow();
-    expect((await getPublicProgram(db, activity.public_code))?.entries).toEqual([]);
+    expect(await getPublicProgram(db, activity.public_code)).toBeNull();
   });
 
   it("never exposes a rehearsal schedule release", async () => {
@@ -460,6 +460,6 @@ describe.skipIf(!connectionString)("schedule service", () => {
     const activity = await db.selectFrom("activity").select("public_code")
       .where("id", "=", activityId).executeTakeFirstOrThrow();
     expect(await getPublicSchedule(db, activity.public_code)).toBeNull();
-    expect((await getPublicProgram(db, activity.public_code))?.entries).toEqual([]);
+    expect(await getPublicProgram(db, activity.public_code)).toBeNull();
   });
 });

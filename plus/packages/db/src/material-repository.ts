@@ -71,8 +71,8 @@ export async function insertMaterial(db: Kysely<Database>, value: StoredMaterial
     revision: value.revision,
     current: value.current,
     content_ready: value.contentReady ?? true,
-    created_at: new Date(),
-    updated_at: new Date(),
+    created_at: value.createdAt === undefined ? new Date() : new Date(value.createdAt),
+    updated_at: value.updatedAt === undefined ? new Date() : new Date(value.updatedAt),
   }).execute();
 }
 
@@ -103,6 +103,21 @@ export async function getMaterialForUpdate(
   id: string,
 ): Promise<StoredMaterial | null> {
   const row = await trx.selectFrom("material").selectAll().where("id", "=", id).where("current", "=", true).forUpdate().executeTakeFirst();
+  return row === undefined ? null : material(row);
+}
+
+/** The current material for one slot; used to reject a late attach. */
+export async function getCurrentMaterialForUpdate(
+  trx: Kysely<Database>,
+  registrationId: string,
+  questionKey: string,
+): Promise<StoredMaterial | null> {
+  const row = await trx.selectFrom("material").selectAll()
+    .where("registration_id", "=", registrationId)
+    .where("question_key", "=", questionKey)
+    .where("current", "=", true)
+    .forUpdate()
+    .executeTakeFirst();
   return row === undefined ? null : material(row);
 }
 

@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import {
   advanceNotificationCursor,
+  advanceReconciledThrough,
   appendEvent,
   closeDb,
   createDb,
   getNotificationCursorState,
+  getNotificationReconcileState,
   getOutboxHead,
   insertLocalAccount,
   insertRegistration,
@@ -161,5 +163,14 @@ describe.skipIf(!connectionString)("email notifications first enable", () => {
     } finally {
       await holder.end();
     }
+  });
+
+  it("never moves the reconcile cursor backwards", async () => {
+    await advanceNotificationCursor(db, "email", 0);
+    await advanceReconciledThrough(db, "email", "2030-06-01T00:00:00.000Z", 10);
+    await advanceReconciledThrough(db, "email", "2030-05-01T00:00:00.000Z", 5);
+    const state = await getNotificationReconcileState(db, "email");
+    expect(state?.reconciledThrough).toBe("2030-06-01T00:00:00.000Z");
+    expect(state?.reconciledOutboxId).toBe(10);
   });
 });

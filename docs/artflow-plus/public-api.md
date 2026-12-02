@@ -19,7 +19,7 @@
 | GET | `/api/public/vote/:sessionId` | 公开投票会话（仅 formal；不返回计数） | 120/分钟 |
 | GET | `/api/public/results/:publicCode` | 正式赛果（active + confirmed + 非 stale） | 120/分钟 |
 | GET | `/api/public/schedule/:publicCode` | 公开日程快照 | 120/分钟 |
-| GET | `/api/public/programs/:publicCode` | 公开节目单快照（只读正式 Schedule Release；未发布时 `entries` 为空） | 120/分钟 |
+| GET | `/api/public/programs/:publicCode` | 公开节目单快照（只读正式 Schedule Release；未发布时 404） | 120/分钟 |
 | POST | `/api/public/activities/:publicCode/feedback` | 闭幕后反馈（`rating` 1–5、`comment` ≤1000） | 10/分钟 |
 | POST | `/api/public/tickets/lookup` | 凭入场凭证查电子票 | 30/分钟 |
 

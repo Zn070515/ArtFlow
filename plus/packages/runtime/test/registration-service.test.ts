@@ -379,6 +379,40 @@ describe.skipIf(!connectionString)("registration commands on PostgreSQL", () => 
     })).rejects.toMatchObject({ code: "MATERIAL_CONTENT_UNAVAILABLE" });
   });
 
+  it("rejects a late attach to an older staging material", async () => {
+    const activityId = await seedActivity();
+    const started = await startRegistration(db, deps(participant), {
+      commandId: "start-registration-late-attach",
+      activityId,
+      participantId: participant.actorId,
+    });
+    const older = await uploadMaterial(db, deps(participant), {
+      commandId: "upload-late-old",
+      activityId,
+      registrationId: started.body.id,
+      questionKey: "audio",
+      originalName: "old.mp3",
+      contentType: "audio/mpeg",
+      byteLength: 100,
+    });
+    await uploadWithContent(participant, {
+      commandId: "upload-late-new",
+      activityId,
+      registrationId: started.body.id,
+      questionKey: "audio",
+      originalName: "new.mp3",
+      contentType: "audio/mpeg",
+      byteLength: 100,
+    });
+
+    await expect(tempBytes(audioBytes(100), (content) => attachMaterialContent(db, deps(participant), {
+      commandId: "attach-late-old",
+      activityId,
+      materialId: older.body.id,
+      ...content,
+    }))).rejects.toMatchObject({ code: "STALE_REVISION" });
+  });
+
   it("runs draft, submit, staff review, and server-derived roster finalization", async () => {
     const activityId = await seedActivity();
     const started = await startRegistration(db, deps(participant), {
