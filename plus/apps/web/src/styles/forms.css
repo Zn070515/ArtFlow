@@ -259,3 +259,27 @@
     min-height: 44px;
   }
 }
+
+.date-time-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.date-time-field legend {
+  padding: 0;
+}
+
+.date-time-field__inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 8px;
+}
+
+@media (max-width: 520px) {
+  .date-time-field__inputs {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}

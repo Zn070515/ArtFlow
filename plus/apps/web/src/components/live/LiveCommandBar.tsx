@@ -180,7 +180,9 @@ export function LiveCommandBar({
         ))}
       </nav>
       <div className="live-command__footer">
-        <span className="live-command__detail">{phaseDetail(view)}</span>
+        {view.current === null ? null : (
+          <span className="live-command__detail">{phaseDetail(view)}</span>
+        )}
         {action === null ? null : (
           <a className="ui-button ui-button--primary ui-button--sm" href={action.href}>
             {action.label}
