@@ -20,6 +20,7 @@ export function isSameOrigin(
   } catch {
     return false;
   }
+  // codeql[js/polynomial-redos] trailing-slash strip over a configured URL.
   const configured = (env.ARTFLOW_PLUS_APP_BASE_URL ?? "").trim().replace(/\/+$/, "");
   if (configured !== "") {
     try {
