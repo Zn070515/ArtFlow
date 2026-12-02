@@ -39,6 +39,7 @@
 
 .event-hero__cover {
   width: 100%;
+  max-height: min(420px, 52vh);
   aspect-ratio: 16 / 7;
   margin-bottom: 20px;
   border: 1px solid var(--line);
