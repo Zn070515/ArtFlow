@@ -11,7 +11,9 @@ import {
   enqueueEmailNotifications,
   relayOutboxOnce,
   startRelayLoop,
+  sweepArchiveOrphans,
   sweepCoverOrphans,
+  sweepStaleMaterialStaging,
   type RelayLoopStop,
 } from "@artflow-plus/runtime";
 import { PgBoss } from "pg-boss";
@@ -187,12 +189,16 @@ export async function startWorker(config: WorkerConfig): Promise<WorkerHandle> {
         });
 
     const storage = createStorageFromEnv();
-    const stopCoverGc = startRelayLoop(
-      () => sweepCoverOrphans(db, storage.materialStorage),
+    const stopStorageGc = startRelayLoop(
+      async () => {
+        await sweepCoverOrphans(db, storage.materialStorage);
+        await sweepArchiveOrphans(db, storage.archiveStorage);
+        await sweepStaleMaterialStaging(db, storage.materialStorage);
+      },
       {
         intervalMs: 5 * 60_000,
         onError: (error) => {
-          console.error(JSON.stringify({ event: "worker.coverGcError", error: String(error) }));
+          console.error(JSON.stringify({ event: "worker.storageGcError", error: String(error) }));
         },
       },
     );
@@ -208,7 +214,7 @@ export async function startWorker(config: WorkerConfig): Promise<WorkerHandle> {
         if (stopNotifications !== null) {
           await stopRelay(stopNotifications, config.shutdownTimeoutMs);
         }
-        await stopRelay(stopCoverGc, config.shutdownTimeoutMs);
+        await stopRelay(stopStorageGc, config.shutdownTimeoutMs);
         const stopped = await drainWithTimeout(
           boss.stop({ graceful: true, timeout: Math.ceil(config.shutdownTimeoutMs / 1000) }),
           config.shutdownTimeoutMs + 1_000,

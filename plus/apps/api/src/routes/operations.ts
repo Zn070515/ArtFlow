@@ -16,7 +16,7 @@ const ProjectionModeParams = Type.Object({
 });
 
 export function registerOperationsRoutes(ctx: ApiContext): void {
-  const { app, db, requestDeps, requireOperationsReader } = ctx;
+  const { app, db, requestDeps } = ctx;
 
   app.get(
     "/api/operations/risks",
@@ -50,8 +50,7 @@ export function registerOperationsRoutes(ctx: ApiContext): void {
     { schema: { params: ActivityParams }, config: { access: "session" } },
     async (request) => {
       const { id } = request.params as { id: string };
-      await requireOperationsReader(request);
-      return getActivityFeedback(db, id);
+      return getActivityFeedback(db, await requestDeps(request), id);
     },
   );
 }

@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 
 import {
+  consumeMfaStep,
   consumePasswordResetToken,
   getLocalAccount,
   getLocalAccountByActorId,
@@ -14,7 +15,7 @@ import {
   touchLocalSession,
   updateLocalAccountPassword,
 } from "@artflow-plus/db";
-import { generateTotpSecret, otpauthUrl, verifyTotp } from "./totp.js";
+import { generateTotpSecret, otpauthUrl, verifyTotp, verifyTotpStep } from "./totp.js";
 import type { Mailer } from "./mail-service.js";
 import type { Database } from "@artflow-plus/db";
 import { DomainError } from "@artflow-plus/domain";
@@ -166,7 +167,10 @@ export async function authenticateLocalAccount(
         }),
       };
     }
-    if (account.mfaSecret === undefined || !verifyTotp(account.mfaSecret, input.mfaCode, now.getTime())) {
+    const step = account.mfaSecret === undefined
+      ? null
+      : verifyTotpStep(account.mfaSecret, input.mfaCode, now.getTime());
+    if (step === null || !(await consumeMfaStep(db, account.username, step))) {
       throw new DomainError("MFA_INVALID", "The verification code is invalid.");
     }
   }
@@ -186,7 +190,8 @@ export async function completeMfaLogin(
   if (account === null || !account.active || !account.mfaEnabled || account.mfaSecret === undefined) {
     throw new DomainError("MFA_CHALLENGE_INVALID", "The login challenge is no longer valid.");
   }
-  if (!verifyTotp(account.mfaSecret, input.code, now.getTime())) {
+  const step = verifyTotpStep(account.mfaSecret, input.code, now.getTime());
+  if (step === null || !(await consumeMfaStep(db, account.username, step))) {
     throw new DomainError("MFA_INVALID", "The verification code is invalid.");
   }
   return await issueSessionForAccount(db, account, now);

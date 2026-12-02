@@ -3,10 +3,12 @@ import {
   getActivityForUpdate,
   findReleaseByQuestionnaireHash,
   activateMaterialContent,
+  deleteMaterialRow,
   getCurrentMaterialForUpdate,
   getMaterial,
   getMaterialByIdForUpdate,
   getMaterialForUpdate,
+  listStaleMaterialStaging,
   getRegistration,
   getRegistrationForUpdate,
   getRelease,
@@ -33,6 +35,7 @@ import { executeCommand, type CommandOutcome } from "./command.js";
 import { runtimeActor, type RuntimeDeps } from "./deps.js";
 import { appendEngineEvent } from "./events.js";
 import { idFromCommand } from "./hash.js";
+import type { MaterialStorage } from "./material-storage.js";
 
 function requireActive(activity: { readonly status: string }): void {
   if (activity.status !== "active") {
@@ -506,4 +509,39 @@ export async function readMaterialForActor(
     throw new DomainError("NOT_FOUND", "Material was not found.");
   }
   return material;
+}
+
+export interface MaterialStagingSweepResult {
+  readonly removed: number;
+  readonly failed: number;
+}
+
+/**
+ * Deletes staging metadata and bytes that were never attached. A crash during
+ * a PUT leaves one such row; after the retention it is safe to remove.
+ */
+export async function sweepStaleMaterialStaging(
+  db: Kysely<Database>,
+  storage: MaterialStorage,
+  options: { readonly retentionMs?: number; readonly limit?: number; readonly now?: Date } = {},
+): Promise<MaterialStagingSweepResult> {
+  const retentionMs = Math.max(options.retentionMs ?? 7 * 24 * 60 * 60_000, 0);
+  const dueBefore = new Date((options.now ?? new Date()).getTime() - retentionMs);
+  const rows = await listStaleMaterialStaging(
+    db,
+    dueBefore,
+    Math.min(Math.max(options.limit ?? 100, 1), 500),
+  );
+  let removed = 0;
+  let failed = 0;
+  for (const row of rows) {
+    try {
+      await storage.remove(row.storageKey);
+      await deleteMaterialRow(db, row.id);
+      removed += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { removed, failed };
 }

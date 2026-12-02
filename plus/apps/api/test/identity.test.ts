@@ -159,14 +159,24 @@ describe.skipIf(!connectionString)("account identity recovery", () => {
     expect(wrong.statusCode).toBe(400);
     expect(wrong.json().code).toBe("MFA_INVALID");
 
+    const loginCode = totpCode(secret, Date.now());
     const verified = await app.inject({
       method: "POST",
       url: "/api/auth/mfa",
       headers,
-      payload: { challenge: challengeValue, code: totpCode(secret, Date.now()) },
+      payload: { challenge: challengeValue, code: loginCode },
     });
     expect(verified.statusCode).toBe(200);
     expect(verified.json().actor.actorId).toBe("identity-1");
+
+    const replay = await app.inject({
+      method: "POST",
+      url: "/api/auth/mfa",
+      headers,
+      payload: { challenge: challengeValue, code: loginCode },
+    });
+    expect(replay.statusCode).toBe(400);
+    expect(replay.json().code).toBe("MFA_INVALID");
   });
 
   it("advertises OIDC as disabled when no provider is configured", async () => {

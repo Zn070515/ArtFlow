@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { closeDb, createDb, insertLocalAccount, migrate } from "@artflow-plus/db";
+import { closeDb, createDb, insertLocalAccount, migrate, sessionTokenDigest } from "@artflow-plus/db";
 import type { Database } from "@artflow-plus/db";
 import { hashPassword, MemoryRateLimiter } from "@artflow-plus/runtime";
 import type { RuntimeDeps } from "@artflow-plus/runtime";
@@ -155,6 +155,17 @@ describe.skipIf(!connectionString)("cookie auth and CSRF", () => {
     expect(after.statusCode).toBe(401);
   });
 
+  it("rejects a cross-origin login attempt", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: headers({ origin: "https://evil.example" }),
+      payload: { username: "auth-staff", password: "staff-password" },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: "CSRF_INVALID" });
+  });
+
   it("issues bearer tokens only from the programmatic endpoint", async () => {
     const response = await app.inject({
       method: "POST",
@@ -221,7 +232,7 @@ describe.skipIf(!connectionString)("cookie auth and CSRF", () => {
     const sessionToken = cookieValue(cookies, "artflow_session");
     await db.updateTable("local_session")
       .set({ expires_at: new Date(Date.now() - 1_000) })
-      .where("token", "=", sessionToken)
+      .where("token", "=", sessionTokenDigest(sessionToken))
       .execute();
     const expired = await app.inject({
       method: "GET",

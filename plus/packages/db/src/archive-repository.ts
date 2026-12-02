@@ -1,5 +1,5 @@
 import type { ArchiveManifest, ArchiveSummary } from "@artflow-plus/domain";
-import type { Kysely, Selectable } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 
 import type { ArchivePackageRow, Database } from "./types.js";
 
@@ -118,4 +118,67 @@ export async function demoteCurrentArchivePackages(
     .where("activity_id", "=", activityId)
     .where("is_current", "=", true)
     .execute();
+}
+
+export interface ArchiveOrphan {
+  readonly id: string;
+  readonly activityId: string;
+  readonly storageKey: string;
+  readonly createdAt: string;
+  readonly attempts: number;
+}
+
+export async function insertArchiveOrphan(
+  db: Kysely<Database>,
+  input: { readonly id: string; readonly activityId: string; readonly storageKey: string; readonly createdAt: string },
+): Promise<void> {
+  await db.insertInto("archive_orphan").values({
+    id: input.id,
+    activity_id: input.activityId,
+    storage_key: input.storageKey,
+    created_at: new Date(input.createdAt),
+  }).execute();
+}
+
+export async function listArchiveOrphansDue(
+  db: Kysely<Database>,
+  dueBefore: Date,
+  limit: number,
+): Promise<readonly ArchiveOrphan[]> {
+  const rows = await db.selectFrom("archive_orphan").selectAll()
+    .where("created_at", "<=", dueBefore)
+    .orderBy("attempts", "asc")
+    .orderBy("created_at", "asc")
+    .limit(limit)
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    activityId: row.activity_id,
+    storageKey: row.storage_key,
+    createdAt: iso(row.created_at) ?? "",
+    attempts: row.attempts,
+  }));
+}
+
+export async function deleteArchiveOrphan(db: Kysely<Database>, id: string): Promise<void> {
+  await db.deleteFrom("archive_orphan").where("id", "=", id).execute();
+}
+
+export async function recordArchiveOrphanFailure(
+  db: Kysely<Database>,
+  id: string,
+  error: string,
+): Promise<void> {
+  await db.updateTable("archive_orphan").set({
+    attempts: sql`attempts + 1`,
+    last_error: error.slice(0, 1000),
+  }).where("id", "=", id).execute();
+}
+
+/** A key that a committed archive package references must never be deleted. */
+export async function isArchiveKeyReferenced(db: Kysely<Database>, key: string): Promise<boolean> {
+  const row = await db.selectFrom("archive_package").select("id")
+    .where("key", "=", key)
+    .executeTakeFirst();
+  return row !== undefined;
 }

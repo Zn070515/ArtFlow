@@ -465,6 +465,53 @@
       ]
     },
     {
+      "name": "archive_orphan",
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "character varying",
+          "nullable": false,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "activity_id",
+          "dataType": "character varying",
+          "nullable": false,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "storage_key",
+          "dataType": "text",
+          "nullable": false,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "created_at",
+          "dataType": "timestamp with time zone",
+          "nullable": false,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "attempts",
+          "dataType": "integer",
+          "nullable": false,
+          "default": "0",
+          "identity": false
+        },
+        {
+          "name": "last_error",
+          "dataType": "text",
+          "nullable": true,
+          "default": null,
+          "identity": false
+        }
+      ]
+    },
+    {
       "name": "archive_package",
       "columns": [
         {
@@ -2204,6 +2251,13 @@
         {
           "name": "oidc_subject",
           "dataType": "character varying",
+          "nullable": true,
+          "default": null,
+          "identity": false
+        },
+        {
+          "name": "mfa_last_step",
+          "dataType": "integer",
           "nullable": true,
           "default": null,
           "identity": false

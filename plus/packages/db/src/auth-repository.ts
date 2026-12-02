@@ -1,8 +1,15 @@
+import { createHash } from "node:crypto";
+
 import type { ActorContext, ActorType } from "@artflow-plus/domain";
 import { sql, type Kysely, type Selectable, type SqlBool } from "kysely";
 
 import { listOpenInviteUsernames } from "./account-invite-repository.js";
 import type { Database, LocalAccountRow } from "./types.js";
+
+/** Session tokens are stored and looked up as digests, never as raw cookies. */
+export function sessionTokenDigest(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
 
 export interface StoredLocalAccount {
   readonly username: string;
@@ -101,12 +108,14 @@ export async function insertLocalSession(
   await db
     .insertInto("local_session")
     .values({
-      token: input.token,
+      token: sessionTokenDigest(input.token),
       actor_id: input.actor.actorId,
       actor_type: input.actor.actorType,
       roles: JSON.stringify([...input.actor.roles]),
       permissions: JSON.stringify([...input.actor.permissions]),
-      auth_context: input.actor.authContext ?? null,
+      auth_context: input.actor.authContext === undefined
+        ? null
+        : sessionTokenDigest(input.actor.authContext),
       expires_at: input.expiresAt,
       revoked_at: input.revokedAt ?? null,
       created_at: new Date(),
@@ -123,7 +132,7 @@ export async function touchLocalSession(
   await db
     .updateTable("local_session")
     .set({ expires_at: expiresAt })
-    .where("token", "=", token)
+    .where("token", "=", sessionTokenDigest(token))
     .where("revoked_at", "is", null)
     .execute();
 }
@@ -150,7 +159,7 @@ export async function getLocalSessionWithAccount(
       "a.roles as roles",
       "a.permissions as permissions",
     ])
-    .where("s.token", "=", token)
+    .where("s.token", "=", sessionTokenDigest(token))
     .where("s.expires_at", ">", new Date(now))
     .where("s.revoked_at", "is", null)
     .where("a.active", "=", true)
@@ -353,7 +362,7 @@ export async function revokeLocalSession(
   const result = await db
     .updateTable("local_session")
     .set({ revoked_at: now })
-    .where("token", "=", token)
+    .where("token", "=", sessionTokenDigest(token))
     .where("revoked_at", "is", null)
     .executeTakeFirst();
   return Number(result.numUpdatedRows) > 0;
@@ -410,6 +419,27 @@ export async function setLocalAccountMfa(
     .set({ mfa_secret: secret, mfa_enabled: enabled })
     .where("username", "=", username)
     .execute();
+}
+
+/**
+ * Atomically records the highest accepted TOTP step. Returns false when the
+ * step was already used, which the caller treats as an invalid code.
+ */
+export async function consumeMfaStep(
+  db: Kysely<Database>,
+  username: string,
+  step: number,
+): Promise<boolean> {
+  const result = await db
+    .updateTable("local_account")
+    .set({ mfa_last_step: step })
+    .where("username", "=", username)
+    .where((expression) => expression.or([
+      expression("mfa_last_step", "is", null),
+      expression("mfa_last_step", "<", step),
+    ]))
+    .executeTakeFirst();
+  return Number(result.numUpdatedRows) > 0;
 }
 
 export async function linkLocalAccountOidc(
