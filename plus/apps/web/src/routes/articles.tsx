@@ -34,7 +34,11 @@ export function ArticlesPage() {
         <p className="ui-page-meta">活动回顾、公告与舞台背后的故事。</p>
       </header>
       {articles.length === 0 ? (
-        <EmptyState title="还没有公开文章" description="主办方发布后，这里会出现活动回顾与往届风采。" />
+        <EmptyState
+          title="还没有公开文章"
+          description="主办方发布后，这里会出现活动回顾与往届风采。"
+          action={<Link className="ui-button ui-button--secondary ui-button--md" to="/events">浏览活动</Link>}
+        />
       ) : (
         <div className="articles-grid">
           {articles.map((article) => (

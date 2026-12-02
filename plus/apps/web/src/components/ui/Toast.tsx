@@ -25,6 +25,10 @@ const ToastContext = createContext<ToastApi>(NOOP_TOAST);
 export function ToastProvider({ children }: { readonly children: ReactNode }) {
   const [items, setItems] = useState<readonly ToastItem[]>([]);
 
+  const dismiss = useCallback((id: number) => {
+    setItems((current) => current.filter((item) => item.id !== id));
+  }, []);
+
   const push = useCallback((message: string, tone: ToastTone = "success") => {
     const trimmed = message.trim();
     if (trimmed === "") return;
@@ -32,7 +36,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     setItems((current) => [...current, { id, message: trimmed, tone }]);
     window.setTimeout(() => {
       setItems((current) => current.filter((item) => item.id !== id));
-    }, 3600);
+    }, 6000);
   }, []);
 
   const api = useMemo(() => ({ push }), [push]);
@@ -42,9 +46,17 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
       {children}
       <div className="toast-stack" aria-live="polite" aria-atomic="false">
         {items.map((item) => (
-          <p className={`toast toast--${item.tone}`} role="status" key={item.id}>
-            {item.message}
-          </p>
+          <div className={`toast toast--${item.tone}`} role="status" key={item.id}>
+            <span>{item.message}</span>
+            <button
+              type="button"
+              className="toast__close"
+              aria-label="关闭提示"
+              onClick={() => dismiss(item.id)}
+            >
+              ×
+            </button>
+          </div>
         ))}
       </div>
     </ToastContext.Provider>

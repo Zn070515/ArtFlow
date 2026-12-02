@@ -33,6 +33,7 @@ export function FileMetadataField({
           type="file"
           accept={question.file?.accepts.join(",")}
           disabled={disabled || busy}
+          aria-required={question.required}
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file !== undefined) onFile(file);
@@ -47,6 +48,7 @@ export function FileMetadataField({
           type="file"
           accept={question.file?.accepts.join(",")}
           disabled={disabled || busy}
+          aria-required={question.required}
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file !== undefined) onFile(file);

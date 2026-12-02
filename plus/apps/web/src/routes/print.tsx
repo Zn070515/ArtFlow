@@ -3,8 +3,10 @@ import { useParams } from "@tanstack/react-router";
 
 import { fetchPublicEvent } from "../api/publicEvent.js";
 import { QrCard } from "../components/print/QrCard.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 export function PrintPackPage() {
+  useDocumentTitle("打印资料 · ArtFlow");
   const { publicCode } = useParams({ from: "/print/$publicCode" });
   const site = useQuery({
     queryKey: ["print-site", publicCode],

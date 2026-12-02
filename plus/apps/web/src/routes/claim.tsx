@@ -9,8 +9,10 @@ import { EmptyState } from "../components/ui/EmptyState.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { Input } from "../components/ui/Input.js";
 import { apiErrorText } from "../components/ui/apiError.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 export function ClaimPage() {
+  useDocumentTitle("设置登录密码 · ArtFlow");
   return <ClaimContent />;
 }
 

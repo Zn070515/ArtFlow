@@ -15,6 +15,7 @@ describe("QuestionField", () => {
       />,
     );
     expect(screen.getByText("姓名")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveAttribute("aria-required", "true");
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Alice" } });
     expect(onChange).toHaveBeenCalledWith("Alice");
   });

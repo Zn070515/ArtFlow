@@ -196,6 +196,12 @@
   text-transform: none;
 }
 
+.field select:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+  border-color: var(--color-focus);
+}
+
 .live-rounds {
   display: flex;
   flex-direction: column;

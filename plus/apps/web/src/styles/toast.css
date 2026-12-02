@@ -11,6 +11,10 @@
 }
 
 .toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: auto;
   margin: 0;
   padding: 12px 16px;
   border: 1px solid var(--color-line);
@@ -22,6 +26,23 @@
   font-size: 0.9rem;
   line-height: 1.5;
   animation: toast-in 180ms var(--ease-out);
+}
+
+.toast > span {
+  flex: 1;
+}
+
+.toast__close {
+  flex: none;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .toast--error {

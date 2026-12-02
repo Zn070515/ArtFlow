@@ -21,7 +21,9 @@ import { Input } from "../components/ui/Input.js";
 import { Select } from "../components/ui/Select.js";
 import { Toolbar } from "../components/ui/Toolbar.js";
 import { WorkspaceActivityCard } from "../components/workspace/WorkspaceActivityCard.js";
+import { WorkspaceOnboarding } from "../components/workspace/WorkspaceOnboarding.js";
 import { pickWorkspaceNextAction } from "../components/workspace/workspaceState.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 const PAGE_SIZE = 12;
 
@@ -33,6 +35,7 @@ const statusLabels: Readonly<Record<string, string>> = {
 };
 
 export function WorkspacePage() {
+  useDocumentTitle("活动工作台 · ArtFlow");
   return (
     <RequireSession>
       <WorkspaceContent />
@@ -112,6 +115,7 @@ function WorkspaceContent() {
           </Link>
         ) : null}
       </header>
+      <WorkspaceOnboarding activities={activities} />
       {activities.length === 0 ? (
         <EmptyState
           title="还没有活动，先新建一个。"

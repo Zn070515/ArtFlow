@@ -18,10 +18,13 @@ import { ConfirmDialog, FormDialog } from "../components/ui/Dialog.js";
 import { EmptyState } from "../components/ui/EmptyState.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { Input } from "../components/ui/Input.js";
+import { Select } from "../components/ui/Select.js";
 import { Table } from "../components/ui/Table.js";
 import { apiErrorText } from "../components/ui/apiError.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 export function AccountsPage() {
+  useDocumentTitle("账号与权限 · ArtFlow");
   return (
     <RequireSession>
       <AccountsContent />
@@ -31,6 +34,55 @@ export function AccountsPage() {
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,64}$/;
 const PAGE_SIZE = 25;
+
+interface RolePreset {
+  readonly id: string;
+  readonly label: string;
+  readonly roles: string;
+  readonly permissions: string;
+  readonly note: string;
+}
+
+const ROLE_PRESETS: readonly RolePreset[] = [
+  {
+    id: "ops",
+    label: "运营（报名/材料/签到）",
+    roles: "staff",
+    permissions:
+      "registration.review, registration.roster.finalize, materials.review, materials.read, attendance.manage, tasks.manage, incident.manage, schedule.manage",
+    note: "审核报名与材料、排期、签到、任务与异常。",
+  },
+  {
+    id: "studio",
+    label: "配置（规则/发布）",
+    roles: "staff",
+    permissions:
+      "studio.manage, competition.manage, competition.round.prepare, registration.roster.finalize, result.manage, archive.manage",
+    note: "编辑活动定义、发布版本、管理赛制与赛果。",
+  },
+  {
+    id: "live",
+    label: "现场（评分/投票）",
+    roles: "staff",
+    permissions:
+      "competition.manage, competition.score.write, result.manage, voting.manage, attendance.manage, ticket.manage",
+    note: "现场评分、投票、签到与票据操作。",
+  },
+  {
+    id: "judge",
+    label: "评委",
+    roles: "judge",
+    permissions: "judge.manage, competition.score.write",
+    note: "只进入评委评分界面。",
+  },
+  {
+    id: "accounts",
+    label: "账号管理员",
+    roles: "admin",
+    permissions: "account.manage",
+    note: "只管理账号、邀请与权限；不进入业务界面。",
+  },
+];
 
 function splitList(value: string): readonly string[] {
   return [
@@ -61,6 +113,7 @@ function AccountsContent() {
   });
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [createPreset, setCreatePreset] = useState("");
   const [createForm, setCreateForm] = useState({
     username: "",
     password: "",
@@ -68,6 +121,7 @@ function AccountsContent() {
     permissions: "",
   });
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [invitePreset, setInvitePreset] = useState("");
   const [inviteForm, setInviteForm] = useState({
     username: "",
     roles: "staff",
@@ -75,6 +129,7 @@ function AccountsContent() {
   });
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [editing, setEditing] = useState<AccountSummary | null>(null);
+  const [editPreset, setEditPreset] = useState("");
   const [editForm, setEditForm] = useState({
     roles: "",
     permissions: "",
@@ -165,6 +220,7 @@ function AccountsContent() {
 
   function beginEdit(account: AccountSummary): void {
     setEditing(account);
+    setEditPreset("");
     setEditForm({
       roles: account.roles.join(", "),
       permissions: account.permissions.join(", "),
@@ -231,13 +287,20 @@ function AccountsContent() {
       </header>
 
       <div className="ui-toolbar" role="group" aria-label="账号操作">
-        <Button variant="primary" onClick={() => setCreateOpen(true)}>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setCreatePreset("");
+            setCreateOpen(true);
+          }}
+        >
           新建账号
         </Button>
         <Button
           variant="secondary"
           disabled={busy}
           onClick={() => {
+            setInvitePreset("");
             setInviteForm({ username: "", roles: "staff", permissions: "" });
             setInviteOpen(true);
           }}
@@ -352,16 +415,47 @@ function AccountsContent() {
           onChange={(event) => setCreateForm({ ...createForm, password: event.target.value })}
           hint="至少 8 位"
         />
+        <Select
+          label="岗位预设"
+          value={createPreset}
+          onChange={(event) => {
+            const value = event.target.value;
+            setCreatePreset(value);
+            const preset = ROLE_PRESETS.find((item) => item.id === value);
+            if (preset !== undefined) {
+              setCreateForm((current) => ({
+                ...current,
+                roles: preset.roles,
+                permissions: preset.permissions,
+              }));
+            }
+          }}
+        >
+          <option value="">自定义</option>
+          {ROLE_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>{preset.label}</option>
+          ))}
+        </Select>
+        <p className="ui-field__hint">
+          {ROLE_PRESETS.find((item) => item.id === createPreset)?.note ??
+            "选择岗位会填入角色与权限；通常不需要手动编辑下方字段。"}
+        </p>
         <Input
           label="角色"
           value={createForm.roles}
-          onChange={(event) => setCreateForm({ ...createForm, roles: event.target.value })}
+          onChange={(event) => {
+            setCreatePreset("");
+            setCreateForm({ ...createForm, roles: event.target.value });
+          }}
           hint="逗号或空格分隔，例如 staff, judge"
         />
         <Input
           label="权限"
           value={createForm.permissions}
-          onChange={(event) => setCreateForm({ ...createForm, permissions: event.target.value })}
+          onChange={(event) => {
+            setCreatePreset("");
+            setCreateForm({ ...createForm, permissions: event.target.value });
+          }}
           hint="逗号或空格分隔，例如 registration.review"
         />
       </FormDialog>
@@ -389,16 +483,47 @@ function AccountsContent() {
           onChange={(event) => setInviteForm({ ...inviteForm, username: event.target.value })}
           autoFocus
         />
+        <Select
+          label="岗位预设"
+          value={invitePreset}
+          onChange={(event) => {
+            const value = event.target.value;
+            setInvitePreset(value);
+            const preset = ROLE_PRESETS.find((item) => item.id === value);
+            if (preset !== undefined) {
+              setInviteForm((current) => ({
+                ...current,
+                roles: preset.roles,
+                permissions: preset.permissions,
+              }));
+            }
+          }}
+        >
+          <option value="">自定义</option>
+          {ROLE_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>{preset.label}</option>
+          ))}
+        </Select>
+        <p className="ui-field__hint">
+          {ROLE_PRESETS.find((item) => item.id === invitePreset)?.note ??
+            "选择岗位会填入角色与权限；通常不需要手动编辑下方字段。"}
+        </p>
         <Input
           label="角色"
           value={inviteForm.roles}
-          onChange={(event) => setInviteForm({ ...inviteForm, roles: event.target.value })}
+          onChange={(event) => {
+            setInvitePreset("");
+            setInviteForm({ ...inviteForm, roles: event.target.value });
+          }}
           hint="逗号或空格分隔，例如 staff, judge"
         />
         <Input
           label="权限"
           value={inviteForm.permissions}
-          onChange={(event) => setInviteForm({ ...inviteForm, permissions: event.target.value })}
+          onChange={(event) => {
+            setInvitePreset("");
+            setInviteForm({ ...inviteForm, permissions: event.target.value });
+          }}
           hint="逗号或空格分隔，例如 registration.review"
         />
       </FormDialog>
@@ -436,16 +561,47 @@ function AccountsContent() {
         }}
         validate={() => (editForm.password !== "" && editForm.password.length < 8 ? "密码至少 8 位。" : null)}
       >
+        <Select
+          label="岗位预设"
+          value={editPreset}
+          onChange={(event) => {
+            const value = event.target.value;
+            setEditPreset(value);
+            const preset = ROLE_PRESETS.find((item) => item.id === value);
+            if (preset !== undefined) {
+              setEditForm((current) => ({
+                ...current,
+                roles: preset.roles,
+                permissions: preset.permissions,
+              }));
+            }
+          }}
+        >
+          <option value="">保持当前 / 自定义</option>
+          {ROLE_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>{preset.label}</option>
+          ))}
+        </Select>
+        <p className="ui-field__hint">
+          {ROLE_PRESETS.find((item) => item.id === editPreset)?.note ??
+            "选择岗位会覆盖当前角色与权限；也可以在下方微调。"}
+        </p>
         <Input
           label="角色"
           value={editForm.roles}
-          onChange={(event) => setEditForm({ ...editForm, roles: event.target.value })}
+          onChange={(event) => {
+            setEditPreset("");
+            setEditForm({ ...editForm, roles: event.target.value });
+          }}
           hint="逗号或空格分隔"
         />
         <Input
           label="权限"
           value={editForm.permissions}
-          onChange={(event) => setEditForm({ ...editForm, permissions: event.target.value })}
+          onChange={(event) => {
+            setEditPreset("");
+            setEditForm({ ...editForm, permissions: event.target.value });
+          }}
           hint="逗号或空格分隔；至少保留一个启用账号持有 account.manage"
         />
         <label className="ui-field__label">

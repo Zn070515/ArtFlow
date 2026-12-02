@@ -179,6 +179,13 @@ Security CodeQL exceptions are `codeql[rule]` comments at the code (with a narro
 rule/file fallback), and the gate rejects line-number allowlists because they break on
 the next unrelated edit.
 
+Web accessibility regressions are gated by
+`tests/gates/test_plus_web_accessibility.py`: every shell keeps a skip link and a
+focusable main landmark, every route with an `h1` sets a document title, route changes
+move focus to main, legacy inputs keep visible focus, required fields expose
+`aria-required`, editor tabs follow the APG pattern, toasts are dismissible, and the
+workspace activation checklist stays wired.
+
 Cross-module runtime semantics are declared in
 `docs/artflow-plus/seam-contracts.json` and checked by
 `tests/gates/test_plus_seam_contracts.py`: every seam names its producer, consumer,

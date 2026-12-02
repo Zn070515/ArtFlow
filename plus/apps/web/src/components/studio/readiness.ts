@@ -79,7 +79,7 @@ export function deriveReadiness(state: StudioState): ReadinessView {
         : terminal !== null
           ? "活动已结束/归档，不能重新发布。"
           : hasRunningSession
-            ? "先关闭运行中的会话，再发布当前编译。"
+            ? "先关闭运行中的会话，再发布当前版本。"
             : activeRelease !== undefined
               ? "有新改动未发布；重新编译并发布。"
               : "编译后发布当前定义。",

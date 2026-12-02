@@ -37,6 +37,7 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
 
   return (
     <div className="app-shell" data-shell="portal" data-theme="afterglow">
+      <a className="skip-link" href="#main">跳到主内容</a>
       {showAurora || showStaticBackdrop ? (
         <AuroraScene reducedMotion={reducedMotion || showStaticBackdrop} />
       ) : null}
@@ -71,17 +72,17 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
           </Link>
           {hasOpsAccess(session) ? (
             <Link to="/ops" className="nav-link">
-              Ops
+              运营
             </Link>
           ) : null}
           {hasStudioAccess(session) ? (
             <Link to="/studio" className="nav-link">
-              Studio
+              配置
             </Link>
           ) : null}
           {hasLiveAccess(session) ? (
             <Link to="/live" className="nav-link">
-              Live
+              现场
             </Link>
           ) : null}
           {session === null ? (
@@ -101,7 +102,7 @@ export function PortalShell({ children }: { readonly children: ReactNode }) {
           )}
         </nav>
       </header>
-      <main className="site-main">{children}</main>
+      <main id="main" tabIndex={-1} className="site-main">{children}</main>
       <footer className="site-footer">
         <span>ArtFlow</span>
         <nav className="site-footer__links" aria-label="页脚导航">

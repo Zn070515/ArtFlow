@@ -21,6 +21,11 @@
   }
 
   .ui-button--sm { height: 32px; padding: 0 var(--space-3); }
+  @media (max-width: 640px) {
+    .ui-button--sm,
+    .ui-button--icon { height: 44px; }
+    .ui-button--icon { width: 44px; }
+  }
   .ui-button--md { height: 40px; padding: 0 var(--space-4); }
   .ui-button--primary { background: var(--color-accent); color: var(--color-accent-contrast); }
   .ui-button--secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-line); }

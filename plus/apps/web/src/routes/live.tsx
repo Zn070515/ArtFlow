@@ -13,10 +13,12 @@ import { Input } from "../components/ui/Input.js";
 import { Select } from "../components/ui/Select.js";
 import { Table } from "../components/ui/Table.js";
 import { Toolbar } from "../components/ui/Toolbar.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 const PAGE_SIZE = 25;
 
 export function LivePage() {
+  useDocumentTitle("现场 · ArtFlow");
   return (
     <RequireSession>
       <LiveContent />
@@ -81,7 +83,11 @@ function LiveContent() {
         <h1 className="ui-page-title">活动</h1>
       </header>
       {liveActivities.length === 0 ? (
-        <EmptyState title="还没有可执评的活动" description="启用比赛、投票、签到或票据能力后，活动会出现在这里。" />
+        <EmptyState
+          title="还没有可执评的活动"
+          description="启用比赛、投票、签到或票据能力后，活动会出现在这里。"
+          action={<Link className="ui-button ui-button--secondary ui-button--md" to="/workspace">返回工作台</Link>}
+        />
       ) : (
         <>
           <Toolbar label="活动筛选">

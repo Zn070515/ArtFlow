@@ -15,6 +15,7 @@ import { Card } from "../components/ui/Card.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { Input } from "../components/ui/Input.js";
 import { Textarea } from "../components/ui/Textarea.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 type ClaimState =
   | { readonly status: "idle" }
@@ -28,6 +29,7 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export function JudgePage() {
+  useDocumentTitle("评委评分 · ArtFlow");
   const { publicCode } = useParams({ from: "/judge/$publicCode" });
   const search = useSearch({ from: "/judge/$publicCode" });
   const navigate = useNavigate();

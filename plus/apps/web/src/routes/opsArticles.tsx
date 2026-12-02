@@ -15,10 +15,12 @@ import { Button } from "../components/ui/Button.js";
 import { Card } from "../components/ui/Card.js";
 import { Input } from "../components/ui/Input.js";
 import { apiErrorText } from "../components/ui/apiError.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 const EMPTY = { title: "", slug: "", summary: "", body: "", coverUrl: "" };
 
 export function OpsArticlesPage() {
+  useDocumentTitle("文章与往届风采 · ArtFlow");
   return (
     <RequireSession>
       <OpsArticlesContent />

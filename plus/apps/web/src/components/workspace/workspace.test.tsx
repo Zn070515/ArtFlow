@@ -18,6 +18,7 @@ vi.mock("@tanstack/react-router", () => ({
 import { ActivitySwitcher } from "./ActivitySwitcher.js";
 import { WorkspaceActivityCard } from "./WorkspaceActivityCard.js";
 import { WorkspaceNextAction } from "./WorkspaceNextAction.js";
+import { WorkspaceOnboarding } from "./WorkspaceOnboarding.js";
 import { WorkspaceProgress } from "./WorkspaceProgress.js";
 import type { WorkspaceActivity, WorkspaceNextAction as NextAction, WorkspaceProgressItem } from "./workspaceState.js";
 
@@ -47,6 +48,7 @@ const progress: readonly WorkspaceProgressItem[] = [
 describe("organizer workspace components", () => {
   beforeEach(() => {
     navigateMock.mockReset();
+    window.localStorage.clear();
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText: vi.fn().mockResolvedValue(undefined) },
@@ -105,5 +107,40 @@ describe("organizer workspace components", () => {
       to: "/workspace/$activityId",
       params: { activityId: activity.id },
     });
+  });
+
+  it("shows the next activation steps for a draft activity", () => {
+    const draft: WorkspaceActivity = {
+      ...activity,
+      status: "draft",
+      enabledCapabilities: [],
+    };
+    render(<WorkspaceOnboarding activities={[draft]} />);
+
+    expect(screen.getByRole("heading", { name: "第一次使用 ArtFlow" })).toBeInTheDocument();
+    expect(screen.getByText(/已完成 1\/3/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "去配置" })).toHaveAttribute(
+      "href",
+      "/studio/activity-1",
+    );
+  });
+
+  it("hides the checklist once an activity is active with capabilities", () => {
+    const { container } = render(<WorkspaceOnboarding activities={[activity]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("lets an organizer dismiss the checklist", () => {
+    const draft: WorkspaceActivity = {
+      ...activity,
+      status: "draft",
+      enabledCapabilities: [],
+    };
+    render(<WorkspaceOnboarding activities={[draft]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "不再显示" }));
+
+    expect(screen.queryByRole("heading", { name: "第一次使用 ArtFlow" })).toBeNull();
+    expect(window.localStorage.getItem("artflow.workspace.onboarding.dismissed")).toBe("1");
   });
 });

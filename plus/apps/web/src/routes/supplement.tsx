@@ -11,6 +11,7 @@ import {
 } from "../api/supplement.js";
 import { Button } from "../components/ui/Button.js";
 import { Card } from "../components/ui/Card.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 function errorMessage(error: unknown): string {
   const code = error instanceof ApiError ? error.code : "";
@@ -20,6 +21,7 @@ function errorMessage(error: unknown): string {
 }
 
 export function SupplementPage() {
+  useDocumentTitle("补交材料 · ArtFlow");
   const search = useSearch({ from: "/supplement" });
   const token = typeof search.token === "string" ? search.token : undefined;
   const queryClient = useQueryClient();

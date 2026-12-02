@@ -31,6 +31,7 @@ import { Input } from "../components/ui/Input.js";
 import { Select } from "../components/ui/Select.js";
 import { Table } from "../components/ui/Table.js";
 import { Toolbar } from "../components/ui/Toolbar.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 const PAGE_SIZE = 25;
 
@@ -59,6 +60,7 @@ const RISK_RANK: Readonly<Record<RiskRowStatus, number>> = {
 };
 
 export function OpsPage() {
+  useDocumentTitle("运营风险 · ArtFlow");
   return (
     <RequireSession>
       <OpsContent />

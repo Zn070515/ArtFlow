@@ -20,8 +20,10 @@ import { EmptyState } from "../components/ui/EmptyState.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { apiErrorText } from "../components/ui/apiError.js";
 import { useToast } from "../components/ui/Toast.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 export function StudioPublicProfilePage() {
+  useDocumentTitle("公开主页 · ArtFlow");
   return (
     <RequireSession>
       <StudioPublicProfileContent />

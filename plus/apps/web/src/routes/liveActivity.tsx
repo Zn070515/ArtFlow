@@ -27,8 +27,10 @@ import { Card } from "../components/ui/Card.js";
 import { EmptyState } from "../components/ui/EmptyState.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { useRealtimeTopic } from "../realtime/useRealtimeTopic.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 export function LiveActivityPage() {
+  useDocumentTitle("现场活动 · ArtFlow");
   return (
     <RequireSession>
       <LiveActivityContent />
