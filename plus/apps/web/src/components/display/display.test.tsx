@@ -5,8 +5,11 @@ import { BarSeries } from "./BarSeries.js";
 import { ChartFrame } from "./ChartFrame.js";
 import { DonutGauge } from "./DonutGauge.js";
 import { Heatmap } from "./Heatmap.js";
+import { Podium } from "./Podium.js";
+import { RankBars } from "./RankBars.js";
 import { Sparkline } from "./Sparkline.js";
 import { StackedBar } from "./StackedBar.js";
+import { Timeline } from "./Timeline.js";
 
 const originalMatchMedia = window.matchMedia;
 
@@ -163,5 +166,61 @@ describe("Heatmap", () => {
     expect(screen.getByText("春季现场")).toBeInTheDocument();
     expect(screen.getByText("warning")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "春季现场 warning 2" })).toBeInTheDocument();
+  });
+});
+
+describe("Timeline", () => {
+  it("marks the current item", () => {
+    render(
+      <Timeline
+        ariaLabel="节目流程"
+        currentKey="second"
+        items={[
+          { key: "first", label: "开场", meta: "18:30" },
+          { key: "second", label: "合唱", meta: "18:45" },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole("list", { name: "节目流程" })).toBeInTheDocument();
+    expect(screen.getByText("合唱").closest("li")).toHaveAttribute("aria-current", "step");
+  });
+});
+
+describe("RankBars", () => {
+  it("preserves the server-provided order", () => {
+    render(
+      <RankBars
+        ariaLabel="当前排名"
+        items={[
+          { key: "a", rank: 1, label: "甲", value: 98 },
+          { key: "b", rank: 2, label: "乙", value: 90 },
+        ]}
+      />,
+    );
+
+    const rows = screen.getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("甲");
+    expect(rows[1]).toHaveTextContent("乙");
+  });
+});
+
+describe("Podium", () => {
+  it("renders the podium entries without reordering labels", () => {
+    render(
+      <Podium
+        ariaLabel="前三名"
+        entries={[
+          { key: "a", rank: 1, label: "甲" },
+          { key: "b", rank: 2, label: "乙" },
+          { key: "c", rank: 3, label: "丙" },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole("list", { name: "前三名" })).toBeInTheDocument();
+    expect(screen.getByText("甲")).toBeInTheDocument();
+    expect(screen.getByText("乙")).toBeInTheDocument();
+    expect(screen.getByText("丙")).toBeInTheDocument();
   });
 });
