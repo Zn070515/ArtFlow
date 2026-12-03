@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import type { StudioState } from "../../api/studio.js";
+import { DonutGauge } from "../display/index.js";
 import { Badge, type BadgeTone } from "../ui/Badge.js";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
@@ -48,9 +49,17 @@ export function StudioReadiness({
                   : `${view.completed}/${view.total} 个必需步骤完成（另 2 项为建议）`}
           </p>
         </div>
-        <Badge tone={view.ready ? "success" : view.terminal === null ? "warning" : "neutral"}>
-          {view.ready ? "已就绪" : view.terminal === "archived" ? "已归档" : view.terminal === "closed" ? "已结束" : "配置中"}
-        </Badge>
+        <div className="studio-readiness__score">
+          <DonutGauge
+            value={view.completed}
+            max={Math.max(1, view.total)}
+            label="上线就绪度"
+            size={84}
+          />
+          <Badge tone={view.ready ? "success" : view.terminal === null ? "warning" : "neutral"}>
+            {view.ready ? "已就绪" : view.terminal === "archived" ? "已归档" : view.terminal === "closed" ? "已结束" : "配置中"}
+          </Badge>
+        </div>
       </div>
       <ol className="studio-readiness__steps">
         {view.steps.map((step, index) => (

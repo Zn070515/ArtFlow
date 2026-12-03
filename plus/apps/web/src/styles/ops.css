@@ -83,6 +83,28 @@
   margin-top: var(--space-4);
 }
 
+.analytics-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.risk-summary__visual {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+.risk-summary__chart {
+  flex: 1;
+  min-width: 240px;
+  display: grid;
+  gap: var(--space-2);
+}
+
 .analytics-stat {
   min-width: 0;
   padding: var(--space-3);

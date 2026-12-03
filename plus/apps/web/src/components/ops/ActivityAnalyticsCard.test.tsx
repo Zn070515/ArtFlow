@@ -30,6 +30,9 @@ describe("ActivityAnalyticsCard", () => {
     expect(screen.getByRole("heading", { name: "准备度与活动统计" })).toBeInTheDocument();
     expect(screen.getByText("报名总数")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "报名状态分布" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "材料状态分布" })).toBeInTheDocument();
+    expect(screen.getByText("还没有比赛回合")).toBeInTheDocument();
     expect(screen.getByText("报名待审核")).toBeInTheDocument();
     expect(screen.getByText(/审核后才能定稿名单/)).toBeInTheDocument();
   });
@@ -70,5 +73,38 @@ describe("ActivityAnalyticsCard", () => {
     render(<ActivityAnalyticsCard analytics={{ ...analytics, attention: [] }} />);
 
     expect(screen.getByText("当前没有由聚合事实生成的注意项。")).toBeInTheDocument();
+  });
+
+  it("renders the round readiness gauge", () => {
+    render(
+      <ActivityAnalyticsCard
+        analytics={{
+          ...analytics,
+          competition: {
+            rounds: { total: 2, byState: { locked: 1, prepared: 1 }, locked: 1 },
+            performances: { total: 0, byState: {}, locked: 0 },
+            scoreFacts: { total: 0, current: 0 },
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByRole("img", { name: "回合就绪 50%" })).toBeInTheDocument();
+  });
+
+  it("shows empty chart states instead of zero charts", () => {
+    render(
+      <ActivityAnalyticsCard
+        analytics={{
+          ...analytics,
+          registration: { total: 0, byStatus: {} },
+          materialChecks: { total: 0, byStatus: {}, requiredNotApproved: 0 },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("还没有报名")).toBeInTheDocument();
+    expect(screen.getByText("还没有材料记录")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "报名状态分布" })).not.toBeInTheDocument();
   });
 });

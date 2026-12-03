@@ -121,6 +121,8 @@ describe("OpsPage risk board", () => {
     const summary = screen.getByRole("heading", { name: "风险总览" }).closest(".risk-summary");
     expect(summary).toHaveTextContent("需关注 1");
     expect(summary).toHaveTextContent("就绪 1");
+    expect(screen.getByRole("img", { name: "风险分布" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /就绪活动/ })).toBeInTheDocument();
     expect(screen.getAllByText(/报名待审核/).length).toBeGreaterThan(0);
 
     const riskRow = screen.getByRole("row", { name: /春季赛/ });
@@ -160,6 +162,7 @@ describe("OpsPage risk board", () => {
     render(<OpsPage />);
 
     expect(screen.getByText(/风险看板需要分析权限/)).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "风险分布" })).not.toBeInTheDocument();
     expect(screen.getAllByText("风险未知").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("只看有风险")).toBeDisabled();
     expect(screen.getByRole("link", { name: "春季赛" })).toBeInTheDocument();
