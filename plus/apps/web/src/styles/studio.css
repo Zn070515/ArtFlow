@@ -388,3 +388,69 @@ a.primary-button {
   color: var(--bone-subtle);
   font-size: 0.8rem;
 }
+
+.capability-map {
+  margin-top: var(--space-4);
+}
+
+.capability-map__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-3);
+}
+
+.capability-map ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.capability-map li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.capability-map__name {
+  font-weight: var(--weight-medium);
+}
+
+.capability-map__deps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.capability-map__none {
+  color: var(--color-text-muted);
+  font-size: var(--text-2);
+}
+
+.compile-diagnostics {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.compile-diagnostics__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.compile-diagnostics__list li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.compile-diagnostics__list p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-muted);
+}

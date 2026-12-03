@@ -34,6 +34,7 @@ vi.mock("../auth/SessionProvider.js", () => ({
   useSession: useSessionMock,
 }));
 vi.mock("../components/studio/DefinitionEditor.js", () => ({ DefinitionEditor: () => <section>编辑器</section> }));
+vi.mock("../components/studio/CapabilityMap.js", () => ({ CapabilityMap: () => <section>能力依赖</section> }));
 vi.mock("../components/studio/ReleasePanel.js", () => ({ ReleasePanel: () => <section>发布</section> }));
 vi.mock("../components/studio/SessionPanel.js", () => ({ SessionPanel: () => <section>会话</section> }));
 

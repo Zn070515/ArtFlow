@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { ApiError } from "../../api/client.js";
 import { compileStudioDefinition, type StudioState } from "../../api/studio.js";
+import { CompileDiagnostics, compileIssues } from "./CompileDiagnostics.js";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
 import { apiErrorText } from "../ui/apiError.js";
@@ -135,6 +136,7 @@ export function DefinitionEditor({
   }
 
   const enabled = state.activity.enabledCapabilities;
+  const diagnosticIssues = compileIssues(details);
 
   return (
     <Card className="studio-editor" id="definition-editor">
@@ -157,7 +159,11 @@ export function DefinitionEditor({
       {error === null ? null : (
         <div className="studio-issue" role="alert">
           <p>{error}</p>
-          {details === null ? null : <pre>{JSON.stringify(details, null, 2)}</pre>}
+          {details === null ? null : diagnosticIssues === null ? (
+            <pre>{JSON.stringify(details, null, 2)}</pre>
+          ) : (
+            <CompileDiagnostics issues={diagnosticIssues} />
+          )}
         </div>
       )}
       <div className="studio-tabs" role="tablist" aria-label="定义编辑模式">

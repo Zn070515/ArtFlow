@@ -14,6 +14,7 @@ import { RequireSession } from "../auth/RequireSession.js";
 import { hasStudioAccess, useSession } from "../auth/SessionProvider.js";
 import { StatStrip } from "../components/display/index.js";
 import { CAPABILITY_LABELS, label } from "../components/format/labels.js";
+import { CapabilityMap } from "../components/studio/CapabilityMap.js";
 import { DefinitionEditor } from "../components/studio/DefinitionEditor.js";
 import { ReleasePanel } from "../components/studio/ReleasePanel.js";
 import { SessionPanel } from "../components/studio/SessionPanel.js";
@@ -69,6 +70,7 @@ function GuidedSummary({ state }: { readonly state: StudioState }) {
           ]}
         />
       </div>
+      <CapabilityMap enabledCapabilities={state.activity.enabledCapabilities} />
     </Card>
   );
 }
