@@ -96,7 +96,7 @@ docker compose -f deploy/compose.production.yml --env-file .env.production \
   留空会让所有公共访客共用 nginx 地址。
 - 公共读取按浏览器 `x-artflow-visitor` 计数；写请求另有每 IP 上限
   （`ARTFLOW_PLUS_PUBLIC_IP_CEILING_MULTIPLIER`，默认 200），以适配场馆 NAT。
-- 资料上传的传输上限、领域上限和 nginx/Caddy 上限统一为 **600 MiB**；
+- 资料上传的传输上限、领域上限和 nginx/Caddy 上限统一为 **800 MiB**；
   旧活动 release 中的较小 `maxBytes` 仍然有效。
 - `ARTFLOW_PLUS_METRICS_TOKEN` 设置后，`GET /metrics`（请求头
   `X-Artflow-Metrics-Token`）暴露 Prometheus 文本；未设置时返回 404。

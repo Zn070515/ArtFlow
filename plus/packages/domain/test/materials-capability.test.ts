@@ -7,7 +7,7 @@ import {
 } from "../src/index.js";
 
 describe("materials upload ceiling", () => {
-  it("accepts the 600 MiB ceiling and rejects anything above it", () => {
+  it("accepts the 800 MiB ceiling and rejects anything above it", () => {
     const accepted = compileMaterialsDefinition(
       createMaterialsDefinition(MAX_MATERIAL_UPLOAD_BYTES, ["video"]),
     );

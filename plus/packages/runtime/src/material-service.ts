@@ -284,7 +284,10 @@ export async function attachMaterialContent(
   }
   const actor = runtimeActor(deps);
   if (!Number.isSafeInteger(input.byteLength) || input.byteLength < 0 || input.byteLength > MAX_MATERIAL_UPLOAD_BYTES) {
-    throw new DomainError("MATERIAL_NOT_ALLOWED", "The uploaded content exceeds the 600 MiB ceiling.");
+    throw new DomainError(
+      "MATERIAL_NOT_ALLOWED",
+      `The uploaded content exceeds the ${MAX_MATERIAL_UPLOAD_BYTES}-byte ceiling.`,
+    );
   }
   const header = await readHeader(input.tempPath);
   let writtenKey: string | undefined;
@@ -325,7 +328,7 @@ export async function attachMaterialContent(
           throw new DomainError("FORBIDDEN", "The actor cannot store content for this material.");
         }
         // A late attach for an older staging row must not overwrite a newer
-        // upload that already became current (for example a slow 600 MiB PUT
+        // upload that already became current (for example a slow 800 MiB PUT
         // finishing after a quick replacement).
         const current = await getCurrentMaterialForUpdate(
           trx,

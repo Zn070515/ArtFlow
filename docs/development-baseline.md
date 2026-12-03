@@ -112,7 +112,7 @@ bundle import, operational adoption, participant claim, or v1 media bridge). See
   NAT does not collapse hundreds of visitors into one limit bucket; writes keep
   a per-IP ceiling controlled by `ARTFLOW_PLUS_PUBLIC_IP_CEILING_MULTIPLIER`.
   The Nginx/Caddy transport ceiling and the domain material ceiling are both
-  **600 MiB** (`MAX_MATERIAL_UPLOAD_BYTES`).
+  **800 MiB** (`MAX_MATERIAL_UPLOAD_BYTES`).
 - **Storage driver**: `ARTFLOW_PLUS_STORAGE_DRIVER=local` keeps
   `ARTFLOW_PLUS_MEDIA_DIR` / `ARTFLOW_PLUS_ARCHIVE_DIR`. `s3` selects the
   S3-compatible client (`ARTFLOW_PLUS_S3_*`) and moves material and archive

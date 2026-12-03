@@ -590,3 +590,12 @@ M8 出口证据（2026-10-26）：M8a–M8e 全部 slices 完成；E2E 覆盖注
   confirmed 更新重查；cancel 必须带原因；全部走 command receipt/audit/outbox。
 - Ops 资源卡片：资源列表、创建预约、确认、取消；Studio 资源编辑器。
 - 决策见 [ADR-0046](../architecture/adr/0046-resources-booking-authority.md)。
+
+
+## 2026-12-03 — 材料上传上限 800 MiB（已完成）
+
+- `MAX_MATERIAL_UPLOAD_BYTES` 从 600 MiB 提升到 800 MiB；音视频材料不再因
+  600 MiB 上限被拒。
+- nginx `client_max_body_size 800m`、Caddy/k8s `max_size 838860800` 与领域
+  上限保持一致；流式上传、Range 下载与既有 release 的较小 `maxBytes` 不变。
+- 决策见 [ADR-0056](../architecture/adr/0056-material-upload-ceiling-800mib.md)。

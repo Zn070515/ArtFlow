@@ -25,7 +25,9 @@
    计数，写请求额外保留每 IP 上限（`ARTFLOW_PLUS_PUBLIC_IP_CEILING_MULTIPLIER`，
    默认 200）。Compose 固定 `172.28.0.0/16`，信任代理覆盖 Caddy 与 nginx 两跳。
 2. **材料上限 600 MiB**：`MAX_MATERIAL_UPLOAD_BYTES` 是领域硬上限，Pack 默认值、
-   API 传输、nginx、Caddy、k8s 资源与文档统一到该值。
+   API 传输、nginx、Caddy、k8s 资源与文档统一到该值。（上限数值由
+   [ADR-0056](0056-material-upload-ceiling-800mib.md) 取代为 800 MiB；流式
+   传输与硬上限机制不变。）
 3. **流式材料**：上传直接写入临时文件（内存 O(64 KiB)），attach 时采用
    `putFile`；下载与归档下载使用 `readStream`，支持单段 HTTP Range。
 4. **数据库护栏**：默认 pool 20、连接超时 10s、`statement_timeout` 30s、

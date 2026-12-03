@@ -4,7 +4,7 @@ server {
 
   root /usr/share/nginx/html;
   index index.html;
-  client_max_body_size 600m;
+  client_max_body_size 800m;
 
   # Resolve at request time so an API restart never leaves a stale upstream.
   # Compose supplies the Docker embedded resolver; Kubernetes supplies cluster DNS.

@@ -16,7 +16,7 @@ http://127.0.0.1:8081 {
 
 https://{$CADDY_SITE_ADDRESS} {
 	request_body {
-		max_size 629145600
+		max_size 838860800
 	}
 	header -Server
 	header {

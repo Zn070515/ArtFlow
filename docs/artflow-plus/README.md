@@ -88,7 +88,9 @@ plus/packages/realtime  受保护的 WebSocket 核心（见 CORE.md）
 2026-11-18 已完成两轮交付加固：
 
 - 现场运行：公共限流改为按浏览器 visitor 计数并保留写请求的每 IP 上限；
-  资料上限统一为 600 MiB 且上传/下载流式化、支持 Range；ballot 不再锁整个
+  资料上限统一为 600 MiB（2026-12-03 起调整为 800 MiB，见
+  [ADR-0056](../architecture/adr/0056-material-upload-ceiling-800mib.md)）且
+  上传/下载流式化、支持 Range；ballot 不再锁整个
   activity；归档 ZIP 异步化；投影 retry/rebuild 进入 Ops；生产启用日志与
   `/metrics`；会话滑动续期；备份默认不冻结写入。详见
   [ADR-0043](../architecture/adr/0043-runtime-blocker-hardening.md)。

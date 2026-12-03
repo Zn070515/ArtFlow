@@ -2,7 +2,7 @@ import { Input } from "../../ui/Input.js";
 import { Textarea } from "../../ui/Textarea.js";
 import { integer, payloadRecord, type CapabilityEditorProps } from "./types.js";
 
-const MAX_MATERIAL_UPLOAD_BYTES = 600 * 1024 * 1024;
+const MAX_MATERIAL_UPLOAD_BYTES = 800 * 1024 * 1024;
 
 export function MaterialsEditor({ payload, onChange }: CapabilityEditorProps) {
   const record = payloadRecord(payload);
