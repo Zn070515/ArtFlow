@@ -17,7 +17,7 @@ describe("IncidentSummary", () => {
   it("shows the unresolved pulse and titles", () => {
     render(<IncidentSummary activityId="act-1" mode="formal" />);
 
-    expect(screen.getByText("1 项未解决")).toBeInTheDocument();
+    expect(screen.getByText("1 项未解决")).toHaveClass("status-pulse--danger");
     expect(screen.getByText("话筒没有声音")).toBeInTheDocument();
     expect(screen.queryByText("灯光已恢复")).not.toBeInTheDocument();
   });

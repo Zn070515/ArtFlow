@@ -62,7 +62,7 @@
 - **Fault / 故障**：无会话、无当前表演、席位置零、HOLD、已结束活动；图表显示 `—`/0% 或隐藏，不阻断命令。
 - **Anti-bloat / 反膨胀**：复用 M1 原语；只增强现有指挥条与事故卡，不新建页面或数据域。
 - **Why existing tests are insufficient / 现有测试为何不足**：现有 Live 测试断言指挥条文字与动作，不覆盖新增指标、评分/席位环和事故脉冲；本次补充展示契约断言。
-- **Gates / 门禁**：`pnpm -C plus --filter @artflow-plus/web test`、`web check`、`pnpm -C plus run check`、`uv run pytest tests/gates -q`、`check_docs.ps1`；无 schema 变更，不跑 `schema:check`。
+- **Gates / 门禁**：`pnpm -C plus --filter @artflow-plus/web test`、`web check`、`pnpm -C plus run check`、`uv run pytest tests/gates -q`、`check_docs.ps1`，以及 `pnpm -C plus --filter @artflow-plus/web test:e2e`（CI 运行；本地需要 PostgreSQL）。注意 `live-judge.spec.ts` 用 `not.toContainText("HOLD")` 判断关闭会话后不产生假 HOLD，因此指标标签不能包含裸 "HOLD"。无 schema 变更，不跑 `schema:check`。
 
 ## 6. 验收
 

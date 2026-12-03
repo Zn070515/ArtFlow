@@ -23,7 +23,7 @@ export function IncidentSummary({
   return (
     <Card className="live-incident-card" data-testid="live-incident-summary">
       <h2 className="ui-card__title">现场事故</h2>
-      <p role="status">
+      <p className="ui-field__error" role="status">
         <StatusPulse tone="danger" label={`${unresolved.length} 项未解决`} />
       </p>
       <ul className="seat-list">

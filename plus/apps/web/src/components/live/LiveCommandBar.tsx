@@ -110,12 +110,17 @@ export function LiveCommandBar({
     ? null
     : participantLabel(state.participantNames, view.current.participantId);
   const focusRound = state.rounds.find((round) => round.config.key === view.focusRoundKey);
-  const holdRoundCount = view.rounds.filter((round) => round.hold).length;
+  const holdRoundCount = state.rounds.filter((round) =>
+    round.ranking === null
+      ? round.round?.state === "locked"
+      : round.ranking.status === "hold",
+  ).length;
+  const hasFocusRound = view.focusRoundIndex !== null;
   const metrics = [
     {
       key: "round",
       label: "当前轮次",
-      value: view.focusRoundIndex === null ? "—" : `${view.focusRoundIndex + 1}/${view.rounds.length}`,
+      value: hasFocusRound ? `${view.focusRoundIndex! + 1}/${view.rounds.length}` : "—",
     },
     {
       key: "score",
@@ -125,10 +130,10 @@ export function LiveCommandBar({
     {
       key: "seats",
       label: "评委席位",
-      value: `${view.seats.assigned}/${view.seats.expected}`,
-      detail: `最低 ${view.seats.minimum}`,
+      value: hasFocusRound ? `${view.seats.assigned}/${view.seats.expected}` : "—",
+      detail: hasFocusRound ? `最低 ${view.seats.minimum}` : undefined,
     },
-    { key: "hold", label: "HOLD 轮次", value: String(holdRoundCount) },
+    { key: "hold", label: "待处理轮次", value: String(holdRoundCount) },
   ];
 
   return (
@@ -143,12 +148,14 @@ export function LiveCommandBar({
       <div className="live-command__metrics">
         <StatStrip items={metrics} />
         {view.current === null ? (
-          <DonutGauge
-            value={view.seats.assigned}
-            max={Math.max(1, view.seats.expected)}
-            label="席位就绪"
-            size={96}
-          />
+          hasFocusRound ? (
+            <DonutGauge
+              value={view.seats.assigned}
+              max={Math.max(1, view.seats.expected)}
+              label="席位就绪"
+              size={96}
+            />
+          ) : null
         ) : (
           <DonutGauge
             value={view.current.scoreCount}

@@ -135,7 +135,7 @@ describe("LiveCommandBar", () => {
     expect(bar).toHaveTextContent("席位 2/2（最低 1）");
     expect(bar).toHaveTextContent("可评分");
     expect(within(bar).getByText("当前轮次")).toBeInTheDocument();
-    expect(within(bar).getByText("HOLD 轮次")).toBeInTheDocument();
+    expect(within(bar).getByText("待处理轮次")).toBeInTheDocument();
     expect(within(bar).getByRole("img", { name: "评分进度 50%" })).toBeInTheDocument();
     expect(bar).toHaveTextContent("第 1 轮 · 第 2 位");
     expect(within(bar).getByRole("link", { name: "去评分" })).toHaveAttribute("href", "#round-round-1");
@@ -206,6 +206,7 @@ describe("LiveCommandBar", () => {
 
     const bar = screen.getByTestId("live-command");
     expect(bar).toHaveTextContent("活动已结束");
+    expect(bar).not.toHaveTextContent("0/0");
     expect(within(bar).queryByRole("link", { name: "去启动会话" })).not.toBeInTheDocument();
     expect(within(bar).queryByRole("link", { name: "去评分" })).not.toBeInTheDocument();
   });
