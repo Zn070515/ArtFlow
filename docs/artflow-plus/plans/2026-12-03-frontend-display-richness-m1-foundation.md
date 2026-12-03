@@ -2124,6 +2124,27 @@ git commit -m "feat(web): export the display primitive library"
 | No schema or index changes | No backend files; `schema:check` is not in M1 gates |
 | Dependency scope is frontend-only | Only `d3-scale` / `d3-shape` and their types are added to `@artflow-plus/web` |
 
+### Post-review fixes (2026-12-03)
+
+The independent M1 review reported ten findings. All were verified against the
+implementation and fixed:
+
+| Area | Fix |
+| --- | --- |
+| `DonutGauge` | The d3 arc path is now translated to the ring centre instead of rendering in the SVG corner. |
+| Podium CSS | The primitive is namespaced as `.display-podium*`; it no longer collides with the results page's `.podium`. |
+| `PosterImage` | A failed image resets when `src` changes, so a reused card can recover. |
+| `Heatmap` | Missing cells render `—` with a "无数据" label; an empty matrix renders the empty state instead of a header-only table. |
+| `Reveal` | The 1.5s fallback timer is cleared when the observer reports intersection. |
+| `Sparkline` | Added explicit accent/neutral colour rules. |
+| `Stagger` | Added the actual stagger-in animation; it is disabled under reduced motion. |
+| `BarSeries` test | The negative-value test now asserts the zero baseline, x positions, and widths instead of a tautological width >= 0 check. |
+| `CountUp` | Animates from the previous value rather than restarting at zero on every update. |
+| `CountdownRing` | Invalid targets show "时间未确定" instead of "已开始"; the ring window is configurable through `windowMs`. |
+
+Verification after the fixes: 135 test files / 477 tests, workspace check,
+70 structural gates, and 298 documentation files.
+
 ## M2–M4 Plan Handoff
 
 M2–M4 page plans are written at the start of each milestone, after M1's component APIs are real, so they can reference exact props and existing page markup instead of guessing. Each milestone gets its own plan file under `docs/artflow-plus/plans/` and its own branch, as required by the spec's milestone table.
