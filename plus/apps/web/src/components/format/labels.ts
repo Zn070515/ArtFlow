@@ -92,6 +92,8 @@ export const AGGREGATE_STATUS_LABELS: Readonly<Record<string, string>> = {
   ...ROUND_STATE_LABELS,
   ...PERFORMANCE_STATE_LABELS,
   uploaded: "已上传",
+  missing: "缺失",
+  needs_supplement: "需补充",
   pending: "待处理",
   active: "生效",
   revoked: "已撤销",

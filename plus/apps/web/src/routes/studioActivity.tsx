@@ -12,6 +12,7 @@ import {
 import { FormDialog } from "../components/ui/Dialog.js";
 import { RequireSession } from "../auth/RequireSession.js";
 import { hasStudioAccess, useSession } from "../auth/SessionProvider.js";
+import { StatStrip } from "../components/display/index.js";
 import { CAPABILITY_LABELS, label } from "../components/format/labels.js";
 import { DefinitionEditor } from "../components/studio/DefinitionEditor.js";
 import { ReleasePanel } from "../components/studio/ReleasePanel.js";
@@ -36,6 +37,8 @@ function GuidedSummary({ state }: { readonly state: StudioState }) {
   const manifest = state.draft?.package as
     | { manifest?: { key?: string; title?: string } }
     | undefined;
+  const compiledCapabilities = state.compiled?.capabilities.length ?? 0;
+  const runningSessions = state.sessions.filter((session) => session.status === "running").length;
   return (
     <Card>
       <h2 className="ui-card__title">组合</h2>
@@ -52,6 +55,20 @@ function GuidedSummary({ state }: { readonly state: StudioState }) {
           已编译：{state.compiled.capabilities.map((item) => label(CAPABILITY_LABELS, item)).join("、")}
         </p>
       )}
+      <div className="guided-summary__stats">
+        <StatStrip
+          items={[
+            {
+              key: "enabled",
+              label: "启用能力",
+              value: String(state.activity.enabledCapabilities.length),
+            },
+            { key: "compiled", label: "已编译能力", value: String(compiledCapabilities) },
+            { key: "releases", label: "已发布版本", value: String(state.releases.length) },
+            { key: "sessions", label: "运行中会话", value: String(runningSessions) },
+          ]}
+        />
+      </div>
     </Card>
   );
 }

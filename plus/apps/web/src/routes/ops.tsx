@@ -16,6 +16,13 @@ import {
   label,
 } from "../components/format/labels.js";
 import {
+  DataLegend,
+  DonutGauge,
+  StackedBar,
+  type ChartDatum,
+  type Tone,
+} from "../components/display/index.js";
+import {
   deriveRiskRow,
   deriveRiskSummary,
   type RiskItem,
@@ -58,6 +65,14 @@ const RISK_RANK: Readonly<Record<RiskRowStatus, number>> = {
   ready: 3,
   closed: 4,
 };
+
+function riskTone(status: RiskRowStatus): Tone {
+  if (status === "blocked") return "danger";
+  if (status === "attention") return "warning";
+  if (status === "ready") return "success";
+  if (status === "preparing") return "info";
+  return "neutral";
+}
 
 export function OpsPage() {
   useDocumentTitle("运营风险 · ArtFlow");
@@ -113,6 +128,15 @@ function OpsContent() {
   ) ?? [];
   const riskById = new Map(riskRows.map((row) => [row.activity.id, row]));
   const summary = deriveRiskSummary(riskRows);
+  const actionableRiskRows = riskRows.filter((row) => row.status !== "closed");
+  const riskSegments: readonly ChartDatum[] = (
+    ["blocked", "attention", "preparing", "ready", "closed"] as const
+  ).map((status) => ({
+    key: status,
+    label: RISK_STATUS_LABELS[status],
+    value: summary[status],
+    tone: riskTone(status),
+  }));
   // A missing row means "no attention" only when the risk read actually
   // succeeded. On 403/500/pending the risk cell must say unknown; otherwise
   // every activity looks risk-free and the only-risk filter empties the list.
@@ -208,13 +232,46 @@ function OpsContent() {
             <Button variant="secondary" onClick={() => { void riskQuery.refetch(); }}>重试</Button>
           </>
         ) : (
-          <div className="risk-summary__stats">
-            {(["blocked", "attention", "preparing", "ready", "closed"] as const).map((status) => (
-              <span key={status} className={`risk-stat risk-stat--${status}`}>
-                {RISK_STATUS_LABELS[status]} <strong>{summary[status]}</strong>
-              </span>
-            ))}
-          </div>
+          <>
+            <div className="risk-summary__stats">
+              {(["blocked", "attention", "preparing", "ready", "closed"] as const).map((status) => (
+                <span key={status} className={`risk-stat risk-stat--${status}`}>
+                  {RISK_STATUS_LABELS[status]} <strong>{summary[status]}</strong>
+                </span>
+              ))}
+            </div>
+            {riskRows.length === 0 ? (
+              <p className="ui-card__description">还没有风险数据。</p>
+            ) : (
+              <div className="risk-summary__visual">
+                <div className="risk-summary__chart">
+                  <StackedBar ariaLabel="风险分布" segments={riskSegments} />
+                  <DataLegend
+                    items={riskSegments.map((segment) => ({
+                      key: segment.key,
+                      label: segment.label,
+                      tone: segment.tone ?? "neutral",
+                    }))}
+                  />
+                </div>
+                {actionableRiskRows.length === 0 ? (
+                  <p className="ui-card__description">没有进行中的活动。</p>
+                ) : (
+                  <div className="risk-summary__readiness">
+                    <DonutGauge
+                      value={Math.min(summary.ready, actionableRiskRows.length)}
+                      max={actionableRiskRows.length}
+                      label="就绪活动"
+                      size={96}
+                    />
+                    <p className="ui-card__description">
+                      就绪活动 {Math.min(summary.ready, actionableRiskRows.length)}/{actionableRiskRows.length}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </Card>
       {query.data.length === 0 ? (

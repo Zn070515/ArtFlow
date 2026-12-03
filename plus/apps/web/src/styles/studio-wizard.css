@@ -98,6 +98,17 @@
   align-items: flex-start;
 }
 
+.studio-readiness__score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.guided-summary__stats {
+  margin-top: var(--space-3);
+}
+
 .studio-readiness__steps {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

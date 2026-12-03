@@ -1,4 +1,13 @@
 import type { ActivityAnalyticsResponse } from "../../api/analytics.js";
+import {
+  BarSeries,
+  ChartFrame,
+  DataLegend,
+  DonutGauge,
+  StackedBar,
+  type ChartDatum,
+  type Tone,
+} from "../display/index.js";
 import { AGGREGATE_STATUS_LABELS, label } from "../format/labels.js";
 import { Card } from "../ui/Card.js";
 import { describeRisk } from "./riskCatalog.js";
@@ -10,11 +19,43 @@ function statusSummary(values: Readonly<Record<string, number>>): string {
     : entries.map(([status, count]) => `${label(AGGREGATE_STATUS_LABELS, status)} ${count}`).join(" · ");
 }
 
+function statusTone(status: string): Tone {
+  if (["approved", "locked", "confirmed", "active", "released", "done", "resolved"].includes(status)) {
+    return "success";
+  }
+  if (["submitted", "need_supplement", "needs_supplement", "open", "pending", "in_progress"].includes(status)) {
+    return "warning";
+  }
+  if (["rejected", "missing", "blocked", "failed", "revoked", "stale"].includes(status)) {
+    return "danger";
+  }
+  if (["withdrawn", "closed", "cancelled", "expired"].includes(status)) {
+    return "neutral";
+  }
+  return "info";
+}
+
+function statusData(values: Readonly<Record<string, number>>): ChartDatum[] {
+  return Object.entries(values).map(([status, value]) => ({
+    key: status,
+    label: label(AGGREGATE_STATUS_LABELS, status),
+    value,
+    tone: statusTone(status),
+  }));
+}
+
 export function ActivityAnalyticsCard({
   analytics,
 }: {
   readonly analytics: ActivityAnalyticsResponse;
 }) {
+  const registrationData = statusData(analytics.registration.byStatus);
+  const materialData = statusData(analytics.materialChecks.byStatus);
+  const capabilities = analytics.activity.enabledCapabilities;
+  const hasRegistration = capabilities.includes("registration");
+  const hasMaterials = capabilities.includes("materials");
+  const hasCompetition = capabilities.includes("competition");
+
   return (
     <Card className="activity-analytics-card">
       <div className="activity-analytics-header">
@@ -31,6 +72,52 @@ export function ActivityAnalyticsCard({
         <div className="analytics-stat"><span>当前赛果发布</span><strong>{analytics.publishing.resultReleases.byStatus.active ?? 0}</strong><small>{statusSummary(analytics.publishing.resultReleases.byStatus)}</small></div>
         <div className="analytics-stat"><span>当前归档包</span><strong>{analytics.archive.currentPackages}</strong><small>历史版本 {analytics.archive.totalPackages}</small></div>
       </div>
+      {hasRegistration || hasMaterials || hasCompetition ? (
+        <div className="analytics-charts">
+          {hasRegistration ? (
+            <ChartFrame
+              title="报名状态"
+              summary={statusSummary(analytics.registration.byStatus)}
+              empty={analytics.registration.total === 0}
+              emptyLabel="还没有报名"
+            >
+              <BarSeries ariaLabel="报名状态分布" data={registrationData} />
+            </ChartFrame>
+          ) : null}
+          {hasMaterials ? (
+            <ChartFrame
+              title="材料状态"
+              summary={statusSummary(analytics.materialChecks.byStatus)}
+              empty={analytics.materialChecks.total === 0}
+              emptyLabel="还没有材料记录"
+            >
+              <StackedBar ariaLabel="材料状态分布" segments={materialData} />
+              <DataLegend
+                items={materialData.map((datum) => ({
+                  key: datum.key,
+                  label: datum.label,
+                  tone: datum.tone ?? "neutral",
+                }))}
+              />
+            </ChartFrame>
+          ) : null}
+          {hasCompetition ? (
+            <ChartFrame
+              title="回合就绪"
+              summary={`${analytics.competition.rounds.locked}/${analytics.competition.rounds.total} 个回合已锁定`}
+              empty={analytics.competition.rounds.total === 0}
+              emptyLabel="还没有比赛回合"
+            >
+              <DonutGauge
+                value={analytics.competition.rounds.locked}
+                max={analytics.competition.rounds.total}
+                label="回合就绪"
+                size={112}
+              />
+            </ChartFrame>
+          ) : null}
+        </div>
+      ) : null}
       <div className="analytics-attention">
         <h3>运营注意项</h3>
         {(() => {
