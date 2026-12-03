@@ -21,6 +21,18 @@
     --color-danger: var(--p-red-600);
     --color-info: var(--p-blue-500);
     --color-neutral: var(--p-neutral-500);
+    /* Chart palette for the paper theme. */
+    --chart-1: #1d6f8f;
+    --chart-2: #b25000;
+    --chart-3: #1d7d34;
+    --chart-4: #6b4fa1;
+    --chart-5: #8a5a2b;
+    --chart-6: #3f6f5f;
+    --chart-grid: var(--p-neutral-250);
+    --chart-axis: var(--p-neutral-500);
+    --chart-positive: var(--p-green-600);
+    --chart-warning: var(--p-amber-600);
+    --chart-danger: var(--p-red-600);
   }
 
   [data-theme="graphite"] {
@@ -43,6 +55,18 @@
     --color-danger: var(--p-red-400);
     --color-info: var(--p-cyan-400);
     --color-neutral: var(--p-graphite-200);
+    /* Chart palette for the graphite theme. */
+    --chart-1: #75c9ed;
+    --chart-2: #e8b45a;
+    --chart-3: #7ddba2;
+    --chart-4: #b9a0e6;
+    --chart-5: #d9a46a;
+    --chart-6: #8fd0bd;
+    --chart-grid: var(--p-graphite-500);
+    --chart-axis: var(--p-graphite-200);
+    --chart-positive: var(--p-green-400);
+    --chart-warning: var(--p-amber-400);
+    --chart-danger: var(--p-red-400);
   }
 
   :root,
@@ -66,5 +90,17 @@
     --color-danger: var(--p-red-300);
     --color-info: var(--p-cyan-400);
     --color-neutral: var(--p-bone-muted);
+    /* Chart palette for the afterglow theme (also the :root fallback). */
+    --chart-1: #75c9ed;
+    --chart-2: #e8b45a;
+    --chart-3: #7ddba2;
+    --chart-4: #b9a0e6;
+    --chart-5: #d9a46a;
+    --chart-6: #8fd0bd;
+    --chart-grid: var(--p-graphite-500);
+    --chart-axis: var(--p-bone-muted);
+    --chart-positive: var(--p-green-400);
+    --chart-warning: var(--p-amber-300);
+    --chart-danger: var(--p-red-300);
   }
 }

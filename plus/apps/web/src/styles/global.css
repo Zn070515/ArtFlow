@@ -14,5 +14,6 @@
 @import "./console.css";
 @import "./workspace.css";
 @import "./ui.css";
+@import "./display.css";
 @import "./toast.css";
 @import "./live-command.css";

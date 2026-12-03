@@ -39,6 +39,11 @@
     --duration-fast: 120ms;
     --duration-base: 180ms;
     --ease-out: cubic-bezier(.2,.8,.2,1);
+    --motion-fast: 120ms;
+    --motion-base: 220ms;
+    --motion-slow: 420ms;
+    --ease-standard: cubic-bezier(.2,.8,.2,1);
+    --ease-emphasized: cubic-bezier(.2,.9,.1,1);
 
     --font-body: "Inter Variable", "Noto Sans SC Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
     --font-ui-display: var(--font-body);
