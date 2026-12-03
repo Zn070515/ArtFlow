@@ -107,6 +107,7 @@
   .reveal { opacity: 1; transform: none; }
   .reveal--hidden { opacity: 0; transform: translateY(8px); }
   .reveal--visible { opacity: 1; transform: none; transition: opacity var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard); }
+  .stagger { --stagger-index: 0; }
   .stagger > * { animation-delay: calc(var(--stagger-index, 0) * 40ms); }
   .status-pulse { display: inline-flex; align-items: center; gap: var(--space-1); }
   .status-pulse::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: status-pulse 2s var(--ease-standard) infinite; }
