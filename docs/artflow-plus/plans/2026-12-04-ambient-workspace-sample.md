@@ -6,20 +6,21 @@
 
 ## 1. 目标
 
-把 Workspace 做成 Ambient OS 的第一块完整视觉样板：
+把 Workspace 做成 Ambient OS 的第一块完整视觉样板，并把同一材质扩展到 Console 与 Portal：
 
-- Aurora 深色/浅色环境背景、缓慢流动的光斑、鼠标跟随聚光。
-- 磨砂玻璃侧栏、顶栏与活动卡片。
-- 活动卡片悬停时出现柔和高光、轻微倾斜与抬升，离开后自然回弹。
-- 环境光按活动状态区分：进行中冷青、待关注暖橙、已结束琥珀、草稿淡紫。
+- Workspace：Aurora 环境背景、鼠标跟随聚光、玻璃卡片、悬停倾斜与状态环境光。
+- Studio：克制的玻璃编辑工作台、能力依赖与诊断反馈。
+- Ops：玻璃仪表盘、风险热区与数据图形。
+- Live：指挥中心材质、状态脉冲与呼吸边框。
+- Portal：活动主页的环境光与入场编排、赛果舞台光、大屏光晕。
 - 状态仍由文字与 Badge 表达，颜色/动效仅是辅助。
 
 ## 2. 非目标
 
-- 本轮只改 Workspace；Ops/Studio/Live/Portal 保持现有材质。
 - 不改任何业务查询、权限、命令或数据结构。
 - 不引入 WebGL、Three.js 或新的动效/图表库。
 - 不做全站主题重写；`paper/graphite/afterglow` 仍保留。
+- 不把 Ambient 材质应用到账号、报名表单等以密度为先的页面。
 
 ## 3. 实现
 
@@ -40,6 +41,16 @@
 
 - `ambient.css` 在 `[data-ambient="workspace"]` 下定义背景、玻璃、光斑与聚光变量；`paper` 主题有一组浅色覆盖。
 - 所有动画变量复用 `--ease-standard` / `--ease-emphasized`。
+
+### 3.4 Surface personalities
+
+| 表面 | 材质 | 实现 |
+| --- | --- | --- |
+| Workspace | B + C | 最强 Aurora、鼠标聚光、卡片倾斜、聚合状态环境光 |
+| Studio | C + 少量 D | 玻璃卡片、就绪环、能力依赖 chip、诊断光 |
+| Ops | C + D | 玻璃卡片、风险热区辉光、数据图形 |
+| Live | D + B | 指挥条呼吸边框、冷青环境光、状态脉冲 |
+| Portal | B + C | 活动主页环境光与入场、赛果舞台光、大屏光晕 |
 
 ## 4. 测试
 
@@ -62,7 +73,8 @@
 
 ## 6. 验收
 
-- Workspace 在 graphite/paper 下均可见环境光与玻璃卡片。
-- 悬停卡片有聚光、轻微倾斜和抬升；减少动效时无位移。
-- Ops/Studio/Live 不受影响。
+- Workspace、Studio、Ops、Live 在 graphite/paper 下均可见环境光与玻璃卡片。
+- Workspace 悬停卡片有聚光、轻微倾斜和抬升；减少动效时无位移。
+- Portal 的活动主页、赛果与大屏有环境光与入场编排。
+- 账号与报名表单保持原有密度材质。
 - 全量测试、类型检查、结构门禁、文档校验通过。
