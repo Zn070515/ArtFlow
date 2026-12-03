@@ -61,15 +61,31 @@ describe("PortalShell and ConsoleShell", () => {
     expect(document.querySelector(".ambient-backdrop")).not.toBeNull();
   });
 
-  it("keeps other Console surfaces on the standard material", () => {
-    locationMock.mockReturnValue({ pathname: "/ops/activity-1" });
+  it.each([
+    ["/studio/act-1", "studio"],
+    ["/ops/act-1", "ops"],
+    ["/live/act-1", "live"],
+  ])("opts %s into the %s Ambient surface", (pathname, surface) => {
+    locationMock.mockReturnValue({ pathname });
     render(
       <ConsoleShell>
         <p>page</p>
       </ConsoleShell>,
     );
 
-    expect(document.querySelector('[data-ambient="workspace"]')).toBeNull();
+    expect(document.querySelector(`[data-ambient="${surface}"]`)).not.toBeNull();
+    expect(document.querySelector(".ambient-backdrop")).not.toBeNull();
+  });
+
+  it("keeps account and participant Console surfaces on the standard material", () => {
+    locationMock.mockReturnValue({ pathname: "/accounts" });
+    render(
+      <ConsoleShell>
+        <p>page</p>
+      </ConsoleShell>,
+    );
+
+    expect(document.querySelector("[data-ambient]")).toBeNull();
     expect(document.querySelector(".ambient-backdrop")).toBeNull();
   });
 
