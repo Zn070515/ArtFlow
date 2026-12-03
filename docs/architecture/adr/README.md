@@ -47,7 +47,7 @@ ArtFlow-Plus 的架构决策。状态：`proposed`（规划中）、`accepted`�
 | [0040](0040-live-projection-sticky-recovery.md) | Live Projection block 必须 sticky；读面暴露 stale；显式 rebuild 恢复 | accepted |
 | [0041](0041-contract-harness.md) | 契约测试用仓库内小型 Descriptor + Adapter harness；真实 PostgreSQL；不引入 Pact Broker | accepted |
 | [0042](0042-live-account-authorization.md) | 授权读取账号当前状态；会话快照不参与授权；账号管理由 account.manage 收口 | accepted |
-| [0043](0043-runtime-blocker-hardening.md) | 公共限流按 visitor、600 MiB 流式材料、ballot 锁顺序、归档异步 ZIP、投影恢复入口、日志/指标 | accepted |
+| [0043](0043-runtime-blocker-hardening.md) | 公共限流按 visitor、600 MiB 流式材料、ballot 锁顺序、归档异步 ZIP、投影恢复入口、日志/指标（材料上限数值已被 0056 取代） | accepted |
 | [0044](0044-ha-identity-and-recovery.md) | 多副本 + S3 存储 + CNPG/PITR、TOTP/OIDC、SMTP 密码找回、手动 release readiness | accepted |
 | [0045](0045-outbox-email-notifications.md) | worker 扫描 outbox 发送报名/审核/日程/赛果邮件；cursor + 去重 + 重试 | accepted |
 | [0046](0046-resources-booking-authority.md) | resources 定义随 release 冻结；预约 draft/confirmed/cancelled；advisory lock 裁决冲突 | accepted |
@@ -60,6 +60,7 @@ ArtFlow-Plus 的架构决策。状态：`proposed`（规划中）、`accepted`�
 | [0053](0053-reliability-invariants-gate.md) | 可靠性模式写成结构门禁；CodeQL 例外改为代码内注释；补会话续期与 MFA 行为测试 | accepted |
 | [0054](0054-global-audit-realtime-and-upgrade.md) | 实时订阅随会话/权限撤权；会话摘要改为 expand-contract；补偿失败保留 intent；材料用上传序号 | accepted |
 | [0055](0055-cross-module-seams.md) | Outbox 分区锁保证提交顺序；命令重放前重验权限；实时异常隔离；跨模块 seam 契约清单 | accepted |
+| [0056](0056-material-upload-ceiling-800mib.md) | 材料上传上限由 600 MiB 提升到 800 MiB，传输与领域口径保持一致 | accepted |
 
 新增 ADR 的规则：
 
