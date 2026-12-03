@@ -104,4 +104,21 @@ describe("DefinitionEditor Professional Mode", () => {
     expect(call[3]).toBe(3);
     expect((call[2] as typeof parsed).capabilities.registration.payload.lifecycle).toBe("final");
   });
+
+  it("does not silently overwrite unsaved edits when the draft revision changes", () => {
+    const view = render(<DefinitionEditor state={state} onChanged={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("报名生命周期"), { target: { value: "final" } });
+    fireEvent.click(screen.getByRole("tab", { name: "高级 JSON" }));
+    const edited = (screen.getByLabelText("活动定义 JSON") as HTMLTextAreaElement).value;
+
+    view.rerender(
+      <DefinitionEditor
+        state={{ ...state, draft: { ...state.draft!, revision: 4 } }}
+        onChanged={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/草稿已被其他操作更新/)).toBeInTheDocument();
+    expect((screen.getByLabelText("活动定义 JSON") as HTMLTextAreaElement).value).toBe(edited);
+  });
 });

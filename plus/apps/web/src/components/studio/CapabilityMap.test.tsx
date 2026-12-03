@@ -51,4 +51,19 @@ describe("CapabilityMap", () => {
 
     expect(screen.getByText("能力依赖暂时无法加载。")).toBeInTheDocument();
   });
+
+  it("skips the request and shows the empty state when nothing is enabled", () => {
+    render(<CapabilityMap enabledCapabilities={[]} />);
+
+    expect(useQueryMock).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
+    expect(screen.getByText("还没有启用能力。")).toBeInTheDocument();
+  });
+
+  it("marks a capability that is no longer registered", () => {
+    render(<CapabilityMap enabledCapabilities={["removed-capability"]} />);
+
+    expect(screen.getByText("未注册")).toBeInTheDocument();
+  });
 });

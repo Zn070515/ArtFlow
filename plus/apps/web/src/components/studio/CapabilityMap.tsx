@@ -12,11 +12,15 @@ export function CapabilityMap({
   const query = useQuery({
     queryKey: ["capabilities"],
     queryFn: fetchCapabilities,
+    enabled: enabledCapabilities.length > 0,
     retry: false,
     staleTime: 60_000,
   });
   const enabled = new Set(enabledCapabilities);
 
+  if (enabledCapabilities.length === 0) {
+    return <p className="ui-card__description">还没有启用能力。</p>;
+  }
   if (query.data === undefined) {
     return (
       <p className="ui-card__description">
@@ -28,13 +32,14 @@ export function CapabilityMap({
   const manifests = new Map(
     query.data.capabilities.map((manifest) => [manifest.identity, manifest]),
   );
-  const rows = enabledCapabilities.map((identity) => ({
-    identity,
-    dependencies: manifests.get(identity)?.dependencies ?? [],
-  }));
-  if (rows.length === 0) {
-    return <p className="ui-card__description">还没有启用能力。</p>;
-  }
+  const rows = enabledCapabilities.map((identity) => {
+    const manifest = manifests.get(identity);
+    return {
+      identity,
+      registered: manifest !== undefined,
+      dependencies: manifest?.dependencies ?? [],
+    };
+  });
 
   return (
     <div className="capability-map">
@@ -45,12 +50,14 @@ export function CapabilityMap({
             <span className="capability-map__name">
               {label(CAPABILITY_LABELS, row.identity)}
             </span>
-            {row.dependencies.length === 0 ? (
+            {!row.registered ? (
+              <Badge tone="danger">未注册</Badge>
+            ) : row.dependencies.length === 0 ? (
               <span className="capability-map__none">无依赖</span>
             ) : (
               <span className="capability-map__deps">
                 {row.dependencies.map((dependency) => {
-                  const satisfied = enabled.has(dependency);
+                  const satisfied = enabled.has(dependency) && manifests.has(dependency);
                   return (
                     <Badge key={dependency} tone={satisfied ? "success" : "warning"}>
                       {label(CAPABILITY_LABELS, dependency)} · {satisfied ? "已启用" : "未启用"}

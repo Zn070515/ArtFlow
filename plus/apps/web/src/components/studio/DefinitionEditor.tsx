@@ -61,14 +61,36 @@ export function DefinitionEditor({
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState<unknown>(null);
+  const [conflict, setConflict] = useState(false);
+  const activityIdRef = useRef(state.activity.id);
+  const draftRevisionRef = useRef(state.draft?.revision);
 
   useEffect(() => {
-    const next = defaultPackage(state);
-    setPkg(next);
-    setText(JSON.stringify(next, null, 2));
-    setJsonError(null);
-    setDirty(false);
-  }, [state.activity.id, state.draft?.revision]);
+    const reset = (): void => {
+      const next = defaultPackage(state);
+      setPkg(next);
+      setText(JSON.stringify(next, null, 2));
+      setJsonError(null);
+      setDirty(false);
+      setConflict(false);
+    };
+    if (activityIdRef.current !== state.activity.id) {
+      activityIdRef.current = state.activity.id;
+      draftRevisionRef.current = state.draft?.revision;
+      reset();
+      return;
+    }
+    const revision = state.draft?.revision;
+    if (revision !== draftRevisionRef.current) {
+      draftRevisionRef.current = revision;
+      if (dirty) {
+        setConflict(true);
+        return;
+      }
+    }
+    if (dirty) return;
+    reset();
+  }, [state.activity.id, state.draft?.revision, dirty]);
 
   useEffect(() => {
     if (!dirty || readOnly) return;
@@ -156,6 +178,11 @@ export function DefinitionEditor({
         </div>
       </div>
       {message === null ? null : <p className="form-success" role="status">{message}</p>}
+      {conflict ? (
+        <p className="ui-field__error" role="alert">
+          草稿已被其他操作更新；你的本地修改未被覆盖，请确认后再保存。
+        </p>
+      ) : null}
       {error === null ? null : (
         <div className="studio-issue" role="alert">
           <p>{error}</p>

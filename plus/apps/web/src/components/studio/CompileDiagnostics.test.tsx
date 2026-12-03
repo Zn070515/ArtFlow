@@ -16,13 +16,17 @@ describe("CompileDiagnostics", () => {
     expect(screen.getByText("编译问题")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "编译问题分布" })).toBeInTheDocument();
+    expect(screen.getByText("问卷")).toBeInTheDocument();
+    expect(screen.getByText("材料")).toBeInTheDocument();
     expect(screen.getAllByText("MISSING_QUESTION").length).toBeGreaterThan(0);
     expect(screen.getByText("Too large")).toBeInTheDocument();
   });
 
   it("only accepts well-formed compile issue details", () => {
     expect(compileIssues(issues)).toHaveLength(3);
+    expect(compileIssues([])).toEqual([]);
     expect(compileIssues("not an array")).toBeNull();
     expect(compileIssues([{ code: "MISSING_PATH" }])).toBeNull();
+    expect(compileIssues([...issues, { code: "MISSING_PATH" }])).toBeNull();
   });
 });

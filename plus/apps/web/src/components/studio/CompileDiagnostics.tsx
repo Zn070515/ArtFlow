@@ -1,4 +1,5 @@
 import { BarSeries, ChartFrame, StatStrip } from "../display/index.js";
+import { CAPABILITY_LABELS, label } from "../format/labels.js";
 import { Badge } from "../ui/Badge.js";
 
 export interface CompileDiagnosticIssue {
@@ -9,6 +10,7 @@ export interface CompileDiagnosticIssue {
 
 export function compileIssues(details: unknown): readonly CompileDiagnosticIssue[] | null {
   if (!Array.isArray(details)) return null;
+  if (details.length === 0) return [];
   const issues = details.filter(
     (item): item is CompileDiagnosticIssue =>
       typeof item === "object" &&
@@ -17,7 +19,16 @@ export function compileIssues(details: unknown): readonly CompileDiagnosticIssue
       typeof (item as { message?: unknown }).message === "string" &&
       typeof (item as { path?: unknown }).path === "string",
   );
-  return issues.length === 0 ? null : issues;
+  return issues.length === details.length ? issues : null;
+}
+
+function diagnosticBucket(path: string): { readonly key: string; readonly label: string } {
+  const segments = path.split(".");
+  const raw = segments[0] === "capabilities"
+    ? segments[1] ?? path
+    : segments[0] ?? path;
+  const friendly = label(CAPABILITY_LABELS, raw);
+  return { key: raw, label: friendly === "—" ? raw : friendly };
 }
 
 export function CompileDiagnostics({
@@ -25,14 +36,19 @@ export function CompileDiagnostics({
 }: {
   readonly issues: readonly CompileDiagnosticIssue[];
 }) {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, { readonly label: string; value: number }>();
   for (const issue of issues) {
-    counts.set(issue.path, (counts.get(issue.path) ?? 0) + 1);
+    const bucket = diagnosticBucket(issue.path);
+    const current = counts.get(bucket.key);
+    counts.set(bucket.key, {
+      label: bucket.label,
+      value: (current?.value ?? 0) + 1,
+    });
   }
-  const data = [...counts].map(([path, value]) => ({
-    key: path,
-    label: path,
-    value,
+  const data = [...counts].map(([key, entry]) => ({
+    key,
+    label: entry.label,
+    value: entry.value,
     tone: "danger" as const,
   }));
 
