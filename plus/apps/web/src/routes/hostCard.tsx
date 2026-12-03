@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { fetchPublicEvent } from "../api/publicEvent.js";
 import { fetchPublicCurrent } from "../api/tickets-public.js";
+import { StatusPulse, Timeline } from "../components/display/index.js";
 import { formatEventTime } from "../components/portal/EventHero.js";
 
 function programRows(program: readonly { order: number; name: string; song: string; note: string }[]) {
@@ -50,6 +51,14 @@ export function HostCardPage() {
       <header className="host-card__header">
         <p className="eyebrow">ARTFLOW · HOST CARD</p>
         <h1>{siteData?.activity.title ?? publicCode}</h1>
+        {siteData === undefined ? null : (
+          <p>
+            <StatusPulse
+              tone={siteData.activity.status === "closed" ? "neutral" : "success"}
+              label={siteData.activity.status === "closed" ? "已结束" : "进行中"}
+            />
+          </p>
+        )}
         <p>
           {[siteData?.profile.venue, startsAt].filter((value) => value !== undefined && value !== "").join(" · ")}
         </p>
@@ -79,15 +88,19 @@ export function HostCardPage() {
 
       <section className="host-card__section host-card__break">
         <h2>{hasSchedule ? "流程" : "节目单"}</h2>
-        {!hasSchedule && !hasProgram ? <p>节目单尚未发布</p> : (
-          <ol>
-            {hasSchedule ? schedule.map((entry) => (
-              <li key={`slot-${entry.order}-${entry.title}`}>
-                <strong>{entry.slotLabel}</strong> {entry.title}
-                {entry.note === "" ? null : <span> · {entry.note}</span>}
-              </li>
-            )) : programRows(program)}
-          </ol>
+        {!hasSchedule && !hasProgram ? <p>节目单尚未发布</p> : hasSchedule ? (
+          <Timeline
+            ariaLabel="流程"
+            currentKey={now === null ? undefined : String(now.order)}
+            items={schedule.map((entry) => ({
+              key: String(entry.order),
+              label: entry.title,
+              meta: entry.slotLabel,
+              detail: entry.note,
+            }))}
+          />
+        ) : (
+          <ol>{programRows(program)}</ol>
         )}
       </section>
 
