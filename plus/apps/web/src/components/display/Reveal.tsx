@@ -21,9 +21,11 @@ export function Reveal({ children, once = true }: RevealProps) {
     }
     const node = ref.current;
     if (node === null) return;
+    let fallback = 0;
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
+          window.clearTimeout(fallback);
           setVisible(true);
           if (once) observer.disconnect();
         } else if (!once) {
@@ -34,7 +36,7 @@ export function Reveal({ children, once = true }: RevealProps) {
     observer.observe(node);
     // If the observer never fires (unsupported/buggy environment), reveal the
     // content anyway so a display enhancement can never hide real information.
-    const fallback = window.setTimeout(() => setVisible(true), 1500);
+    fallback = window.setTimeout(() => setVisible(true), 1500);
     return () => {
       observer.disconnect();
       window.clearTimeout(fallback);

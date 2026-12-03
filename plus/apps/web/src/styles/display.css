@@ -8,6 +8,8 @@
   .chart-frame__empty { margin: 0; padding: var(--space-4); border: 1px dashed var(--color-line); border-radius: var(--radius-3); color: var(--color-text-muted); font-size: var(--text-2); text-align: center; }
 
   .sparkline { width: 100%; max-width: 220px; height: auto; color: var(--chart-1); overflow: visible; }
+  .sparkline--accent { color: var(--chart-1); }
+  .sparkline--neutral { color: var(--chart-axis); }
   .sparkline--success { color: var(--chart-positive); }
   .sparkline--warning { color: var(--chart-warning); }
   .sparkline--danger { color: var(--chart-danger); }
@@ -109,7 +111,8 @@
   .reveal--hidden { opacity: 0; transform: translateY(8px); }
   .reveal--visible { opacity: 1; transform: none; transition: opacity var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard); }
   .stagger { --stagger-index: 0; }
-  .stagger > * { animation-delay: calc(var(--stagger-index, 0) * 40ms); }
+  .stagger > * { animation: stagger-in var(--motion-base) var(--ease-standard) both; animation-delay: calc(var(--stagger-index, 0) * 40ms); }
+  @keyframes stagger-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .status-pulse { display: inline-flex; align-items: center; gap: var(--space-1); }
   .status-pulse::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: status-pulse 2s var(--ease-standard) infinite; }
   @keyframes status-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
@@ -120,7 +123,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .reveal--hidden, .reveal--visible { opacity: 1; transform: none; transition: none; }
-    .stagger > * { animation-delay: 0ms; }
+    .stagger > * { animation: none; }
     .status-pulse::before { animation: none; }
   }
 }
