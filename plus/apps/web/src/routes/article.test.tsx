@@ -14,6 +14,7 @@ vi.mock("../api/articles.js", () => ({
     summary: "一晚的歌",
     body: "第一段。\n\n第二段。",
     publishedAt: "2026-11-18T12:00:00.000Z",
+    coverUrl: "/cover.jpg",
   })),
 }));
 
@@ -29,5 +30,6 @@ describe("ArticlePage", () => {
     );
     expect(await screen.findByText("春季回顾")).toBeInTheDocument();
     expect(screen.getByText(/第二段/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "春季回顾" })).toHaveAttribute("src", "/cover.jpg");
   });
 });

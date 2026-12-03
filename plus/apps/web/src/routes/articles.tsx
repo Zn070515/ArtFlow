@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { fetchPublicArticles } from "../api/articles.js";
+import { PosterImage } from "../components/display/index.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { EmptyState } from "../components/ui/EmptyState.js";
 
@@ -44,7 +45,11 @@ export function ArticlesPage() {
           {articles.map((article) => (
             <article className="article-card" key={article.slug}>
               {article.coverUrl === undefined ? null : (
-                <img className="article-card__cover" src={article.coverUrl} alt="" loading="lazy" />
+                <PosterImage
+                  src={article.coverUrl}
+                  alt={article.title}
+                  fallback={article.title.slice(0, 1)}
+                />
               )}
               <p className="article-card__date">{formatDate(article.publishedAt)}</p>
               <h2 className="article-card__title">

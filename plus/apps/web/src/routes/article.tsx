@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { fetchPublicArticle } from "../api/articles.js";
+import { EditorialHero } from "../components/display/index.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 
 function formatDate(value: string): string {
@@ -30,14 +31,12 @@ export function ArticlePage() {
   return (
     <article className="article-page">
       <Link className="auth-switch" to="/articles">← 返回文章列表</Link>
-      <header>
-        <p className="article-card__date">{formatDate(article.publishedAt)}</p>
-        <h1 className="ui-page-title">{article.title}</h1>
-        {article.summary === "" ? null : <p className="ui-page-meta">{article.summary}</p>}
-      </header>
-      {article.coverUrl === undefined ? null : (
-        <img className="article-page__cover" src={article.coverUrl} alt="" />
-      )}
+      <EditorialHero
+        eyebrow={formatDate(article.publishedAt)}
+        title={article.title}
+        description={article.summary === "" ? undefined : article.summary}
+        imageUrl={article.coverUrl}
+      />
       <div className="article-page__body">{article.body}</div>
     </article>
   );
