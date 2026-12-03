@@ -49,6 +49,7 @@ function LiveActivityContent() {
     () => {
       void queryClient.invalidateQueries({ queryKey: ["live-state", activityId] });
       void queryClient.invalidateQueries({ queryKey: ["round-scores", activityId] });
+      void queryClient.invalidateQueries({ queryKey: ["incidents", activityId] });
     },
   );
   const query = useQuery({
@@ -62,6 +63,7 @@ function LiveActivityContent() {
   function refresh(): void {
     void queryClient.invalidateQueries({ queryKey: ["live-state", activityId] });
     void queryClient.invalidateQueries({ queryKey: ["round-scores", activityId] });
+    void queryClient.invalidateQueries({ queryKey: ["incidents", activityId] });
     void queryClient.invalidateQueries({ queryKey: ["live-activities"] });
   }
 
