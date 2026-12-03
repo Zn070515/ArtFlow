@@ -178,7 +178,7 @@ test("tablet keeps a folded sidebar and one-column content", async ({ page }) =>
   await page.goto("/ops");
   await page.getByRole("button", { name: "打开 Console 导航" }).click();
   await expect(page.locator(".console-sidebar")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ops", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "运营", exact: true })).toBeVisible();
 });
 
 test("mobile portal header collapses the staff nav into a menu with 44px targets", async ({ page }) => {
@@ -189,7 +189,7 @@ test("mobile portal header collapses the staff nav into a menu with 44px targets
   // The portal header renders the staff nav only after /api/auth/me resolves.
   const toggle = page.getByRole("button", { name: "菜单" });
   await expect(toggle).toBeVisible();
-  await expect(page.getByRole("link", { name: "Ops", exact: true })).toBeHidden();
+  await expect(page.getByRole("link", { name: "运营", exact: true })).toBeHidden();
 
   const closed = await page.evaluate(() => {
     const headerElement = document.querySelector(".site-header");
@@ -204,7 +204,7 @@ test("mobile portal header collapses the staff nav into a menu with 44px targets
   expect(closed.headerHeight).toBeLessThan(100);
 
   await toggle.click();
-  await expect(page.getByRole("link", { name: "Ops", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "运营", exact: true })).toBeVisible();
   const header = await page.evaluate(() => {
     const headerElement = document.querySelector(".site-header");
     if (headerElement === null) {
