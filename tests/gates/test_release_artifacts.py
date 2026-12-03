@@ -133,8 +133,8 @@ def test_plus_proxy_trust_and_body_limits_are_explicit() -> None:
     caddy = (ROOT / "deploy" / "caddy" / "sites" / "v2.caddy").read_text(encoding="utf-8")
     assert "resolver ${ARTFLOW_NGINX_RESOLVER}" in nginx_template
     assert "set $plus_api ${ARTFLOW_NGINX_API_HOST}" in nginx_template
-    assert "client_max_body_size 600m" in nginx_template
-    assert "max_size 629145600" in caddy
+    assert "client_max_body_size 800m" in nginx_template
+    assert "max_size 838860800" in caddy
     assert "proxy_request_buffering off;" in nginx_template
 
 

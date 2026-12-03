@@ -236,13 +236,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: options.logger ?? false,
     trustProxy: options.trustProxy ?? parseTrustedProxy(),
-    // 600 MiB uploads on slow home connections need more than Node's default
+    // 800 MiB uploads on slow home connections need more than Node's default
     // five-minute request budget. Header parsing keeps its short default.
     requestTimeout: 30 * 60 * 1000,
   });
   const metrics = options.metrics ?? new Metrics();
   // Material bytes are streamed to a temporary file by the route. Handing the
-  // raw stream to the handler keeps memory bounded at the 600 MiB ceiling.
+  // raw stream to the handler keeps memory bounded at the 800 MiB ceiling.
   app.addContentTypeParser(
     "application/octet-stream",
     (_request, payload, done) => done(null, payload),

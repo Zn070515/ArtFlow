@@ -14,7 +14,7 @@ export interface ReceivedUpload {
 
 /**
  * Receives a raw upload into a temporary file. Memory stays bounded by the
- * stream's high-water mark even at the 600 MiB ceiling; the caller removes the
+ * stream's high-water mark even at the 800 MiB ceiling; the caller removes the
  * file after the command either adopts or rejects it.
  */
 export async function receiveUpload(stream: Readable, maxBytes: number): Promise<ReceivedUpload> {

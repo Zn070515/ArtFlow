@@ -13,7 +13,7 @@ import type { CapabilityRegistration } from "../registry.js";
  * Hard ceiling for a single material file. The transport, storage and release
  * policy all use this number; a release may only lower it, never raise it.
  */
-export const MAX_MATERIAL_UPLOAD_BYTES = 600 * 1024 * 1024;
+export const MAX_MATERIAL_UPLOAD_BYTES = 800 * 1024 * 1024;
 
 export interface MaterialsDefinition {
   readonly schemaVersion: 1;
