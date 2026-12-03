@@ -31,6 +31,7 @@ let staffApp: FastifyInstance;
 let participantApp: FastifyInstance;
 let outsiderApp: FastifyInstance;
 let specialistApp: FastifyInstance;
+let rosterCorrectorApp: FastifyInstance;
 let activityId: string;
 
 const deps: RuntimeDeps = {
@@ -62,6 +63,12 @@ const specialist: ActorContext = {
   roles: ["staff"],
   permissions: ["schedule.manage"],
 };
+const rosterCorrector: ActorContext = {
+  actorId: "roster-corrector",
+  actorType: "user",
+  roles: ["staff"],
+  permissions: ["teams.roster.correct"],
+};
 
 const questionnaire = {
   schemaVersion: 1,
@@ -92,11 +99,13 @@ describe.skipIf(!connectionString)("registration read endpoints", () => {
     participantApp = await buildApp({ db, deps, actor: owner });
     outsiderApp = await buildApp({ db, deps, actor: outsider });
     specialistApp = await buildApp({ db, deps, actor: specialist });
+    rosterCorrectorApp = await buildApp({ db, deps, actor: rosterCorrector });
     await Promise.all([
       staffApp.ready(),
       participantApp.ready(),
       outsiderApp.ready(),
       specialistApp.ready(),
+      rosterCorrectorApp.ready(),
     ]);
 
     activityId = `act-${randomUUID()}`;
@@ -169,6 +178,7 @@ describe.skipIf(!connectionString)("registration read endpoints", () => {
       participantApp.close(),
       outsiderApp.close(),
       specialistApp.close(),
+      rosterCorrectorApp.close(),
     ]);
     await closeDb(db);
     await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
@@ -229,6 +239,12 @@ describe.skipIf(!connectionString)("registration read endpoints", () => {
 
   it("lists activities for a single-capability specialist", async () => {
     const response = await specialistApp.inject({ method: "GET", url: "/api/activities" });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().activities.map((item: { id: string }) => item.id)).toContain(activityId);
+  });
+
+  it("lists activities for a roster corrector", async () => {
+    const response = await rosterCorrectorApp.inject({ method: "GET", url: "/api/activities" });
     expect(response.statusCode).toBe(200);
     expect(response.json().activities.map((item: { id: string }) => item.id)).toContain(activityId);
   });

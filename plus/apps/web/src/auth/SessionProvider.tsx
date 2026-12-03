@@ -109,6 +109,7 @@ export function hasOpsAccess(session: SessionResponse | null): boolean {
     permissions.includes("*") ||
     permissions.includes("registration.review") ||
     permissions.includes("registration.manage") ||
+    permissions.includes("registration.roster.finalize") ||
     permissions.includes("studio.manage") ||
     permissions.includes("competition.manage") ||
     permissions.includes("judge.manage") ||
@@ -125,6 +126,7 @@ export function hasOpsAccess(session: SessionResponse | null): boolean {
     permissions.includes("resources.manage") ||
     permissions.includes("schedule.manage") ||
     permissions.includes("teams.manage") ||
+    permissions.includes("teams.roster.correct") ||
     permissions.includes("incident.manage")
   );
 }

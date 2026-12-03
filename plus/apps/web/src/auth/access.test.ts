@@ -11,6 +11,8 @@ describe("Ops access", () => {
     "schedule.manage",
     "resources.manage",
     "teams.manage",
+    "teams.roster.correct",
+    "registration.roster.finalize",
     "incident.manage",
     "materials.manage",
   ])("lets a specialist with %s reach the Ops surface", (permission) => {

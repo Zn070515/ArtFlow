@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { ApiError } from "../../api/client.js";
 import { fetchIncidents, type IncidentMode } from "../../api/incidents.js";
 import { StatusPulse } from "../display/index.js";
 import { Button } from "../ui/Button.js";
@@ -8,19 +9,24 @@ import { Card } from "../ui/Card.js";
 export function IncidentSummary({
   activityId,
   mode,
+  enabled = true,
 }: {
   readonly activityId: string;
   readonly mode: "test" | "rehearsal" | "formal" | undefined;
+  readonly enabled?: boolean;
 }) {
   const currentMode = (mode ?? "formal") as IncidentMode;
   const query = useQuery({
     queryKey: ["incidents", activityId, currentMode],
     queryFn: () => fetchIncidents(activityId, currentMode),
+    enabled,
     retry: false,
     refetchInterval: 15_000,
   });
   const unresolved = (query.data ?? []).filter((incident) => incident.status !== "resolved");
 
+  if (!enabled) return null;
+  if (query.error instanceof ApiError && query.error.status === 403) return null;
   if (query.error !== null) {
     return (
       <Card className="live-incident-card" data-testid="live-incident-summary">

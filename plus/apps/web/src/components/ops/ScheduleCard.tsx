@@ -50,9 +50,11 @@ function formatStartsAt(value: string | null): string {
 export function ScheduleCard({
   activityId,
   canManage,
+  canManageSession,
 }: {
   readonly activityId: string;
   readonly canManage: boolean;
+  readonly canManageSession: boolean;
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -77,6 +79,7 @@ export function ScheduleCard({
   const executions = useQuery({
     queryKey: ["executions", activityId],
     queryFn: () => fetchExecutions(activityId),
+    enabled: canManageSession,
     retry: false,
   });
   const running = executions.data?.find(
@@ -276,15 +279,17 @@ export function ScheduleCard({
             </div>
           ) : null}
           <div className="task-actions">
-            {running === undefined ? (
-              <Button variant="secondary" disabled={!canManage || start.isPending} onClick={() => start.mutate()}>
-                启动排期会话
-              </Button>
-            ) : (
-              <Button variant="secondary" disabled={!canManage || close.isPending} onClick={() => close.mutate()}>
-                关闭排期会话
-              </Button>
-            )}
+            {canManageSession ? (
+              running === undefined ? (
+                <Button variant="secondary" disabled={start.isPending} onClick={() => start.mutate()}>
+                  启动排期会话
+                </Button>
+              ) : (
+                <Button variant="secondary" disabled={close.isPending} onClick={() => close.mutate()}>
+                  关闭排期会话
+                </Button>
+              )
+            ) : null}
             <Button
               variant="secondary"
               disabled={!canManage || running === undefined || advance.isPending}

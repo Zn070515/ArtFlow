@@ -33,6 +33,15 @@ describe("IncidentSummary", () => {
     expect(screen.queryByText("灯光已恢复")).not.toBeInTheDocument();
   });
 
+  it("does not query without incident read permission", () => {
+    render(<IncidentSummary activityId="act-1" mode="formal" enabled={false} />);
+
+    expect(useQueryMock).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
+    expect(screen.queryByTestId("live-incident-summary")).not.toBeInTheDocument();
+  });
+
   it("shows an explicit error state instead of hiding", () => {
     useQueryMock.mockReturnValue({ data: undefined, error: new Error("offline"), refetch });
     render(<IncidentSummary activityId="act-1" mode="formal" />);

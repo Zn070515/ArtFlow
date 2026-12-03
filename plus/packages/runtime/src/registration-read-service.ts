@@ -123,6 +123,7 @@ export async function listActivitiesForReview(
   requireAny(runtimeActor(deps), [
     "registration.review",
     "registration.manage",
+    "registration.roster.finalize",
     "studio.manage",
     "competition.manage",
     "judge.manage",
@@ -139,6 +140,7 @@ export async function listActivitiesForReview(
     "resources.manage",
     "schedule.manage",
     "teams.manage",
+    "teams.roster.correct",
     "incident.manage",
   ]);
   return listActivities(db);

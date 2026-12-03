@@ -32,6 +32,43 @@ function can(permissions: readonly string[] | undefined, permission: string): bo
   return permissions.includes("*") || permissions.includes(permission);
 }
 
+function canAny(permissions: readonly string[] | undefined, required: readonly string[]): boolean {
+  if (permissions === undefined) return false;
+  return permissions.includes("*") || required.some((permission) => permissions.includes(permission));
+}
+
+const TASKS_READ_PERMISSIONS = [
+  "tasks.manage",
+  "studio.manage",
+  "competition.manage",
+  "judge.manage",
+  "registration.manage",
+  "registration.review",
+  "materials.manage",
+  "materials.review",
+  "grouping.manage",
+  "voting.manage",
+  "result.manage",
+  "archive.manage",
+  "ticket.manage",
+] as const;
+
+const ATTENDANCE_READ_PERMISSIONS = [
+  "attendance.manage",
+  "studio.manage",
+  "competition.manage",
+  "judge.manage",
+  "registration.manage",
+  "registration.review",
+  "materials.manage",
+  "materials.review",
+  "grouping.manage",
+  "voting.manage",
+  "result.manage",
+  "archive.manage",
+  "ticket.manage",
+] as const;
+
 export function OpsActivityPage() {
   useDocumentTitle("活动运营 · ArtFlow");
   return (
@@ -47,6 +84,43 @@ function OpsActivityContent() {
   const allowed = hasOpsAccess(session);
   const canReadAnalytics = hasAnalyticsAccess(session);
   const permissions = session?.actor.permissions ?? [];
+  const canManageSession =
+    can(permissions, "studio.manage") || can(permissions, "competition.manage");
+  const canReadVoting = canAny(permissions, ["voting.manage", "result.manage"]);
+  const canReadIncident = canAny(permissions, [
+    "incident.manage",
+    "studio.manage",
+    "competition.manage",
+    "judge.manage",
+  ]);
+  const canReadSchedule = canAny(permissions, [
+    "schedule.manage",
+    "studio.manage",
+    "competition.manage",
+    "judge.manage",
+  ]);
+  const canReadResources = canAny(permissions, [
+    "resources.manage",
+    "studio.manage",
+    "schedule.manage",
+  ]);
+  const canReadTeams = canAny(permissions, [
+    "teams.manage",
+    "teams.roster.correct",
+    "studio.manage",
+  ]);
+  const canReadTasks = canAny(permissions, TASKS_READ_PERMISSIONS);
+  const canReadAttendance = canAny(permissions, ATTENDANCE_READ_PERMISSIONS);
+  const canReadTickets = can(permissions, "ticket.manage");
+  const canReadFeedback = canAny(permissions, [
+    "result.manage",
+    "studio.manage",
+    "competition.manage",
+    "judge.manage",
+  ]);
+  const canReadArchive = can(permissions, "archive.manage");
+  const canReadDiagnostics =
+    can(permissions, "studio.manage") || can(permissions, "competition.manage");
   // The Ops page is shared by ticketing/archive/live staff, but the
   // registration list stays behind the registration read permissions.
   const canSeeRegistrations =
@@ -172,7 +246,7 @@ function OpsActivityContent() {
         can(permissions, "grouping.manage") ? (
           <GroupingCard activityId={activityId} />
         ) : null}
-        {activity?.enabledCapabilities.includes("voting") ? (
+        {activity?.enabledCapabilities.includes("voting") && canReadVoting ? (
           <div id="voting">
           <VotingCard
             activityId={activityId}
@@ -185,62 +259,58 @@ function OpsActivityContent() {
           />
           </div>
         ) : null}
-        {activity?.enabledCapabilities.includes("incident") ? (
+        {activity?.enabledCapabilities.includes("incident") && canReadIncident ? (
           <IncidentCard
             activityId={activityId}
             canManage={can(session?.actor.permissions, "incident.manage")}
           />
         ) : null}
-        {activity?.enabledCapabilities.includes("schedule") ? (
+        {activity?.enabledCapabilities.includes("schedule") && canReadSchedule ? (
           <ScheduleCard
             activityId={activityId}
-            canManage={can(session?.actor.permissions, "schedule.manage")}
+            canManage={can(permissions, "schedule.manage")}
+            canManageSession={canManageSession}
           />
         ) : null}
-        {activity?.enabledCapabilities.includes("resources") ? (
+        {activity?.enabledCapabilities.includes("resources") && canReadResources ? (
           <ResourcesCard
             activityId={activityId}
             permissions={session?.actor.permissions ?? []}
           />
         ) : null}
-        {activity?.enabledCapabilities.includes("teams") ? (
+        {activity?.enabledCapabilities.includes("teams") && canReadTeams ? (
           <TeamsCard
             activityId={activityId}
             permissions={session?.actor.permissions ?? []}
           />
         ) : null}
-        {activity?.enabledCapabilities.includes("tasks") ? (
+        {activity?.enabledCapabilities.includes("tasks") && canReadTasks ? (
           <TasksCard
             activityId={activityId}
             canManage={can(session?.actor.permissions, "tasks.manage")}
           />
         ) : null}
-        <FeedbackCard activityId={activityId} />
-        <div id="archive">
-          <ArchiveCard
-            activityId={activityId}
-            canManage={can(session?.actor.permissions, "archive.manage")}
-          />
-        </div>
-        <DiagnosticsCard
-          activityId={activityId}
-          canManage={
-            can(session?.actor.permissions, "studio.manage") ||
-            can(session?.actor.permissions, "competition.manage")
-          }
-        />
+        {canReadFeedback ? <FeedbackCard activityId={activityId} /> : null}
+        {canReadArchive ? (
+          <div id="archive">
+            <ArchiveCard activityId={activityId} canManage={can(permissions, "archive.manage")} />
+          </div>
+        ) : null}
+        {canReadDiagnostics ? (
+          <DiagnosticsCard activityId={activityId} canManage={canReadDiagnostics} />
+        ) : null}
         <ExportCard
           activityId={activityId}
           permissions={session?.actor.permissions ?? []}
           documentFormats={exportFormats.data ?? ["csv"]}
         />
-        {activity?.enabledCapabilities.includes("ticketing") ? (
+        {activity?.enabledCapabilities.includes("ticketing") && canReadTickets ? (
           <TicketsCard
             activityId={activityId}
             canManage={can(session?.actor.permissions, "ticket.manage")}
           />
         ) : null}
-        {activity?.enabledCapabilities.includes("attendance") ? (
+        {activity?.enabledCapabilities.includes("attendance") && canReadAttendance ? (
           <AttendanceCard
             activityId={activityId}
             canManage={can(session?.actor.permissions, "attendance.manage")}
