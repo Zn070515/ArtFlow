@@ -1,13 +1,17 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { BarSeries } from "./BarSeries.js";
 import { ChartFrame } from "./ChartFrame.js";
 import { CountdownRing } from "./CountdownRing.js";
 import { DataLegend } from "./DataLegend.js";
+import { DocumentCard } from "./DocumentCard.js";
 import { DonutGauge } from "./DonutGauge.js";
+import { EditorialHero } from "./EditorialHero.js";
 import { Heatmap } from "./Heatmap.js";
+import { MediaPanel } from "./MediaPanel.js";
 import { Podium } from "./Podium.js";
+import { PosterImage } from "./PosterImage.js";
 import { RankBars } from "./RankBars.js";
 import { SectionHeader } from "./SectionHeader.js";
 import { Sparkline } from "./Sparkline.js";
@@ -299,5 +303,51 @@ describe("CountdownRing", () => {
     );
 
     expect(screen.getByText("已开始")).toBeInTheDocument();
+  });
+});
+
+describe("PosterImage", () => {
+  it("renders the image with alt text", () => {
+    render(<PosterImage src="/cover.jpg" alt="活动封面" />);
+    expect(screen.getByRole("img", { name: "活动封面" })).toHaveAttribute("src", "/cover.jpg");
+  });
+
+  it("falls back when the image fails", () => {
+    render(<PosterImage src="/cover.jpg" alt="活动封面" fallback="春" />);
+    fireEvent.error(screen.getByRole("img", { name: "活动封面" }));
+    expect(screen.getByText("春")).toBeInTheDocument();
+  });
+});
+
+describe("MediaPanel", () => {
+  it("renders a video with controls", () => {
+    render(<MediaPanel kind="video" src="/clip.mp4" title="节目视频" />);
+    expect(screen.getByTitle("节目视频")).toHaveAttribute("controls");
+  });
+});
+
+describe("DocumentCard", () => {
+  it("renders a download link", () => {
+    render(<DocumentCard name="报名表.pdf" href="/api/doc" byteLength={2048} />);
+    expect(screen.getByRole("link", { name: /报名表\.pdf/ })).toHaveAttribute("href", "/api/doc");
+    expect(screen.getByText("2.0 KB")).toBeInTheDocument();
+  });
+});
+
+describe("EditorialHero", () => {
+  it("renders the title, description and actions", () => {
+    render(
+      <EditorialHero
+        eyebrow="ARTFLOW"
+        title="春季现场"
+        description="校园歌手大赛"
+        imageUrl="/cover.jpg"
+        actions={<a href="/join/spring">报名</a>}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "春季现场" })).toBeInTheDocument();
+    expect(screen.getByText("校园歌手大赛")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "报名" })).toBeInTheDocument();
   });
 });
