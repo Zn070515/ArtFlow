@@ -39,6 +39,16 @@
   --ambient-spot: rgb(41 151 255 / 12%);
 }
 
+.console-shell[data-ambient="workspace"][data-mood="attention"] {
+  --ambient-orb-2: rgb(255 154 118 / 16%);
+  --ambient-spot: rgb(255 154 118 / 16%);
+}
+
+.console-shell[data-ambient="workspace"][data-mood="idle"] {
+  --ambient-orb-2: rgb(185 160 230 / 12%);
+  --ambient-spot: rgb(185 160 230 / 10%);
+}
+
 .console-shell[data-ambient="workspace"] .ambient-backdrop {
   position: fixed;
   inset: 0;
@@ -145,6 +155,37 @@
   perspective: 1200px;
 }
 
+.console-shell[data-ambient="workspace"] .workspace-page {
+  animation: workspace-enter 520ms var(--ease-standard) both;
+}
+
+.workspace-ambient-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--ambient-line);
+  border-radius: 16px;
+  background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
+  backdrop-filter: blur(16px) saturate(1.1);
+}
+
+.workspace-ambient-strip .stat-strip {
+  flex: 1;
+  gap: var(--space-2);
+}
+
+.workspace-ambient-strip .stat-strip__item {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+}
+
+.workspace-ambient-strip .stat-strip__value {
+  font-size: var(--text-4);
+}
+
 .ambient-card {
   position: relative;
   display: flex;
@@ -158,7 +199,7 @@
   z-index: 1;
   width: 100%;
   border: 1px solid var(--ambient-line);
-  border-radius: 18px;
+  border-radius: 20px;
   background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
   box-shadow: var(--ambient-shadow);
   backdrop-filter: blur(18px) saturate(1.15);
@@ -168,6 +209,38 @@
     transform 260ms var(--ease-standard),
     box-shadow 260ms var(--ease-standard),
     border-color 260ms var(--ease-standard);
+}
+
+.ambient-card > .ui-card::after {
+  content: "";
+  position: absolute;
+  inset: 0 18px auto;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--ambient-glow, var(--color-info)), transparent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.console-shell[data-ambient="workspace"] .workspace-activity-card .ui-card__title {
+  font-size: var(--text-5);
+  letter-spacing: -0.02em;
+}
+
+.console-shell[data-ambient="workspace"] .workspace-public-code code {
+  background: color-mix(in srgb, var(--color-page) 68%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.workspace-attention-count::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--space-1);
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
 }
 
 .ambient-card::before {
@@ -241,6 +314,17 @@
   }
 }
 
+@keyframes workspace-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes ambient-enter {
   from {
     opacity: 0;
@@ -258,7 +342,8 @@
   }
 
   .ambient-card,
-  .ambient-card > .ui-card {
+  .ambient-card > .ui-card,
+  .console-shell[data-ambient="workspace"] .workspace-page {
     animation: none;
     transform: none !important;
     transition: none;

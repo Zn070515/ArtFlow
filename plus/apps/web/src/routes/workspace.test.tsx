@@ -73,6 +73,13 @@ describe("WorkspacePage", () => {
     useQueriesMock.mockReturnValue(activities.map(() => ({ data: null, error: null, isPending: false })));
   });
 
+  it("shows the ambient summary strip", () => {
+    render(<WorkspacePage />);
+
+    expect(screen.getByText("待关注")).toBeInTheDocument();
+    expect(screen.getByText("运行平稳")).toBeInTheDocument();
+  });
+
   it("renders cards and filters by activity title", () => {
     render(<WorkspacePage />);
 
