@@ -79,7 +79,7 @@ export function ScheduleCard({
   const executions = useQuery({
     queryKey: ["executions", activityId],
     queryFn: () => fetchExecutions(activityId),
-    enabled: canManageSession,
+    enabled: canManageSession || canManage,
     retry: false,
   });
   const running = executions.data?.find(

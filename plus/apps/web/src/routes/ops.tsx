@@ -66,6 +66,16 @@ const RISK_RANK: Readonly<Record<RiskRowStatus, number>> = {
   closed: 4,
 };
 
+function can(permissions: readonly string[] | undefined, permission: string): boolean {
+  if (permissions === undefined) return false;
+  return permissions.includes("*") || permissions.includes(permission);
+}
+
+function canAny(permissions: readonly string[] | undefined, required: readonly string[]): boolean {
+  if (permissions === undefined) return false;
+  return permissions.includes("*") || required.some((permission) => permissions.includes(permission));
+}
+
 function riskTone(status: RiskRowStatus): Tone {
   if (status === "blocked") return "danger";
   if (status === "attention") return "warning";
@@ -166,6 +176,24 @@ function OpsContent() {
   function actionLink(row: RiskRow, item: RiskItem) {
     const activityId = row.activity.id;
     if (item.target.kind === "anchor") {
+      const permissions = session?.actor.permissions ?? [];
+      const canOpen =
+        item.target.id === "registration" || item.target.id === "roster"
+          ? canAny(permissions, [
+              "registration.review",
+              "registration.manage",
+              "registration.roster.finalize",
+            ])
+          : item.target.id === "voting"
+            ? canAny(permissions, [
+                "voting.manage",
+                "result.manage",
+                "studio.manage",
+                "competition.manage",
+                "judge.manage",
+              ])
+            : can(permissions, "archive.manage");
+      if (!canOpen) return null;
       return (
         <Link
           className="table-link"

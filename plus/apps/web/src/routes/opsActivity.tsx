@@ -86,7 +86,13 @@ function OpsActivityContent() {
   const permissions = session?.actor.permissions ?? [];
   const canManageSession =
     can(permissions, "studio.manage") || can(permissions, "competition.manage");
-  const canReadVoting = canAny(permissions, ["voting.manage", "result.manage"]);
+  const canReadVoting = canAny(permissions, [
+    "voting.manage",
+    "result.manage",
+    "studio.manage",
+    "competition.manage",
+    "judge.manage",
+  ]);
   const canReadIncident = canAny(permissions, [
     "incident.manage",
     "studio.manage",
@@ -121,13 +127,15 @@ function OpsActivityContent() {
   const canReadArchive = can(permissions, "archive.manage");
   const canReadDiagnostics =
     can(permissions, "studio.manage") || can(permissions, "competition.manage");
-  // The Ops page is shared by ticketing/archive/live staff, but the
-  // registration list stays behind the registration read permissions.
-  const canSeeRegistrations =
+  // The registration list and the roster have different server read
+  // permissions: list = review/manage, roster = review/finalize.
+  const canSeeRegistrationList =
     can(permissions, "registration.review") ||
-    can(permissions, "registration.manage") ||
-    can(permissions, "studio.manage") ||
-    can(permissions, "competition.manage");
+    can(permissions, "registration.manage");
+  const canSeeRoster =
+    can(permissions, "registration.review") ||
+    can(permissions, "registration.roster.finalize");
+  const canSeeRegistrations = canSeeRegistrationList || canSeeRoster;
   const activities = useQuery({
     queryKey: ["ops-activities"],
     queryFn: fetchOpsActivities,
@@ -137,13 +145,13 @@ function OpsActivityContent() {
   const registrations = useQuery({
     queryKey: ["ops-registrations", activityId],
     queryFn: () => fetchOpsRegistrations(activityId),
-    enabled: allowed && canSeeRegistrations,
+    enabled: allowed && canSeeRegistrationList,
     retry: false,
   });
   const roster = useQuery({
     queryKey: ["ops-roster", activityId],
     queryFn: () => fetchOpsRoster(activityId),
-    enabled: allowed && canSeeRegistrations,
+    enabled: allowed && canSeeRoster,
     retry: false,
   });
   const analytics = useQuery({
@@ -205,32 +213,33 @@ function OpsActivityContent() {
           <ActivityAnalyticsCard analytics={analytics.data} />
         )}
         {activity === undefined ? null : <PresentationCard publicCode={activity.publicCode} />}
-        {canSeeRegistrations ? (
-          <>
-            <Card id="registration">
-              <h2 className="ui-card__title">报名</h2>
-              {registrations.isPending ? (
-                <p className="auth-loading">正在加载报名…</p>
-              ) : registrations.error !== null ? (
-                <p className="form-error" role="alert">报名列表暂时无法加载。</p>
-              ) : (
-                <RegistrationTable
-                  activityId={activityId}
-                  registrations={registrations.data ?? []}
-                />
-              )}
-            </Card>
-            {roster.isPending ? (
-              <Card>
-                <p className="auth-loading">正在加载名单…</p>
-              </Card>
-            ) : roster.error !== null ? (
-              <Card>
-                <p className="form-error" role="alert">名单状态暂时无法加载。</p>
-              </Card>
+        {canSeeRegistrationList ? (
+          <Card id="registration">
+            <h2 className="ui-card__title">报名</h2>
+            {registrations.isPending ? (
+              <p className="auth-loading">正在加载报名…</p>
+            ) : registrations.error !== null ? (
+              <p className="form-error" role="alert">报名列表暂时无法加载。</p>
             ) : (
-              <div id="roster">
-                <RosterCard
+              <RegistrationTable
+                activityId={activityId}
+                registrations={registrations.data ?? []}
+              />
+            )}
+          </Card>
+        ) : null}
+        {canSeeRoster ? (
+          roster.isPending ? (
+            <Card>
+              <p className="auth-loading">正在加载名单…</p>
+            </Card>
+          ) : roster.error !== null ? (
+            <Card>
+              <p className="form-error" role="alert">名单状态暂时无法加载。</p>
+            </Card>
+          ) : (
+            <div id="roster">
+              <RosterCard
                 activityId={activityId}
                 roster={roster.data!}
                 summary={rosterSummary}
@@ -238,9 +247,8 @@ function OpsActivityContent() {
                   analytics.data?.attention.find((item) => item.code === "REQUIRED_MATERIALS_PENDING")?.count ?? 0
                 }
               />
-              </div>
-            )}
-          </>
+            </div>
+          )
         ) : null}
         {activity?.enabledCapabilities.includes("grouping") &&
         can(permissions, "grouping.manage") ? (

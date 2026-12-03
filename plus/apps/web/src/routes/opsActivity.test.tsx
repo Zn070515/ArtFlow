@@ -224,4 +224,26 @@ describe("OpsActivityPage", () => {
 
     expect(screen.queryByTestId("grouping-card")).not.toBeInTheDocument();
   });
+
+  it("lets a finalize-only account see the roster but not the registration list", () => {
+    useSessionMock.mockReturnValue({
+      session: { actor: { permissions: ["registration.roster.finalize"], roles: ["staff"] } },
+    });
+    render(<OpsActivityPage />);
+
+    expect(screen.queryByRole("table", { name: "报名列表" })).not.toBeInTheDocument();
+    expect(screen.getByText("名单")).toBeInTheDocument();
+  });
+
+  it("does not render 403-prone registration cards for a studio-only account", () => {
+    useSessionMock.mockReturnValue({
+      session: { actor: { permissions: ["studio.manage"], roles: ["staff"] } },
+    });
+    render(<OpsActivityPage />);
+
+    expect(screen.queryByRole("table", { name: "报名列表" })).not.toBeInTheDocument();
+    expect(screen.queryByText("名单")).not.toBeInTheDocument();
+    expect(screen.queryByText("报名列表暂时无法加载。")).not.toBeInTheDocument();
+    expect(screen.queryByText("名单状态暂时无法加载。")).not.toBeInTheDocument();
+  });
 });

@@ -127,7 +127,11 @@ function WorkspaceActivityContent() {
           <WorkspaceProgress items={progress} />
         </div>
         <aside className="workspace-detail-rail" aria-label="活动快捷操作">
-          <WorkspaceNextAction action={action} activity={activity} pending={analytics.isPending} />
+          <WorkspaceNextAction
+            action={action}
+            activity={activity}
+            pending={canReadAnalytics && analytics.isPending}
+          />
           <Card className="workspace-quick-links">
             <h2 className="ui-card__title">进入工作区</h2>
             <div className="workspace-link-list">

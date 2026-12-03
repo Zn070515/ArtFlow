@@ -109,7 +109,9 @@ describe("OpsPage risk board", () => {
   beforeEach(() => {
     access.analytics = true;
     useSessionMock.mockReturnValue({
-      session: { actor: { permissions: ["studio.manage"], roles: ["staff"] } },
+      session: {
+        actor: { permissions: ["studio.manage", "registration.review"], roles: ["staff"] },
+      },
     });
     mockQueries();
   });

@@ -93,6 +93,8 @@ describe("WorkspaceActivityPage", () => {
       ([arg]) => (arg as { queryKey?: readonly unknown[] }).queryKey?.[0] === "workspace-analytics",
     );
     expect((call?.[0] as { enabled?: boolean } | undefined)?.enabled).toBe(false);
+    expect(screen.queryByText("正在判断下一步")).not.toBeInTheDocument();
+    expect(screen.queryByText("正在读取活动状态…")).not.toBeInTheDocument();
   });
 
   it("renders the activity identity and attention-driven next action", () => {
