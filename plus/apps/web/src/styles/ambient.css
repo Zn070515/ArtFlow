@@ -1,0 +1,270 @@
+/* Ambient OS: the Workspace sample. Scoped by data-ambient so other
+   surfaces keep their existing console material until they opt in. */
+
+.console-shell[data-ambient="workspace"] {
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --pointer-x: 50%;
+  --pointer-y: 50%;
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  --enter-index: 0;
+  --ambient-glow: rgb(117 201 237 / 28%);
+  --ambient-bg: #07090f;
+  --ambient-ink: #f5efe6;
+  --ambient-muted: #a5a19a;
+  --ambient-glass: rgb(13 16 24 / 72%);
+  --ambient-glass-strong: rgb(17 20 30 / 88%);
+  --ambient-line: rgb(255 255 255 / 8%);
+  --ambient-shadow: 0 24px 70px rgb(0 0 0 / 42%);
+  --ambient-orb-1: rgb(41 151 255 / 26%);
+  --ambient-orb-2: rgb(117 201 237 / 18%);
+  --ambient-orb-3: rgb(232 180 90 / 16%);
+  --ambient-spot: rgb(117 201 237 / 15%);
+  background: var(--ambient-bg);
+  color: var(--ambient-ink);
+}
+
+.console-shell[data-ambient="workspace"][data-theme="paper"] {
+  --ambient-bg: #eef1f7;
+  --ambient-ink: #1d1d1f;
+  --ambient-muted: #6e6e73;
+  --ambient-glass: rgb(255 255 255 / 66%);
+  --ambient-glass-strong: rgb(255 255 255 / 84%);
+  --ambient-line: rgb(29 29 31 / 10%);
+  --ambient-shadow: 0 24px 60px rgb(29 29 31 / 12%);
+  --ambient-orb-1: rgb(41 151 255 / 16%);
+  --ambient-orb-2: rgb(117 201 237 / 20%);
+  --ambient-orb-3: rgb(232 180 90 / 18%);
+  --ambient-spot: rgb(41 151 255 / 12%);
+}
+
+.console-shell[data-ambient="workspace"] .ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      900px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      var(--ambient-spot),
+      transparent 62%
+    ),
+    linear-gradient(155deg, var(--ambient-bg), color-mix(in srgb, var(--ambient-bg) 72%, #000 28%));
+}
+
+.ambient-orb {
+  position: absolute;
+  width: 54vw;
+  height: 54vw;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: 0.6;
+  will-change: transform;
+  animation: ambient-drift 22s var(--ease-standard) infinite alternate;
+}
+
+.ambient-orb--one {
+  top: -20%;
+  left: -12%;
+  background: var(--ambient-orb-1);
+}
+
+.ambient-orb--two {
+  right: -14%;
+  bottom: -26%;
+  width: 60vw;
+  height: 60vw;
+  background: var(--ambient-orb-2);
+  animation-duration: 28s;
+  animation-delay: -7s;
+}
+
+.ambient-orb--three {
+  top: 24%;
+  left: 48%;
+  width: 32vw;
+  height: 32vw;
+  background: var(--ambient-orb-3);
+  animation-duration: 34s;
+  animation-delay: -13s;
+}
+
+.ambient-spotlight {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    520px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    color-mix(in srgb, var(--ambient-spot) 82%, transparent),
+    transparent 68%
+  );
+}
+
+.ambient-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  background-image: radial-gradient(rgb(255 255 255 / 16%) 0.5px, transparent 0.7px);
+  background-size: 3px 3px;
+  mix-blend-mode: soft-light;
+}
+
+.console-shell[data-ambient="workspace"] .console-topbar {
+  border-bottom-color: var(--ambient-line);
+  background: color-mix(in srgb, var(--ambient-glass-strong) 90%, transparent);
+  backdrop-filter: blur(18px) saturate(1.1);
+}
+
+.console-shell[data-ambient="workspace"] .console-sidebar {
+  z-index: 10;
+  border-right-color: var(--ambient-line);
+  background: linear-gradient(180deg, var(--ambient-glass-strong), var(--ambient-glass));
+  backdrop-filter: blur(20px) saturate(1.1);
+}
+
+.console-shell[data-ambient="workspace"] .console-main,
+.console-shell[data-ambient="workspace"] .console-page {
+  position: relative;
+  z-index: 1;
+}
+
+.console-shell[data-ambient="workspace"] .console-nav-link:hover,
+.console-shell[data-ambient="workspace"] .console-nav-link.is-current {
+  border-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.console-shell[data-ambient="workspace"] .console-nav-link.is-current {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 24%, transparent),
+    0 0 24px color-mix(in srgb, var(--color-accent) 16%, transparent);
+}
+
+.console-shell[data-ambient="workspace"] .workspace-activity-grid {
+  perspective: 1200px;
+}
+
+.ambient-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  animation: ambient-enter 620ms var(--ease-emphasized) both;
+  animation-delay: calc(var(--enter-index, 0) * 45ms);
+}
+
+.ambient-card > .ui-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border: 1px solid var(--ambient-line);
+  border-radius: 18px;
+  background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
+  box-shadow: var(--ambient-shadow);
+  backdrop-filter: blur(18px) saturate(1.15);
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transform-style: preserve-3d;
+  transition:
+    transform 260ms var(--ease-standard),
+    box-shadow 260ms var(--ease-standard),
+    border-color 260ms var(--ease-standard);
+}
+
+.ambient-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  border-radius: 19px;
+  background: radial-gradient(
+    420px circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+    var(--ambient-glow, rgb(117 201 237 / 28%)),
+    transparent 64%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-standard);
+}
+
+.ambient-card.is-hovering > .ui-card {
+  transform: translateY(-4px) scale(1.012) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  border-color: color-mix(in srgb, var(--ambient-glow, var(--color-info)) 36%, var(--ambient-line));
+  box-shadow:
+    0 34px 90px rgb(0 0 0 / 46%),
+    0 0 0 1px color-mix(in srgb, var(--ambient-glow, var(--color-info)) 30%, transparent);
+  transition-duration: 120ms;
+}
+
+.ambient-card.is-hovering::before {
+  opacity: 1;
+}
+
+.ambient-card:focus-within > .ui-card {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ambient-card[data-tone="attention"] {
+  --ambient-glow: rgb(255 154 118 / 32%);
+}
+
+.ambient-card[data-tone="active"] {
+  --ambient-glow: rgb(117 201 237 / 30%);
+}
+
+.ambient-card[data-tone="draft"] {
+  --ambient-glow: rgb(185 160 230 / 24%);
+}
+
+.ambient-card[data-tone="closed"] {
+  --ambient-glow: rgb(232 180 90 / 26%);
+}
+
+.ambient-card[data-tone="archived"] {
+  --ambient-glow: rgb(161 161 166 / 20%);
+}
+
+.console-shell[data-ambient="workspace"][data-theme="paper"] .ambient-card[data-tone="active"] {
+  --ambient-glow: rgb(0 102 204 / 16%);
+}
+
+.console-shell[data-ambient="workspace"][data-theme="paper"] .ambient-card[data-tone="attention"] {
+  --ambient-glow: rgb(178 80 0 / 18%);
+}
+
+@keyframes ambient-drift {
+  from {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3%, 2%, 0) scale(1.08);
+  }
+}
+
+@keyframes ambient-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-orb {
+    animation: none;
+  }
+
+  .ambient-card,
+  .ambient-card > .ui-card {
+    animation: none;
+    transform: none !important;
+    transition: none;
+  }
+
+  .ambient-card::before {
+    transition: none;
+  }
+}

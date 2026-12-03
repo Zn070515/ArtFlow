@@ -49,6 +49,30 @@ describe("PortalShell and ConsoleShell", () => {
     });
   });
 
+  it("opts Workspace into the Ambient OS backdrop", () => {
+    locationMock.mockReturnValue({ pathname: "/workspace" });
+    render(
+      <ConsoleShell>
+        <p>page</p>
+      </ConsoleShell>,
+    );
+
+    expect(document.querySelector('[data-ambient="workspace"]')).not.toBeNull();
+    expect(document.querySelector(".ambient-backdrop")).not.toBeNull();
+  });
+
+  it("keeps other Console surfaces on the standard material", () => {
+    locationMock.mockReturnValue({ pathname: "/ops/activity-1" });
+    render(
+      <ConsoleShell>
+        <p>page</p>
+      </ConsoleShell>,
+    );
+
+    expect(document.querySelector('[data-ambient="workspace"]')).toBeNull();
+    expect(document.querySelector(".ambient-backdrop")).toBeNull();
+  });
+
   it("renders Console navigation and marks the current section", () => {
     render(
       <ConsoleShell>

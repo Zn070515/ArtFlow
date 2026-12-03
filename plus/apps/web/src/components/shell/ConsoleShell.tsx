@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canManageAccounts, hasLiveAccess, hasOpsAccess, hasStudioAccess, hasWorkspaceAccess, useSession } from "../../auth/SessionProvider.js";
 import { ThemeToggle } from "../../theme/ThemeToggle.js";
 import { useTheme } from "../../theme/ThemeProvider.js";
+import { AmbientBackdrop } from "./AmbientBackdrop.js";
 
 interface ConsoleNavItem {
   readonly label: string;
@@ -69,6 +70,7 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
 
+  const ambient = pathname.startsWith("/workspace");
   const contextLabel = pathname.startsWith("/workspace")
     ? "工作台 · 活动"
     : pathname.startsWith("/ops")
@@ -86,8 +88,14 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
               : "工作区";
 
   return (
-    <div className="console-shell" data-shell="console" data-theme={theme}>
+    <div
+      className="console-shell"
+      data-shell="console"
+      data-theme={theme}
+      data-ambient={ambient ? "workspace" : undefined}
+    >
       <a className="skip-link" href="#main">跳到主内容</a>
+      {ambient ? <AmbientBackdrop /> : null}
       <header className="console-topbar" inert={isDrawer && mobileOpen}>
         <Link to="/" className="console-brand" aria-label="ArtFlow Portal 首页">
           <span className="console-brand-mark" aria-hidden="true">

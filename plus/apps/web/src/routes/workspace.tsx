@@ -166,6 +166,7 @@ function WorkspaceContent() {
                     activity={activity}
                     attentionCount={analytics?.attention.length}
                     primaryAction={analytics === null ? null : pickWorkspaceNextAction(facts)}
+                    index={index}
                   />
                 );
               })}

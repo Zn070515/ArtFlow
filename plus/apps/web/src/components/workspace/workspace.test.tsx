@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigateMock = vi.hoisted(() => vi.fn());
 
+vi.mock("../../hooks/useReducedMotion.js", () => ({
+  useReducedMotion: () => false,
+}));
+
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, params, ...props }: { readonly children: ReactNode; readonly to: string; readonly params?: Record<string, string>; readonly [key: string]: unknown }) => {
     const href = Object.entries(params ?? {}).reduce(
@@ -46,6 +50,19 @@ const progress: readonly WorkspaceProgressItem[] = [
 ];
 
 describe("organizer workspace components", () => {
+  it("uses the attention tone and exposes the hover state on the ambient card", () => {
+    const { container } = render(
+      <WorkspaceActivityCard activity={activity} attentionCount={2} primaryAction={action} />,
+    );
+    const card = container.querySelector(".ambient-card");
+    expect(card).toHaveAttribute("data-tone", "attention");
+
+    fireEvent.pointerEnter(card!);
+    expect(card).toHaveClass("is-hovering");
+    fireEvent.pointerLeave(card!);
+    expect(card).not.toHaveClass("is-hovering");
+  });
+
   beforeEach(() => {
     navigateMock.mockReset();
     window.localStorage.clear();
