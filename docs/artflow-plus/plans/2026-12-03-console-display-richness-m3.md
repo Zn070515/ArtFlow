@@ -68,6 +68,7 @@
 - **Lifecycle / 生命周期**：纯展示；无生命周期边、终态写保护或 mode 写入。
 - **Adapters / 适配器**：不新增 contract adapter；使用现有页面测试 mock 与 M1 组件测试。
 - **Fault / 故障**：风险接口 403/失败、analytics 为空、回合为 0、材料为空、Studio 状态只读；图表隐藏或显示空态，不泄露计数。
+- **Why existing tests are insufficient / 现有测试为何不足**：现有 analytics 测试只断言计数与 attention，不覆盖材料状态标签、能力未启用时的图表隐藏、回合就绪环；现有 Ops/Studio 测试不渲染新图表。新增卡片测试补齐这些展示契约，避免把“零值图”或“— 状态”当成正常展示。
 - **Anti-bloat / 反膨胀**：复用 M1 原语；只增强现有卡片，不新建 per-page 图表组件；不新增数据域。
 - **Gates / 门禁**：`pnpm -C plus --filter @artflow-plus/web test`、`web check`、`pnpm -C plus run check`、`uv run pytest tests/gates -q`、`check_docs.ps1`；不跑 `schema:check`，因为无 schema 变更。
 

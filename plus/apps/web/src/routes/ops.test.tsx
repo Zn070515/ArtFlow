@@ -123,6 +123,7 @@ describe("OpsPage risk board", () => {
     expect(summary).toHaveTextContent("就绪 1");
     expect(screen.getByRole("img", { name: "风险分布" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /就绪活动/ })).toBeInTheDocument();
+    expect(screen.getByText("就绪活动 1/2")).toBeInTheDocument();
     expect(screen.getAllByText(/报名待审核/).length).toBeGreaterThan(0);
 
     const riskRow = screen.getByRole("row", { name: /春季赛/ });

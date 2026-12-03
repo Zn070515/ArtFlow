@@ -5,7 +5,7 @@ import type { ActivityAnalyticsResponse } from "../../api/analytics.js";
 import { ActivityAnalyticsCard } from "./ActivityAnalyticsCard.js";
 
 const analytics: ActivityAnalyticsResponse = {
-  activity: { id: "activity-1", title: "春季现场", status: "active", enabledCapabilities: ["registration"] },
+  activity: { id: "activity-1", title: "春季现场", status: "active", enabledCapabilities: ["registration", "materials", "competition"] },
   registration: { total: 3, byStatus: { approved: 2, submitted: 1 } },
   materialChecks: { total: 2, byStatus: { approved: 1, missing: 1 }, requiredNotApproved: 1 },
   roster: { status: "unknown", approvedCount: null, revision: 1 },
@@ -32,6 +32,7 @@ describe("ActivityAnalyticsCard", () => {
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "报名状态分布" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "材料状态分布" })).toBeInTheDocument();
+    expect(screen.getAllByText("缺失").length).toBeGreaterThan(0);
     expect(screen.getByText("还没有比赛回合")).toBeInTheDocument();
     expect(screen.getByText("报名待审核")).toBeInTheDocument();
     expect(screen.getByText(/审核后才能定稿名单/)).toBeInTheDocument();
@@ -106,5 +107,21 @@ describe("ActivityAnalyticsCard", () => {
     expect(screen.getByText("还没有报名")).toBeInTheDocument();
     expect(screen.getByText("还没有材料记录")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "报名状态分布" })).not.toBeInTheDocument();
+  });
+
+  it("hides charts for capabilities that are not enabled", () => {
+    render(
+      <ActivityAnalyticsCard
+        analytics={{
+          ...analytics,
+          activity: { ...analytics.activity, enabledCapabilities: ["competition"] },
+        }}
+      />,
+    );
+
+    expect(screen.queryByRole("img", { name: "报名状态分布" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "材料状态分布" })).not.toBeInTheDocument();
+    expect(screen.queryByText("还没有报名")).not.toBeInTheDocument();
+    expect(screen.queryByText("还没有材料记录")).not.toBeInTheDocument();
   });
 });

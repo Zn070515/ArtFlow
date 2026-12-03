@@ -128,6 +128,7 @@ function OpsContent() {
   ) ?? [];
   const riskById = new Map(riskRows.map((row) => [row.activity.id, row]));
   const summary = deriveRiskSummary(riskRows);
+  const actionableRiskRows = riskRows.filter((row) => row.status !== "closed");
   const riskSegments: readonly ChartDatum[] = (
     ["blocked", "attention", "preparing", "ready", "closed"] as const
   ).map((status) => ({
@@ -253,12 +254,21 @@ function OpsContent() {
                     }))}
                   />
                 </div>
-                <DonutGauge
-                  value={summary.ready}
-                  max={riskRows.length}
-                  label="就绪活动"
-                  size={96}
-                />
+                {actionableRiskRows.length === 0 ? (
+                  <p className="ui-card__description">没有进行中的活动。</p>
+                ) : (
+                  <div className="risk-summary__readiness">
+                    <DonutGauge
+                      value={Math.min(summary.ready, actionableRiskRows.length)}
+                      max={actionableRiskRows.length}
+                      label="就绪活动"
+                      size={96}
+                    />
+                    <p className="ui-card__description">
+                      就绪活动 {Math.min(summary.ready, actionableRiskRows.length)}/{actionableRiskRows.length}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </>
