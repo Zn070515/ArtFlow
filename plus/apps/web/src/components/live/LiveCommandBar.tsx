@@ -1,4 +1,5 @@
 import type { LiveState } from "../../api/live.js";
+import { DonutGauge, StatStrip } from "../display/index.js";
 import { EXECUTION_MODE_LABELS, ROUND_STATE_LABELS, label, participantLabel } from "../format/labels.js";
 import { Badge } from "../ui/Badge.js";
 import { deriveLiveCommand, type LiveCommandView } from "./liveCommandModel.js";
@@ -109,6 +110,26 @@ export function LiveCommandBar({
     ? null
     : participantLabel(state.participantNames, view.current.participantId);
   const focusRound = state.rounds.find((round) => round.config.key === view.focusRoundKey);
+  const holdRoundCount = view.rounds.filter((round) => round.hold).length;
+  const metrics = [
+    {
+      key: "round",
+      label: "当前轮次",
+      value: view.focusRoundIndex === null ? "—" : `${view.focusRoundIndex + 1}/${view.rounds.length}`,
+    },
+    {
+      key: "score",
+      label: "评分进度",
+      value: view.current === null ? "—" : `${view.current.scoreCount}/${view.current.expectedJudges}`,
+    },
+    {
+      key: "seats",
+      label: "评委席位",
+      value: `${view.seats.assigned}/${view.seats.expected}`,
+      detail: `最低 ${view.seats.minimum}`,
+    },
+    { key: "hold", label: "HOLD 轮次", value: String(holdRoundCount) },
+  ];
 
   return (
     <section className="live-command" data-testid="live-command" aria-labelledby="live-command-title">
@@ -118,6 +139,24 @@ export function LiveCommandBar({
           <Badge tone={statusTone(view)}>{statusText(state, view)}</Badge>
           {view.phase === "round_hold" ? <Badge tone="danger">HOLD</Badge> : null}
         </div>
+      </div>
+      <div className="live-command__metrics">
+        <StatStrip items={metrics} />
+        {view.current === null ? (
+          <DonutGauge
+            value={view.seats.assigned}
+            max={Math.max(1, view.seats.expected)}
+            label="席位就绪"
+            size={96}
+          />
+        ) : (
+          <DonutGauge
+            value={view.current.scoreCount}
+            max={Math.max(1, view.current.expectedJudges)}
+            label="评分进度"
+            size={96}
+          />
+        )}
       </div>
       <div className="live-command__grid">
         <div className="live-command__block live-command__current" aria-live="polite">
