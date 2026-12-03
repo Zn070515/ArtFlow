@@ -2084,6 +2084,16 @@ git commit -m "feat(web): export the display primitive library"
 - No file under `plus/apps/api`, `plus/packages`, or `plus/apps/worker` changed.
 - No new network request or permission check exists inside `components/display/*`.
 
+## Test architecture
+
+- **Contracts / 契约**：M1 不改任何 contract；展示原语不导入 `@artflow-plus/contracts`。M2–M4 继续消费现有只读契约，不新增写契约。
+- **Consumers / 消费者**：M1 的原语只被组件测试消费，不新增数据读取；M2–M4 的页面才是实际消费者。
+- **Lifecycle / 生命周期**：纯展示组件，没有生命周期边、终态或 mode 写入；`CountdownRing` 明确只是展示，不门控任何命令。
+- **Adapters / 适配器**：不新增 contract harness adapter；组件测试使用 Testing Library，不需要真实数据库或权限适配器。
+- **Fault / 故障**：空数据、图片加载失败、observer 不触发、reduced motion、时钟偏差都有显式回退；每个原语的测试覆盖对应空态/失败态。
+- **Anti-bloat / 反膨胀**：21 个原语一次实现，页面只组合；禁止 per-page 图表副本；不引入完整图表库。
+- **Gates / 门禁**：`pnpm -C plus --filter @artflow-plus/web test`、`web check`、`pnpm -C plus run check`、`uv run pytest tests/gates -q`、`check_docs.ps1`；M1 不跑 `schema:check`，因为没有 schema 变更。
+
 ## Plan Self-Review (2026-12-03, two passes)
 
 ### Pass 1: component and test reliability
