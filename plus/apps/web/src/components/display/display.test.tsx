@@ -3,12 +3,16 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { BarSeries } from "./BarSeries.js";
 import { ChartFrame } from "./ChartFrame.js";
+import { CountdownRing } from "./CountdownRing.js";
+import { DataLegend } from "./DataLegend.js";
 import { DonutGauge } from "./DonutGauge.js";
 import { Heatmap } from "./Heatmap.js";
 import { Podium } from "./Podium.js";
 import { RankBars } from "./RankBars.js";
+import { SectionHeader } from "./SectionHeader.js";
 import { Sparkline } from "./Sparkline.js";
 import { StackedBar } from "./StackedBar.js";
+import { StatStrip } from "./StatStrip.js";
 import { Timeline } from "./Timeline.js";
 
 const originalMatchMedia = window.matchMedia;
@@ -222,5 +226,78 @@ describe("Podium", () => {
     expect(screen.getByText("甲")).toBeInTheDocument();
     expect(screen.getByText("乙")).toBeInTheDocument();
     expect(screen.getByText("丙")).toBeInTheDocument();
+  });
+});
+
+describe("StatStrip", () => {
+  it("renders label, value and detail", () => {
+    render(
+      <StatStrip
+        items={[
+          { key: "programs", label: "节目", value: "12", detail: "已发布" },
+          { key: "results", label: "赛果", value: "3" },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("节目")).toBeInTheDocument();
+    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByText("已发布")).toBeInTheDocument();
+  });
+});
+
+describe("DataLegend", () => {
+  it("renders labelled swatches", () => {
+    render(
+      <DataLegend
+        items={[
+          { key: "approved", label: "已通过", tone: "success" },
+          { key: "missing", label: "缺失", tone: "danger" },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("已通过")).toBeInTheDocument();
+    expect(screen.getByText("缺失")).toBeInTheDocument();
+  });
+});
+
+describe("SectionHeader", () => {
+  it("renders a heading and actions", () => {
+    render(
+      <SectionHeader title="节目单" description="按时间排序">
+        <button type="button">打印</button>
+      </SectionHeader>,
+    );
+
+    expect(screen.getByRole("heading", { name: "节目单" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "打印" })).toBeInTheDocument();
+  });
+});
+
+describe("CountdownRing", () => {
+  it("formats the remaining time from the injected clock", () => {
+    render(
+      <CountdownRing
+        target="2026-12-03T10:01:00Z"
+        label="距开始"
+        now={() => Date.parse("2026-12-03T10:00:30Z")}
+      />,
+    );
+
+    expect(screen.getByRole("timer", { name: "距开始" })).toBeInTheDocument();
+    expect(screen.getByText("00:30")).toBeInTheDocument();
+  });
+
+  it("shows the started state when the target has passed", () => {
+    render(
+      <CountdownRing
+        target="2026-12-03T10:00:00Z"
+        label="距开始"
+        now={() => Date.parse("2026-12-03T10:00:30Z")}
+      />,
+    );
+
+    expect(screen.getByText("已开始")).toBeInTheDocument();
   });
 });
