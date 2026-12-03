@@ -9,6 +9,7 @@ import {
   lookupTicket,
   type PublicTicketLookup,
 } from "../api/tickets-public.js";
+import { StatusPulse } from "../components/display/index.js";
 import { formatEventTime } from "../components/portal/EventHero.js";
 import { Button } from "../components/ui/Button.js";
 import { Input } from "../components/ui/Input.js";
@@ -32,6 +33,13 @@ function ticketStateLabel(state: PublicTicketLookup["ticket"]["state"]): string 
   if (state === "redeemed") return "已领取";
   if (state === "revoked") return "已撤销";
   return "已过期";
+}
+
+function ticketStateTone(state: PublicTicketLookup["ticket"]["state"]): "warning" | "success" | "danger" | "neutral" {
+  if (state === "issued") return "warning";
+  if (state === "redeemed") return "success";
+  if (state === "revoked") return "danger";
+  return "neutral";
 }
 
 export function TicketPage() {
@@ -159,7 +167,12 @@ export function TicketPage() {
             {qr === undefined ? null : (
               <img className="ticket-qr" src={qr} alt="入场二维码" width={240} height={240} />
             )}
-            <p className="ticket-state">{ticketStateLabel(lookup.ticket.state)}</p>
+            <p className="ticket-state">
+              <StatusPulse
+                tone={ticketStateTone(lookup.ticket.state)}
+                label={ticketStateLabel(lookup.ticket.state)}
+              />
+            </p>
             <p className="ticket-instruction">请在入场时出示二维码，或让工作人员输入下方凭证。</p>
             <p className="ticket-credential">{credential}</p>
             <div className="ticket-actions">
