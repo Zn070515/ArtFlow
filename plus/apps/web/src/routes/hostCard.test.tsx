@@ -49,5 +49,7 @@ describe("HostCardPage", () => {
     expect(screen.queryByText(/2026-11-18T19:00:00/)).toBeNull();
     expect(await screen.findByText("决赛结果")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "打印手卡" })).toBeInTheDocument();
+    expect(screen.getByText("进行中")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "流程" })).toBeInTheDocument();
   });
 });

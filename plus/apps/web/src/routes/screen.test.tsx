@@ -33,7 +33,7 @@ vi.mock("../api/tickets-public.js", () => ({
   fetchPublicCurrent: vi.fn(async () => ({
     activity: { publicCode: "SPRING-1", title: "春季十佳", status: "active" },
     current: { order: 3, slotLabel: "第 3 个", title: "夜空中最亮的星", note: "林晓", startsAt: null },
-    next: [{ order: 4, slotLabel: "第 4 个", title: "海阔天空", note: "陈晨", startsAt: null }],
+    next: [{ order: 4, slotLabel: "第 4 个", title: "海阔天空", note: "陈晨", startsAt: "2099-01-01T00:00:00Z" }],
   })),
 }));
 
@@ -52,5 +52,7 @@ describe("ScreenPage", () => {
     expect(await screen.findByText("海阔天空")).toBeInTheDocument();
     expect((await screen.findAllByText("林晓")).length).toBeGreaterThan(0);
     expect(await screen.findByText("入场提醒")).toBeInTheDocument();
+    expect(screen.getByRole("timer", { name: "距下一个节目" })).toBeInTheDocument();
+    expect(screen.getByText("进行中")).toBeInTheDocument();
   });
 });

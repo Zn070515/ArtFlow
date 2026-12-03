@@ -8,6 +8,10 @@ export interface HeatmapProps {
 }
 
 export function Heatmap({ rows, columns, cells, ariaLabel }: HeatmapProps) {
+  if (rows.length === 0 || columns.length === 0) {
+    return <p className="chart-frame__empty" role="status">暂无数据</p>;
+  }
+
   const lookup = new Map(cells.map((cell) => [`${cell.row}\u0000${cell.column}`, cell]));
 
   return (
@@ -25,14 +29,15 @@ export function Heatmap({ rows, columns, cells, ariaLabel }: HeatmapProps) {
             <th scope="row">{row}</th>
             {columns.map((column) => {
               const cell = lookup.get(`${row}\u0000${column}`);
-              const value = cell?.value ?? 0;
+              const missing = cell === undefined;
+              const value = missing ? "无数据" : String(cell.value);
               return (
                 <td
                   key={column}
-                  className={`heatmap__cell--${cell?.tone ?? "neutral"}`}
+                  className={`heatmap__cell--${missing ? "neutral" : cell.tone ?? "neutral"}`}
                   aria-label={`${row} ${column} ${value}`}
                 >
-                  {value}
+                  {missing ? "—" : cell.value}
                 </td>
               );
             })}

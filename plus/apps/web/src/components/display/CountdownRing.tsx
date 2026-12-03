@@ -5,10 +5,17 @@ export interface CountdownRingProps {
   readonly label: string;
   readonly size?: number;
   readonly now?: () => number;
+  readonly windowMs?: number;
 }
 
 function formatRemaining(milliseconds: number): string {
   const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  if (totalSeconds >= 86_400) return `${Math.floor(totalSeconds / 86_400)}天`;
+  if (totalSeconds >= 3_600) {
+    const hours = Math.floor(totalSeconds / 3_600);
+    const minutes = Math.floor((totalSeconds % 3_600) / 60);
+    return `${hours}时${String(minutes).padStart(2, "0")}分`;
+  }
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
@@ -23,8 +30,10 @@ export function CountdownRing({
   label,
   size = 120,
   now = Date.now,
+  windowMs = 3_600_000,
 }: CountdownRingProps) {
   const targetTime = Date.parse(target);
+  const valid = Number.isFinite(targetTime);
   const [current, setCurrent] = useState(() => now());
   const nowRef = useRef(now);
 
@@ -33,6 +42,7 @@ export function CountdownRing({
   }, [now]);
 
   useEffect(() => {
+    if (!valid) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "hidden") setCurrent(nowRef.current());
     }, 1000);
@@ -42,11 +52,17 @@ export function CountdownRing({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [valid]);
 
-  const remaining = Number.isFinite(targetTime) ? targetTime - current : 0;
+  if (!valid) {
+    return <p className="chart-frame__empty" role="status">时间未确定</p>;
+  }
+
+  const remaining = targetTime - current;
   const started = remaining <= 0;
-  const ratio = started ? 1 : Math.max(0, Math.min(1, 1 - remaining / 3_600_000));
+  const ratio = started
+    ? 1
+    : Math.max(0, Math.min(1, 1 - remaining / Math.max(1, windowMs)));
   const radius = size / 2;
   const thickness = Math.max(8, size * 0.1);
   const circumference = 2 * Math.PI * (radius - thickness / 2);

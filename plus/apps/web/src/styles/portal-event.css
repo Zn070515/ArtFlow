@@ -259,6 +259,10 @@
   color: var(--gold);
 }
 
+.event-section.event-stats {
+  padding-top: 0;
+}
+
 .event-section {
   padding: 40px 0;
   border-bottom: 1px solid var(--line);

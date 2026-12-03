@@ -40,8 +40,8 @@ test("Studio creates, releases, and runs a definition", async ({ page }) => {
   await page.getByRole("button", { name: "编译并保存", exact: true }).click();
   await expect(page.getByText(/编译成功/)).toBeVisible();
 
-  await page.getByRole("button", { name: "发布当前编译" }).click();
-  await expect(page.getByText("ACTIVE", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "检查并发布" }).click();
+  await expect(page.getByText("已生效").first()).toBeVisible();
   await expect(page.getByText(/活动已就绪/)).toBeVisible();
 
   await page.getByLabel("模式", { exact: true }).selectOption("rehearsal");

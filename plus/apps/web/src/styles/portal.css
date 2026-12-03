@@ -111,6 +111,12 @@
   font-size: 0.84rem;
 }
 
+.results-summary {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-5);
+}
+
 .results {
   max-width: 1000px;
 }

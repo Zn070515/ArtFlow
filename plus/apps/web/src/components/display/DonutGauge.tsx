@@ -42,7 +42,11 @@ export function DonutGauge({
           stroke="var(--color-line)"
           strokeWidth={thickness}
         />
-        <path d={progress} fill="var(--chart-1)" />
+        <path
+          d={progress}
+          fill="var(--chart-1)"
+          transform={`translate(${radius} ${radius})`}
+        />
       </svg>
       <span className="donut-gauge__value">{formatted}</span>
     </div>

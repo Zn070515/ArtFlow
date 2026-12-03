@@ -77,6 +77,7 @@ describe("TicketPage", () => {
       "data:image/png;base64,qr",
     );
     expect(screen.getByText(/票号 TICKET-1/)).toBeInTheDocument();
+    expect(screen.getByText("待领取")).toBeInTheDocument();
     expect(screen.getByText(/当前：第一首/)).toBeInTheDocument();
     const vote = screen.getByRole("link", { name: /去投票/ });
     expect(vote.getAttribute("href")).toContain("/vote/vote-1#ticket=");

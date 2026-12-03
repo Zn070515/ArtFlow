@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
 import type { PublicAward, PublicDecision, PublicResults } from "../../api/public-results.js";
+import { StatStrip, StatusPulse } from "../display/index.js";
 
 export function formatReleasedAt(value: string): string {
   const date = new Date(value);
@@ -87,12 +88,23 @@ function AwardChips({ awards }: { readonly awards: readonly PublicAward[] }) {
 
 export function ResultsView({ data }: { readonly data: PublicResults }) {
   const fallbackSiblingIndex = !supportsSiblingIndex();
+  const decisionCount = data.results.reduce((sum, result) => sum + result.decisions.length, 0);
+  const awardCount = data.results.reduce((sum, result) => sum + result.awards.length, 0);
+  const stats = [
+    { key: "stages", label: "赛段", value: String(data.results.length) },
+    { key: "decisions", label: "获奖名次", value: String(decisionCount) },
+    ...(awardCount > 0 ? [{ key: "awards", label: "奖项", value: String(awardCount) }] : []),
+  ];
   return (
     <article className="results">
       <header className="results-hero">
         <p className="eyebrow">OFFICIAL RESULTS · 正式赛果</p>
         <h1 className="display results-title">{data.activityTitle}</h1>
       </header>
+      <section className="results-summary" aria-label="赛果概览">
+        <StatusPulse tone="success" label="正式赛果" />
+        <StatStrip items={stats} />
+      </section>
       {data.results.map((result) => (
         <section className="result-stage" key={result.releaseId}>
           <div className="stage-head">

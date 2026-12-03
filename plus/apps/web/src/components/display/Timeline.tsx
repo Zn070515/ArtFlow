@@ -4,15 +4,16 @@ export interface TimelineProps {
   readonly items: readonly TimelineItem[];
   readonly ariaLabel: string;
   readonly currentKey?: string;
+  readonly className?: string;
 }
 
-export function Timeline({ items, ariaLabel, currentKey }: TimelineProps) {
+export function Timeline({ items, ariaLabel, currentKey, className }: TimelineProps) {
   if (items.length === 0) {
     return <p className="chart-frame__empty" role="status">暂无流程</p>;
   }
 
   return (
-    <ol className="timeline" aria-label={ariaLabel}>
+    <ol className={["timeline", className].filter(Boolean).join(" ")} aria-label={ariaLabel}>
       {items.map((item) => (
         <li
           key={item.key}
@@ -25,7 +26,7 @@ export function Timeline({ items, ariaLabel, currentKey }: TimelineProps) {
               <span className="timeline__meta"> · {item.meta}</span>
             )}
             {item.detail === undefined ? null : (
-              <p className="timeline__meta">{item.detail}</p>
+              <span className="timeline__detail">{item.detail}</span>
             )}
           </span>
         </li>

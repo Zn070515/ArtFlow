@@ -8,6 +8,8 @@
   .chart-frame__empty { margin: 0; padding: var(--space-4); border: 1px dashed var(--color-line); border-radius: var(--radius-3); color: var(--color-text-muted); font-size: var(--text-2); text-align: center; }
 
   .sparkline { width: 100%; max-width: 220px; height: auto; color: var(--chart-1); overflow: visible; }
+  .sparkline--accent { color: var(--chart-1); }
+  .sparkline--neutral { color: var(--chart-axis); }
   .sparkline--success { color: var(--chart-positive); }
   .sparkline--warning { color: var(--chart-warning); }
   .sparkline--danger { color: var(--chart-danger); }
@@ -49,6 +51,9 @@
   .timeline__item[aria-current="step"] { border-left-color: var(--chart-1); }
   .timeline__label { font-weight: var(--weight-medium); }
   .timeline__meta { color: var(--color-text-muted); font-size: var(--text-2); }
+  .timeline__detail { display: block; margin: 0; color: var(--color-text-muted); font-size: var(--text-2); }
+  .program-timeline--host .timeline__meta,
+  .program-timeline--host .timeline__detail { font-size: inherit; }
 
   .rank-bars { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
   .rank-bars__row { display: grid; grid-template-columns: 2.5rem 1fr auto; gap: var(--space-2); align-items: center; }
@@ -56,12 +61,13 @@
   .rank-bars__fill { height: 100%; background: var(--chart-1); }
   .rank-bars__value { font-variant-numeric: tabular-nums; }
 
-  .podium { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); align-items: end; }
-  .podium__entry { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-4); background: var(--color-surface); }
-  .podium__entry[data-rank="1"] { order: 2; border-color: var(--chart-2); }
-  .podium__entry[data-rank="2"] { order: 1; }
-  .podium__entry[data-rank="3"] { order: 3; }
-  .podium__rank { color: var(--color-text-muted); font-size: var(--text-1); letter-spacing: 0.08em; }
+  .display-podium { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); align-items: end; }
+  .display-podium__entry { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-4); background: var(--color-surface); }
+  .display-podium__entry[data-rank="1"] { order: 2; border-color: var(--chart-2); }
+  .display-podium__entry[data-rank="2"] { order: 1; }
+  .display-podium__entry[data-rank="3"] { order: 3; }
+  .display-podium__rank { color: var(--color-text-muted); font-size: var(--text-1); letter-spacing: 0.08em; }
+  .display-podium__value { font-variant-numeric: tabular-nums; }
 
   .stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-3); margin: 0; }
   .stat-strip__item { display: grid; gap: 2px; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-3); }
@@ -108,7 +114,8 @@
   .reveal--hidden { opacity: 0; transform: translateY(8px); }
   .reveal--visible { opacity: 1; transform: none; transition: opacity var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard); }
   .stagger { --stagger-index: 0; }
-  .stagger > * { animation-delay: calc(var(--stagger-index, 0) * 40ms); }
+  .stagger > * { animation: stagger-in var(--motion-base) var(--ease-standard) both; animation-delay: calc(var(--stagger-index, 0) * 40ms); }
+  @keyframes stagger-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .status-pulse { display: inline-flex; align-items: center; gap: var(--space-1); }
   .status-pulse::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: status-pulse 2s var(--ease-standard) infinite; }
   @keyframes status-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
@@ -119,7 +126,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .reveal--hidden, .reveal--visible { opacity: 1; transform: none; transition: none; }
-    .stagger > * { animation-delay: 0ms; }
+    .stagger > * { animation: none; }
     .status-pulse::before { animation: none; }
   }
 }

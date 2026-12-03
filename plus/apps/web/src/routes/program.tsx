@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { fetchPublicProgram, PublicProgramNotFound } from "../api/public-results.js";
+import { StatusPulse, Timeline } from "../components/display/index.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 function formatProgramTime(value: string | null): string {
@@ -51,6 +52,7 @@ export function ProgramPage() {
           <p className="eyebrow">PROGRAM · 节目单</p>
           <h1>{program.activity.title}</h1>
           <p className="state-copy">公开码 {program.activity.publicCode}</p>
+          <p><StatusPulse tone="success" label="正式节目单" /></p>
         </div>
         {program.entries.length === 0 ? null : (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -67,20 +69,20 @@ export function ProgramPage() {
       {program.entries.length === 0 ? (
         <p className="state-copy">还没有已通过审核的节目。</p>
       ) : (
-        <ol style={{ lineHeight: 1.8 }}>
-          {program.entries.map((entry) => (
-            <li key={entry.participantId} style={{ marginBottom: 12 }}>
-              <strong>{entry.name}</strong>
-              {entry.song === "" ? null : <span> · {entry.song}</span>}
-              {entry.startsAt === null ? null : (
-                <time dateTime={entry.startsAt} style={{ marginLeft: 8, opacity: 0.75 }}>
-                  {formatProgramTime(entry.startsAt)}
-                </time>
-              )}
-              {entry.note === "" ? null : <p style={{ margin: "4px 0 0", opacity: 0.8 }}>{entry.note}</p>}
-            </li>
-          ))}
-        </ol>
+        <Timeline
+          ariaLabel="节目单"
+          className={hostMode ? "program-timeline--host" : undefined}
+          items={program.entries.map((entry) => ({
+            key: entry.participantId,
+            label: entry.name,
+            meta: [
+              String(entry.order),
+              entry.song,
+              formatProgramTime(entry.startsAt),
+            ].filter((value) => value !== "").join(" · ") || undefined,
+            detail: entry.note === "" ? undefined : entry.note,
+          }))}
+        />
       )}
       <p style={{ marginTop: 32 }}>
         <Link className="table-link" to="/results/$publicCode" params={{ publicCode }}>

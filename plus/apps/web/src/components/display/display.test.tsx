@@ -82,6 +82,11 @@ describe("Sparkline", () => {
     render(<Sparkline values={[2]} label="最近提交" />);
     expect(screen.getByText("暂无趋势数据")).toBeInTheDocument();
   });
+
+  it("exposes the neutral tone class", () => {
+    render(<Sparkline values={[1, 2]} label="中性趋势" tone="neutral" />);
+    expect(screen.getByRole("img", { name: "中性趋势" })).toHaveClass("sparkline--neutral");
+  });
 });
 
 describe("BarSeries", () => {
@@ -118,9 +123,15 @@ describe("BarSeries", () => {
       />,
     );
 
-    const widths = Array.from(container.querySelectorAll("rect"))
-      .map((rect) => rect.getAttribute("width"));
-    expect(widths.every((width) => width !== null && Number(width) >= 0)).toBe(true);
+    const rects = container.querySelectorAll("rect");
+    const negative = rects[0]!;
+    const positive = rects[1]!;
+    // Domain [-2, 4] mapped to [96, 272]: zero sits at 96 + 2/6 * 176.
+    const zero = 96 + (2 / 6) * 176;
+    expect(Number(negative.getAttribute("x"))).toBeCloseTo(96);
+    expect(Number(negative.getAttribute("width"))).toBeCloseTo(zero - 96);
+    expect(Number(positive.getAttribute("x"))).toBeCloseTo(zero);
+    expect(Number(positive.getAttribute("width"))).toBeCloseTo(272 - zero);
   });
 });
 
@@ -150,7 +161,9 @@ describe("StackedBar", () => {
 describe("DonutGauge", () => {
   it("renders the percentage and an accessible label", () => {
     render(<DonutGauge value={3} max={4} label="准备度" />);
-    expect(screen.getByRole("img", { name: "准备度 75%" })).toBeInTheDocument();
+    const chart = screen.getByRole("img", { name: "准备度 75%" });
+    expect(chart).toBeInTheDocument();
+    expect(chart.querySelector("path")).toHaveAttribute("transform", "translate(60 60)");
     expect(screen.getByText("75%")).toBeInTheDocument();
   });
 
@@ -178,6 +191,24 @@ describe("Heatmap", () => {
     expect(screen.getByText("春季现场")).toBeInTheDocument();
     expect(screen.getByText("warning")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "春季现场 warning 2" })).toBeInTheDocument();
+  });
+
+  it("distinguishes a missing cell from a real zero", () => {
+    render(
+      <Heatmap
+        ariaLabel="风险矩阵"
+        rows={["春季现场"]}
+        columns={["warning"]}
+        cells={[]}
+      />,
+    );
+
+    expect(screen.getByRole("cell", { name: "春季现场 warning 无数据" })).toHaveTextContent("—");
+  });
+
+  it("renders an empty state for an empty matrix", () => {
+    render(<Heatmap ariaLabel="风险矩阵" rows={[]} columns={[]} cells={[]} />);
+    expect(screen.getByText("暂无数据")).toBeInTheDocument();
   });
 });
 
@@ -308,6 +339,23 @@ describe("CountdownRing", () => {
 
     expect(screen.getByText("已开始")).toBeInTheDocument();
   });
+
+  it("does not claim the event started when the target is invalid", () => {
+    render(<CountdownRing target="not-a-date" label="距开始" />);
+    expect(screen.getByText("时间未确定")).toBeInTheDocument();
+    expect(screen.queryByText("已开始")).not.toBeInTheDocument();
+  });
+
+  it("formats multi-hour remainders compactly", () => {
+    render(
+      <CountdownRing
+        target="2026-12-03T12:00:00Z"
+        label="距开始"
+        now={() => Date.parse("2026-12-03T10:00:00Z")}
+      />,
+    );
+    expect(screen.getByText("2时00分")).toBeInTheDocument();
+  });
 });
 
 describe("PosterImage", () => {
@@ -320,6 +368,13 @@ describe("PosterImage", () => {
     render(<PosterImage src="/cover.jpg" alt="活动封面" fallback="春" />);
     fireEvent.error(screen.getByRole("img", { name: "活动封面" }));
     expect(screen.getByText("春")).toBeInTheDocument();
+  });
+
+  it("retries when the source changes after a failure", () => {
+    const { rerender } = render(<PosterImage src="/broken.jpg" alt="活动封面" />);
+    fireEvent.error(screen.getByRole("img", { name: "活动封面" }));
+    rerender(<PosterImage src="/good.jpg" alt="活动封面" />);
+    expect(screen.getByRole("img", { name: "活动封面" })).toHaveAttribute("src", "/good.jpg");
   });
 });
 

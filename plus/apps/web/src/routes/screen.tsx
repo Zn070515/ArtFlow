@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { fetchPublicEvent } from "../api/publicEvent.js";
 import { fetchPublicCurrent } from "../api/tickets-public.js";
+import { CountdownRing, StatusPulse } from "../components/display/index.js";
 
 function useClock(): string {
   const [now, setNow] = useState(() => new Date());
@@ -75,7 +76,7 @@ export function ScreenPage() {
           <p className="screen-meta">{site.data?.profile.venue ?? ""}</p>
         </div>
         <div className="screen-status">
-          <span>{closed ? "已结束" : "进行中"}</span>
+          <StatusPulse tone={closed ? "neutral" : "success"} label={closed ? "已结束" : "进行中"} />
           <strong>{clock}</strong>
           <button
             type="button"
@@ -110,6 +111,9 @@ export function ScreenPage() {
 
         <aside className="screen-next">
           <p className="screen-label">NEXT</p>
+          {closed || next[0]?.startsAt === null || next[0]?.startsAt === undefined ? null : (
+            <CountdownRing target={next[0].startsAt} label="距下一个节目" size={104} />
+          )}
           {next.length === 0 ? (
             <p className="screen-empty">暂无后续节目</p>
           ) : (

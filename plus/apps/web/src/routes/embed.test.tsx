@@ -76,6 +76,7 @@ describe("EmbedPage", () => {
     render(<EmbedPage />);
     expect(screen.getByRole("heading", { name: "春日声场" })).toBeInTheDocument();
     expect(screen.getByText("周然")).toBeInTheDocument();
+    expect(screen.getByText("进行中")).toBeInTheDocument();
     expect(screen.getByText("下一个：陈默")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "查看完整活动 →" });
     expect(link).toHaveAttribute("href", "/e/SPRING-1");

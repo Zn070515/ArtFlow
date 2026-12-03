@@ -17,13 +17,13 @@ export function Podium({
   }
 
   return (
-    <ol className="podium" aria-label={ariaLabel}>
+    <ol className="display-podium" aria-label={ariaLabel}>
       {entries.map((entry) => (
-        <li className="podium__entry" key={entry.key} data-rank={entry.rank}>
-          <span className="podium__rank">第 {entry.rank} 名</span>
+        <li className="display-podium__entry" key={entry.key} data-rank={entry.rank}>
+          <span className="display-podium__rank">第 {entry.rank} 名</span>
           <strong>{entry.label}</strong>
           {entry.value === undefined ? null : (
-            <span className="rank-bars__value">{valueFormat(entry.value)}</span>
+            <span className="display-podium__value">{valueFormat(entry.value)}</span>
           )}
           {entry.detail === undefined ? null : (
             <span className="timeline__meta">{entry.detail}</span>

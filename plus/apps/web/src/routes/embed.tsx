@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { ApiError } from "../api/client.js";
 import { fetchPublicEvent, PublicEventNotFound } from "../api/publicEvent.js";
 import { fetchPublicCurrent } from "../api/tickets-public.js";
+import { StatusPulse } from "../components/display/index.js";
 
 function formatEntry(value: string | null): string {
   if (value === null) return "";
@@ -122,7 +123,8 @@ export function EmbedPage() {
   return (
     <main className="embed-page">
       <header className="embed-page__head">
-        <p className="embed-page__eyebrow">ARTFLOW · {status}</p>
+        <p className="embed-page__eyebrow">ARTFLOW</p>
+        <StatusPulse tone={isActive ? "success" : "neutral"} label={status} />
         <h1 className="embed-page__title">{site.activity.title}</h1>
         {site.profile.tagline === "" ? null : (
           <p className="embed-page__tagline">{site.profile.tagline}</p>
