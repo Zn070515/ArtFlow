@@ -99,6 +99,18 @@ const loginRoute = createRoute({
   component: lazyRouteComponent(() => import("./routes/login.js"), "LoginPage"),
 });
 
+const forgotRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot",
+  component: lazyRouteComponent(() => import("./routes/forgot.js"), "ForgotPasswordPage"),
+});
+
+const resetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset",
+  component: lazyRouteComponent(() => import("./routes/reset.js"), "ResetPasswordPage"),
+});
+
 const claimRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/claim",
@@ -241,6 +253,8 @@ const routeTree = rootRoute.addChildren([
   meEventRoute,
   ticketRoute,
   loginRoute,
+  forgotRoute,
+  resetRoute,
   claimRoute,
   joinRoute,
   joinActivityRoute,
