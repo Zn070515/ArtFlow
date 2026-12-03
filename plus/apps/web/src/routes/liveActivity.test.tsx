@@ -6,6 +6,8 @@ const useQueryMock = vi.hoisted(() => vi.fn());
 const useQueryClientMock = vi.hoisted(() => vi.fn());
 const useParamsMock = vi.hoisted(() => vi.fn());
 const useSessionMock = vi.hoisted(() => vi.fn());
+const invalidateQueriesMock = vi.hoisted(() => vi.fn());
+const realtimeCallback = vi.hoisted(() => ({ current: null as null | (() => void) }));
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: useQueryMock,
@@ -45,7 +47,10 @@ vi.mock("../components/live/LiveSessionPanel.js", () => ({
   LiveSessionPanel: () => <section data-testid="live-session-panel">会话</section>,
 }));
 vi.mock("../realtime/useRealtimeTopic.js", () => ({
-  useRealtimeTopic: () => ({ fallback: false }),
+  useRealtimeTopic: (_topic: string | null, callback: () => void) => {
+    realtimeCallback.current = callback;
+    return { fallback: false };
+  },
 }));
 
 import { LiveActivityPage } from "./liveActivity.js";
@@ -54,7 +59,9 @@ describe("LiveActivityPage", () => {
   beforeEach(() => {
     useParamsMock.mockReturnValue({ activityId: "activity-1" });
     useSessionMock.mockReturnValue({ session: { actor: { permissions: ["competition.manage"], roles: [] } } });
-    useQueryClientMock.mockReturnValue({ invalidateQueries: vi.fn() });
+    invalidateQueriesMock.mockClear();
+    realtimeCallback.current = null;
+    useQueryClientMock.mockReturnValue({ invalidateQueries: invalidateQueriesMock });
     useQueryMock.mockReturnValue({
       data: {
         activity: {
@@ -101,5 +108,15 @@ describe("LiveActivityPage", () => {
     expect(document.querySelector(".live-control-rail")).not.toBeNull();
     expect(screen.getByTestId("live-exception-panel")).toBeVisible();
     expect(screen.getByTestId("live-tie-advancement-panel")).toBeVisible();
+  });
+
+  it("invalidates incidents when the realtime topic fires", () => {
+    render(<LiveActivityPage />);
+    invalidateQueriesMock.mockClear();
+    realtimeCallback.current?.();
+
+    expect(invalidateQueriesMock).toHaveBeenCalledWith({
+      queryKey: ["incidents", "activity-1"],
+    });
   });
 });

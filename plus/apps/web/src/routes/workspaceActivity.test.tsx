@@ -8,6 +8,7 @@ const hasWorkspaceAccessMock = vi.hoisted(() => vi.fn());
 const hasOpsAccessMock = vi.hoisted(() => vi.fn());
 const hasStudioAccessMock = vi.hoisted(() => vi.fn());
 const hasLiveAccessMock = vi.hoisted(() => vi.fn());
+const hasAnalyticsAccessMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@tanstack/react-query", () => ({ useQuery: useQueryMock }));
 vi.mock("@tanstack/react-router", () => ({
@@ -34,6 +35,7 @@ vi.mock("../auth/SessionProvider.js", () => ({
   hasLiveAccess: hasLiveAccessMock,
   hasOpsAccess: hasOpsAccessMock,
   hasStudioAccess: hasStudioAccessMock,
+  hasAnalyticsAccess: hasAnalyticsAccessMock,
   hasWorkspaceAccess: hasWorkspaceAccessMock,
   useSession: useSessionMock,
 }));
@@ -72,6 +74,7 @@ describe("WorkspaceActivityPage", () => {
     hasOpsAccessMock.mockReturnValue(true);
     hasStudioAccessMock.mockReturnValue(true);
     hasLiveAccessMock.mockReturnValue(true);
+    hasAnalyticsAccessMock.mockReturnValue(true);
     useQueryMock.mockImplementation(({ queryKey }: { readonly queryKey: readonly unknown[] }) => {
       const key = queryKey.join(":");
       if (key === "workspace-activities") return queryState({ data: [activity] });
@@ -80,6 +83,18 @@ describe("WorkspaceActivityPage", () => {
       if (key === "workspace-live:activity-1") return queryState({ data: null });
       return queryState();
     });
+  });
+
+  it("does not request analytics without analytics permission", () => {
+    hasAnalyticsAccessMock.mockReturnValue(false);
+    render(<WorkspaceActivityPage />);
+
+    const call = useQueryMock.mock.calls.find(
+      ([arg]) => (arg as { queryKey?: readonly unknown[] }).queryKey?.[0] === "workspace-analytics",
+    );
+    expect((call?.[0] as { enabled?: boolean } | undefined)?.enabled).toBe(false);
+    expect(screen.queryByText("正在判断下一步")).not.toBeInTheDocument();
+    expect(screen.queryByText("正在读取活动状态…")).not.toBeInTheDocument();
   });
 
   it("renders the activity identity and attention-driven next action", () => {

@@ -8,6 +8,7 @@ import {
 } from "../api/workspace.js";
 import { RequireSession } from "../auth/RequireSession.js";
 import {
+  hasAnalyticsAccess,
   hasLiveAccess,
   hasOpsAccess,
   hasStudioAccess,
@@ -46,6 +47,7 @@ export function WorkspacePage() {
 function WorkspaceContent() {
   const { session } = useSession();
   const allowed = hasWorkspaceAccess(session);
+  const canReadAnalytics = hasAnalyticsAccess(session);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -73,7 +75,7 @@ function WorkspaceContent() {
     queries: paginatedActivities.map((activity) => ({
       queryKey: ["workspace-analytics", activity.id],
       queryFn: () => fetchWorkspaceAnalytics(activity.id),
-      enabled: allowed,
+      enabled: allowed && canReadAnalytics,
       retry: false,
     })),
   });

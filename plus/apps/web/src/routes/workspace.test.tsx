@@ -10,6 +10,7 @@ const hasWorkspaceAccessMock = vi.hoisted(() => vi.fn());
 const hasOpsAccessMock = vi.hoisted(() => vi.fn());
 const hasStudioAccessMock = vi.hoisted(() => vi.fn());
 const hasLiveAccessMock = vi.hoisted(() => vi.fn());
+const hasAnalyticsAccessMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@tanstack/react-query", () => ({ useQueries: useQueriesMock, useQuery: useQueryMock }));
 vi.mock("@tanstack/react-router", () => ({
@@ -30,6 +31,7 @@ vi.mock("../auth/SessionProvider.js", () => ({
   hasStudioAccess: hasStudioAccessMock,
   hasOpsAccess: hasOpsAccessMock,
   hasLiveAccess: hasLiveAccessMock,
+  hasAnalyticsAccess: hasAnalyticsAccessMock,
   hasWorkspaceAccess: hasWorkspaceAccessMock,
   useSession: useSessionMock,
 }));
@@ -65,6 +67,7 @@ describe("WorkspacePage", () => {
     hasOpsAccessMock.mockReturnValue(true);
     hasStudioAccessMock.mockReturnValue(true);
     hasLiveAccessMock.mockReturnValue(true);
+    hasAnalyticsAccessMock.mockReturnValue(true);
     fetchWorkspaceActivitiesMock.mockResolvedValue(activities);
     useQueryMock.mockReturnValue({ data: activities, error: null, isPending: false, refetch: vi.fn() });
     useQueriesMock.mockReturnValue(activities.map(() => ({ data: null, error: null, isPending: false })));
@@ -80,6 +83,16 @@ describe("WorkspacePage", () => {
 
     expect(screen.getByText("夏季决赛")).toBeInTheDocument();
     expect(screen.queryByText("春季现场")).not.toBeInTheDocument();
+  });
+
+  it("does not request analytics without analytics permission", () => {
+    hasAnalyticsAccessMock.mockReturnValue(false);
+    render(<WorkspacePage />);
+
+    const call = useQueriesMock.mock.calls.at(-1)?.[0] as {
+      queries: Array<{ enabled: boolean }>;
+    };
+    expect(call.queries.every((query) => query.enabled === false)).toBe(true);
   });
 
   it("offers a new-activity link only when the empty workspace has Studio access", () => {

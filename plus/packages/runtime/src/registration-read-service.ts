@@ -123,6 +123,7 @@ export async function listActivitiesForReview(
   requireAny(runtimeActor(deps), [
     "registration.review",
     "registration.manage",
+    "registration.roster.finalize",
     "studio.manage",
     "competition.manage",
     "judge.manage",
@@ -131,10 +132,16 @@ export async function listActivitiesForReview(
     "archive.manage",
     "attendance.manage",
     "tasks.manage",
+    "materials.manage",
     "materials.review",
     "voting.manage",
     "result.manage",
     "grouping.manage",
+    "resources.manage",
+    "schedule.manage",
+    "teams.manage",
+    "teams.roster.correct",
+    "incident.manage",
   ]);
   return listActivities(db);
 }

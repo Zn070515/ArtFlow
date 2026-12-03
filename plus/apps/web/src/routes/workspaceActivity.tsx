@@ -9,6 +9,7 @@ import {
 } from "../api/workspace.js";
 import { RequireSession } from "../auth/RequireSession.js";
 import {
+  hasAnalyticsAccess,
   hasLiveAccess,
   hasOpsAccess,
   hasStudioAccess,
@@ -37,6 +38,7 @@ function WorkspaceActivityContent() {
   const { activityId } = useParams({ from: "/workspace/$activityId" });
   const { session } = useSession();
   const allowed = hasWorkspaceAccess(session);
+  const canReadAnalytics = hasAnalyticsAccess(session);
   const activities = useQuery({
     queryKey: ["workspace-activities"],
     queryFn: fetchWorkspaceActivities,
@@ -47,7 +49,7 @@ function WorkspaceActivityContent() {
   const analytics = useQuery({
     queryKey: ["workspace-analytics", activityId],
     queryFn: () => fetchWorkspaceAnalytics(activityId),
-    enabled: allowed && activity !== undefined,
+    enabled: allowed && canReadAnalytics && activity !== undefined,
     retry: false,
   });
   const studio = useQuery({
@@ -125,7 +127,11 @@ function WorkspaceActivityContent() {
           <WorkspaceProgress items={progress} />
         </div>
         <aside className="workspace-detail-rail" aria-label="活动快捷操作">
-          <WorkspaceNextAction action={action} activity={activity} pending={analytics.isPending} />
+          <WorkspaceNextAction
+            action={action}
+            activity={activity}
+            pending={canReadAnalytics && analytics.isPending}
+          />
           <Card className="workspace-quick-links">
             <h2 className="ui-card__title">进入工作区</h2>
             <div className="workspace-link-list">

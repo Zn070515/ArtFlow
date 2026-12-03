@@ -68,7 +68,7 @@ describe("ScheduleCard", () => {
   });
 
   it("shows the start time and saves an inline edit", async () => {
-    render(<ScheduleCard activityId="act-1" canManage />);
+    render(<ScheduleCard activityId="act-1" canManage canManageSession />);
     const entry = screen.getByTestId("schedule-entry");
     expect(within(entry).getByText(/开场舞/)).toBeInTheDocument();
     expect(within(entry).getByText(/2026/)).toBeInTheDocument();

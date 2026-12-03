@@ -49,6 +49,7 @@ function LiveActivityContent() {
     () => {
       void queryClient.invalidateQueries({ queryKey: ["live-state", activityId] });
       void queryClient.invalidateQueries({ queryKey: ["round-scores", activityId] });
+      void queryClient.invalidateQueries({ queryKey: ["incidents", activityId] });
     },
   );
   const query = useQuery({
@@ -62,6 +63,7 @@ function LiveActivityContent() {
   function refresh(): void {
     void queryClient.invalidateQueries({ queryKey: ["live-state", activityId] });
     void queryClient.invalidateQueries({ queryKey: ["round-scores", activityId] });
+    void queryClient.invalidateQueries({ queryKey: ["incidents", activityId] });
     void queryClient.invalidateQueries({ queryKey: ["live-activities"] });
   }
 
@@ -95,6 +97,11 @@ function LiveActivityContent() {
       session.actor.permissions.includes("result.manage") ||
       session.actor.roles.includes("admin"));
   const hasTicketing = state.activity.enabledCapabilities.includes("ticketing");
+  const canReadIncidents = session !== null &&
+    (session.actor.permissions.includes("*") ||
+      ["incident.manage", "studio.manage", "competition.manage", "judge.manage"].some(
+        (permission) => session.actor.permissions.includes(permission),
+      ));
 
   return (
     <section className="live-page">
@@ -164,7 +171,11 @@ function LiveActivityContent() {
         <aside className="live-control-rail">
           {canManageSession ? <LiveSessionPanel state={state} onChanged={refresh} /> : null}
           {state.activity.enabledCapabilities.includes("incident") ? (
-            <IncidentSummary activityId={activityId} mode={state.session?.mode} />
+            <IncidentSummary
+              activityId={activityId}
+              mode={state.session?.mode}
+              enabled={canReadIncidents}
+            />
           ) : null}
           {state.activity.enabledCapabilities.includes("schedule") ? (
             <ScheduleSummary activityId={activityId} mode={state.session?.mode} />
