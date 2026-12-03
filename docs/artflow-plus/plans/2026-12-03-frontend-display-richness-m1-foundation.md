@@ -166,7 +166,7 @@ Create `plus/apps/web/src/styles/display.css`:
   .bar-series__fill--neutral { fill: var(--chart-axis); }
 
   .stacked-bar { display: flex; width: 100%; height: 14px; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-line); }
-  .stacked-bar__segment { height: 100%; min-width: 2px; }
+  .stacked-bar__segment { height: 100%; }
   .stacked-bar__segment--accent { background: var(--chart-1); }
   .stacked-bar__segment--success { background: var(--chart-positive); }
   .stacked-bar__segment--warning { background: var(--chart-warning); }
@@ -181,11 +181,11 @@ Create `plus/apps/web/src/styles/display.css`:
   .heatmap th, .heatmap td { padding: var(--space-2); border: 1px solid var(--color-line); text-align: center; }
   .heatmap th { color: var(--color-text-muted); font-weight: var(--weight-medium); }
   .heatmap__cell--neutral { background: var(--color-surface-raised); }
-  .heatmap__cell--accent { background: color-mix(in srgb, var(--chart-1) 22%, transparent); }
-  .heatmap__cell--success { background: color-mix(in srgb, var(--chart-positive) 22%, transparent); }
-  .heatmap__cell--warning { background: color-mix(in srgb, var(--chart-warning) 28%, transparent); }
-  .heatmap__cell--danger { background: color-mix(in srgb, var(--chart-danger) 30%, transparent); }
-  .heatmap__cell--info { background: color-mix(in srgb, var(--chart-4) 22%, transparent); }
+  .heatmap__cell--accent { background: var(--color-surface-raised); background: color-mix(in srgb, var(--chart-1) 22%, transparent); }
+  .heatmap__cell--success { background: var(--color-surface-raised); background: color-mix(in srgb, var(--chart-positive) 22%, transparent); }
+  .heatmap__cell--warning { background: var(--color-surface-raised); background: color-mix(in srgb, var(--chart-warning) 28%, transparent); }
+  .heatmap__cell--danger { background: var(--color-surface-raised); background: color-mix(in srgb, var(--chart-danger) 30%, transparent); }
+  .heatmap__cell--info { background: var(--color-surface-raised); background: color-mix(in srgb, var(--chart-4) 22%, transparent); }
 
   .timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
   .timeline__item { display: block; padding: var(--space-2) 0 var(--space-2) var(--space-3); border-left: 2px solid var(--color-line); }
@@ -252,7 +252,8 @@ Create `plus/apps/web/src/styles/display.css`:
   .reveal--visible { opacity: 1; transform: none; transition: opacity var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard); }
   .stagger > * { animation-delay: calc(var(--stagger-index, 0) * 40ms); }
   .status-pulse { display: inline-flex; align-items: center; gap: var(--space-1); }
-  .status-pulse::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .status-pulse::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: status-pulse 2s var(--ease-standard) infinite; }
+  @keyframes status-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
   .status-pulse--success { color: var(--chart-positive); }
   .status-pulse--warning { color: var(--chart-warning); }
   .status-pulse--danger { color: var(--chart-danger); }
@@ -261,6 +262,7 @@ Create `plus/apps/web/src/styles/display.css`:
   @media (prefers-reduced-motion: reduce) {
     .reveal--hidden, .reveal--visible { opacity: 1; transform: none; transition: none; }
     .stagger > * { animation-delay: 0ms; }
+    .status-pulse::before { animation: none; }
   }
 }
 ```
@@ -330,7 +332,7 @@ export interface HeatmapCell {
 Create `plus/apps/web/src/components/display/display.test.tsx` with the first test:
 
 ```tsx
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ChartFrame } from "./ChartFrame.js";
@@ -522,6 +524,22 @@ describe("BarSeries", () => {
     render(<BarSeries ariaLabel="报名状态" data={[]} />);
     expect(screen.getByText("暂无数据")).toBeInTheDocument();
   });
+
+  it("renders negative values from the zero baseline", () => {
+    const { container } = render(
+      <BarSeries
+        ariaLabel="净变化"
+        data={[
+          { key: "down", label: "下降", value: -2, tone: "danger" },
+          { key: "up", label: "上升", value: 4, tone: "success" },
+        ]}
+      />,
+    );
+
+    const widths = Array.from(container.querySelectorAll("rect"))
+      .map((rect) => rect.getAttribute("width"));
+    expect(widths.every((width) => width !== null && Number(width) >= 0)).toBe(true);
+  });
 });
 ```
 
@@ -599,6 +617,8 @@ export function Sparkline({
 Create `plus/apps/web/src/components/display/BarSeries.tsx`:
 
 ```tsx
+import { scaleLinear } from "d3-scale";
+
 import type { ChartDatum } from "./types.js";
 
 export interface BarSeriesProps {
@@ -621,8 +641,14 @@ export function BarSeries({
     return <p className="chart-frame__empty" role="status">暂无数据</p>;
   }
 
-  const maximum = Math.max(1, ...data.map((datum) => datum.value));
+  const values = data.map((datum) => datum.value);
+  const minimum = Math.min(0, ...values);
+  const maximum = Math.max(0, ...values);
   const plotWidth = WIDTH - LABEL_WIDTH - VALUE_WIDTH;
+  const x = scaleLinear()
+    .domain([minimum, maximum === minimum ? minimum + 1 : maximum])
+    .range([LABEL_WIDTH, LABEL_WIDTH + plotWidth]);
+  const zero = x(0);
 
   return (
     <svg
@@ -633,13 +659,15 @@ export function BarSeries({
     >
       {data.map((datum, index) => {
         const top = index * ROW_HEIGHT;
-        const barWidth = (datum.value / maximum) * plotWidth;
+        const valueX = x(datum.value);
+        const left = Math.min(zero, valueX);
+        const barWidth = Math.abs(valueX - zero);
         return (
           <g key={datum.key}>
             <text className="bar-series__label" x={0} y={top + 18}>{datum.label}</text>
             <rect
               className={`bar-series__fill--${datum.tone ?? "accent"}`}
-              x={LABEL_WIDTH}
+              x={left}
               y={top + 6}
               width={barWidth}
               height={16}
@@ -1064,6 +1092,7 @@ export interface RankBarsProps {
   readonly valueFormat?: (value: number) => string;
 }
 
+/** Input order is the server's confirmed order; never re-sort here. */
 export function RankBars({
   items,
   ariaLabel,
@@ -1113,6 +1142,7 @@ export interface PodiumProps {
   readonly valueFormat?: (value: number) => string;
 }
 
+/** Input order and ranks come from the server's confirmed snapshot; never compute them here. */
 export function Podium({
   entries,
   ariaLabel,
@@ -1349,7 +1379,7 @@ export function SectionHeader({ title, description, children }: SectionHeaderPro
 Create `plus/apps/web/src/components/display/CountdownRing.tsx`:
 
 ```tsx
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface CountdownRingProps {
   readonly target: string;
@@ -1365,6 +1395,10 @@ function formatRemaining(milliseconds: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
+/**
+ * Presentational countdown. It never gates registration, voting, or publication;
+ * the client clock may drift from the server.
+ */
 export function CountdownRing({
   target,
   label,
@@ -1373,18 +1407,23 @@ export function CountdownRing({
 }: CountdownRingProps) {
   const targetTime = Date.parse(target);
   const [current, setCurrent] = useState(() => now());
+  const nowRef = useRef(now);
+
+  useEffect(() => {
+    nowRef.current = now;
+  }, [now]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (document.visibilityState !== "hidden") setCurrent(now());
+      if (document.visibilityState !== "hidden") setCurrent(nowRef.current());
     }, 1000);
-    const onVisible = (): void => setCurrent(now());
+    const onVisible = (): void => setCurrent(nowRef.current());
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [now]);
+  }, []);
 
   const remaining = Number.isFinite(targetTime) ? targetTime - current : 0;
   const started = remaining <= 0;
@@ -1456,7 +1495,13 @@ git commit -m "feat(web): add stat strip, legend, section header and countdown"
 
 - [ ] **Step 1: Write the failing tests**
 
-Append:
+First change the top import of `display.test.tsx` to:
+
+```tsx
+import { fireEvent, render, screen } from "@testing-library/react";
+```
+
+Then append:
 
 ```tsx
 import { DocumentCard } from "./DocumentCard.js";
@@ -1545,7 +1590,7 @@ export function PosterImage({
   return (
     <div className="poster-image" style={{ aspectRatio }}>
       {showFallback ? (
-        <div className="poster-image__fallback" aria-hidden="true">
+        <div className="poster-image__fallback" role="img" aria-label={alt}>
           {fallback ?? alt.slice(0, 1)}
         </div>
       ) : (
@@ -1584,9 +1629,16 @@ export function MediaPanel({ kind, src, title, poster }: MediaPanelProps) {
   return (
     <div className="media-panel">
       {kind === "audio" ? (
-        <audio src={src} controls preload="metadata" title={title} />
+        <audio src={src} controls preload="metadata" title={title} aria-label={title} />
       ) : (
-        <video src={src} controls preload="metadata" title={title} poster={poster} />
+        <video
+          src={src}
+          controls
+          preload="metadata"
+          title={title}
+          aria-label={title}
+          poster={poster}
+        />
       )}
     </div>
   );
@@ -1708,6 +1760,24 @@ describe("Reveal", () => {
     render(<Reveal><p>内容</p></Reveal>);
     expect(screen.getByText("内容")).toBeInTheDocument();
   });
+
+  it("reveals immediately when reduced motion is on", () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: () => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+    try {
+      render(<Reveal><p>立即</p></Reveal>);
+      expect(screen.getByText("立即").parentElement).toHaveClass("reveal--visible");
+    } finally {
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+    }
+  });
 });
 
 describe("Stagger", () => {
@@ -1794,7 +1864,13 @@ export function Reveal({ children, once = true }: RevealProps) {
       }
     }, { rootMargin: "0px 0px -10% 0px" });
     observer.observe(node);
-    return () => observer.disconnect();
+    // If the observer never fires (unsupported/buggy environment), reveal the
+    // content anyway so a display enhancement can never hide real information.
+    const fallback = window.setTimeout(() => setVisible(true), 1500);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(fallback);
+    };
   }, [once, reduced]);
 
   return (
@@ -2007,6 +2083,36 @@ git commit -m "feat(web): export the display primitive library"
 - `pwsh -NoProfile -File scripts/check_docs.ps1` passes.
 - No file under `plus/apps/api`, `plus/packages`, or `plus/apps/worker` changed.
 - No new network request or permission check exists inside `components/display/*`.
+
+## Plan Self-Review (2026-12-03, two passes)
+
+### Pass 1: component and test reliability
+
+| Finding | Fix |
+| --- | --- |
+| `fireEvent` imported in Task 1 but unused until Task 6; strict `tsc` could fail | Task 6 explicitly changes the top import instead of adding a duplicate |
+| `BarSeries` ignored negative values and would emit negative SVG widths | Diverging scale from a zero baseline; negative-value test added |
+| `StackedBar` gave zero-value segments a 2px visible width | Removed `min-width` from segments |
+| `PosterImage` fallback was `aria-hidden`, losing the alt text | Fallback now uses `role="img"` with the original alt |
+| `MediaPanel` relied on `title` for the media accessible name | Added `aria-label={title}` to audio/video |
+| `Reveal` could hide content forever if the observer never fired | 1500ms fallback reveal; reduced-motion test added |
+| `CountdownRing` rebuilt its interval when an inline `now` prop changed | `nowRef` keeps the clock stable; interval runs once |
+| `color-mix` had no fallback | Solid surface background before each `color-mix` declaration |
+| `StatusPulse` animated without reduced-motion handling | Added pulse animation and disabled it under `prefers-reduced-motion` |
+| `pnpm-lock.yaml` path and unused palette tokens | Corrected to `plus/pnpm-lock.yaml`; chart tokens live only in `themes.css` |
+
+### Pass 2: backend authority and scope
+
+| Check | Evidence |
+| --- | --- |
+| No API/runtime/contract/migration changes | File list and exit criteria only touch `plus/apps/web/**` and `plus/pnpm-lock.yaml` |
+| Display components receive prepared data only | Architecture constraint: no `api/*`, no route params, no permission checks |
+| No client-side authoritative ranking/tie/advancement | `RankBars` and `Podium` preserve server order; tests assert input order; code comments forbid re-sorting |
+| No client-side vote/result computation | No display primitive consumes ballots or publishes results |
+| Countdown is not authority | Component comment states it never gates registration, voting, or publication |
+| No new public selector or endpoint | M1 has no data-fetching code; M2–M4 consume existing public responses |
+| No schema or index changes | No backend files; `schema:check` is not in M1 gates |
+| Dependency scope is frontend-only | Only `d3-scale` / `d3-shape` and their types are added to `@artflow-plus/web` |
 
 ## M2–M4 Plan Handoff
 
