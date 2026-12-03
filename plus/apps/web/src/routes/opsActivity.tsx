@@ -5,7 +5,7 @@ import { fetchActivityAnalytics } from "../api/analytics.js";
 import { fetchExportFormats } from "../api/exports.js";
 import { fetchOpsActivities, fetchOpsRegistrations, fetchOpsRoster } from "../api/ops.js";
 import { RequireSession } from "../auth/RequireSession.js";
-import { hasOpsAccess, useSession } from "../auth/SessionProvider.js";
+import { hasAnalyticsAccess, hasOpsAccess, useSession } from "../auth/SessionProvider.js";
 import { GroupingCard } from "../components/ops/GroupingCard.js";
 import { ActivityAnalyticsCard } from "../components/ops/ActivityAnalyticsCard.js";
 import { RegistrationTable } from "../components/ops/RegistrationTable.js";
@@ -23,6 +23,7 @@ import { ExportCard } from "../components/ops/ExportCard.js";
 import { TicketsCard } from "../components/ops/TicketsCard.js";
 import { FeedbackCard } from "../components/ops/FeedbackCard.js";
 import { PresentationCard } from "../components/ops/PresentationCard.js";
+import { Button } from "../components/ui/Button.js";
 import { Card } from "../components/ui/Card.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
@@ -44,6 +45,7 @@ function OpsActivityContent() {
   const { activityId } = useParams({ from: "/ops/$activityId" });
   const { session } = useSession();
   const allowed = hasOpsAccess(session);
+  const canReadAnalytics = hasAnalyticsAccess(session);
   const permissions = session?.actor.permissions ?? [];
   // The Ops page is shared by ticketing/archive/live staff, but the
   // registration list stays behind the registration read permissions.
@@ -73,7 +75,7 @@ function OpsActivityContent() {
   const analytics = useQuery({
     queryKey: ["ops-analytics", activityId],
     queryFn: () => fetchActivityAnalytics(activityId),
-    enabled: allowed,
+    enabled: allowed && canReadAnalytics,
     retry: false,
   });
   const exportFormats = useQuery({
@@ -113,10 +115,18 @@ function OpsActivityContent() {
         </div>
       </header>
       <div className="ops-grid">
-        {analytics.isPending ? (
+        {!canReadAnalytics ? (
+          <Card>
+            <h2 className="ui-card__title">运营分析</h2>
+            <p className="ui-card__description">当前账号没有运营分析读取权限。</p>
+          </Card>
+        ) : analytics.isPending ? (
           <Card><p className="auth-loading">正在加载运营分析…</p></Card>
         ) : analytics.error !== null ? (
-          <Card><p className="form-error" role="alert">运营分析暂时无法加载。</p></Card>
+          <Card>
+            <p className="form-error" role="alert">运营分析暂时无法加载。</p>
+            <Button variant="secondary" onClick={() => void analytics.refetch()}>重试</Button>
+          </Card>
         ) : analytics.data === undefined ? null : (
           <ActivityAnalyticsCard analytics={analytics.data} />
         )}
@@ -159,7 +169,7 @@ function OpsActivityContent() {
           </>
         ) : null}
         {activity?.enabledCapabilities.includes("grouping") &&
-        (session?.actor.permissions.includes("grouping.manage") ?? false) ? (
+        can(permissions, "grouping.manage") ? (
           <GroupingCard activityId={activityId} />
         ) : null}
         {activity?.enabledCapabilities.includes("voting") ? (

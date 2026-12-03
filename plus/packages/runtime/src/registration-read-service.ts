@@ -131,10 +131,15 @@ export async function listActivitiesForReview(
     "archive.manage",
     "attendance.manage",
     "tasks.manage",
+    "materials.manage",
     "materials.review",
     "voting.manage",
     "result.manage",
     "grouping.manage",
+    "resources.manage",
+    "schedule.manage",
+    "teams.manage",
+    "incident.manage",
   ]);
   return listActivities(db);
 }

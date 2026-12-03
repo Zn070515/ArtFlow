@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const useQueryMock = vi.hoisted(() => vi.fn());
 const useParamsMock = vi.hoisted(() => vi.fn());
 const useSessionMock = vi.hoisted(() => vi.fn());
+const access = vi.hoisted(() => ({ analytics: true }));
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: useQueryMock,
@@ -33,10 +34,13 @@ vi.mock("../auth/RequireSession.js", () => ({
 
 vi.mock("../auth/SessionProvider.js", () => ({
   hasOpsAccess: () => true,
+  hasAnalyticsAccess: () => access.analytics,
   useSession: useSessionMock,
 }));
 
-vi.mock("../components/ops/GroupingCard.js", () => ({ GroupingCard: () => null }));
+vi.mock("../components/ops/GroupingCard.js", () => ({
+  GroupingCard: () => <section data-testid="grouping-card" />,
+}));
 vi.mock("../components/ops/ArchiveCard.js", () => ({ ArchiveCard: () => null }));
 vi.mock("../components/ops/DiagnosticsCard.js", () => ({ DiagnosticsCard: () => null }));
 vi.mock("../components/ops/RegistrationTable.js", () => ({
@@ -56,6 +60,7 @@ import { OpsActivityPage } from "./opsActivity.js";
 
 describe("OpsActivityPage", () => {
   beforeEach(() => {
+    access.analytics = true;
     useParamsMock.mockReturnValue({ activityId: "activity-1" });
     useSessionMock.mockReturnValue({
       session: { actor: { permissions: ["*"], roles: ["staff"] } },
@@ -98,6 +103,41 @@ describe("OpsActivityPage", () => {
       })
       .mockReturnValueOnce({ data: ["csv"], error: null, isPending: false });
   });
+
+  function mockGroupingActivity(): void {
+    useQueryMock.mockReset();
+    useQueryMock
+      .mockReturnValueOnce({
+        data: [{
+          id: "activity-1",
+          title: "春季现场",
+          publicCode: "SPRING-1",
+          status: "active",
+          revision: 1,
+          enabledCapabilities: ["grouping"],
+        }],
+        error: null,
+        isPending: false,
+      })
+      .mockReturnValueOnce({ data: [], error: null, isPending: false })
+      .mockReturnValueOnce({ data: { status: "unknown", revision: 1 }, error: null, isPending: false })
+      .mockReturnValueOnce({
+        data: {
+          activity: { id: "activity-1", title: "春季现场", status: "active", enabledCapabilities: ["grouping"] },
+          registration: { total: 0, byStatus: {} },
+          materialChecks: { total: 0, byStatus: {}, requiredNotApproved: 0 },
+          roster: { status: "unknown", approvedCount: null, revision: 1 },
+          competition: { rounds: { total: 0, byState: {}, locked: 0 }, performances: { total: 0, byState: {}, locked: 0 }, scoreFacts: { total: 0, current: 0 } },
+          voting: { sessions: { total: 0, byStatus: {} }, validBallots: 0 },
+          publishing: { stageResults: { total: 0, byStatus: {}, stale: 0, confirmedWithoutActiveRelease: 0 }, resultReleases: { total: 0, byStatus: {} } },
+          archive: { totalPackages: 0, currentPackages: 0 },
+          attention: [],
+        },
+        error: null,
+        isPending: false,
+      })
+      .mockReturnValueOnce({ data: ["csv"], error: null, isPending: false });
+  }
 
   it("uses a compact detail header and wraps the registration table", () => {
     render(<OpsActivityPage />);
@@ -155,5 +195,33 @@ describe("OpsActivityPage", () => {
     render(<OpsActivityPage />);
 
     expect(screen.getByTestId("tasks-card")).toHaveTextContent("可管理");
+  });
+
+  it("degrades analytics without an analytics permission", () => {
+    access.analytics = false;
+    useSessionMock.mockReturnValue({
+      session: { actor: { permissions: ["schedule.manage"], roles: ["staff"] } },
+    });
+    render(<OpsActivityPage />);
+
+    expect(screen.getByText("当前账号没有运营分析读取权限。")).toBeInTheDocument();
+    expect(screen.queryByText("运营分析暂时无法加载。")).not.toBeInTheDocument();
+  });
+
+  it("renders the grouping card for a wildcard administrator", () => {
+    mockGroupingActivity();
+    render(<OpsActivityPage />);
+
+    expect(screen.getByTestId("grouping-card")).toBeInTheDocument();
+  });
+
+  it("hides the grouping card from a schedule-only specialist", () => {
+    mockGroupingActivity();
+    useSessionMock.mockReturnValue({
+      session: { actor: { permissions: ["schedule.manage"], roles: ["staff"] } },
+    });
+    render(<OpsActivityPage />);
+
+    expect(screen.queryByTestId("grouping-card")).not.toBeInTheDocument();
   });
 });
