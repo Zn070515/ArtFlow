@@ -54,7 +54,7 @@
 
 - `components/display/*` 不导入 `api/*`、不读路由参数、不做权限判断；只接收已准备好的数据。
 - 页面通过 TanStack Query 获取数据，再把数据传给展示原语；不在展示原语里发请求。
-- 图表全部 SVG；只新增 `d3-scale`、`d3-shape` 及其类型作为轻量工具。
+- 数据图形用 SVG；构成条、时间轴、排名等用语义化 HTML；只新增 `d3-scale`、`d3-shape` 及其类型作为轻量工具。
 - 动效用 CSS transition / Web Animations API；不引入动效库。
 - 继续沿用 `paper` / `graphite` / `afterglow` 三套主题，不新建视觉体系。
 - 不新增全局状态库；标签、筛选、下钻等 URL 状态使用 TanStack Router search params。
@@ -64,7 +64,7 @@
 
 ### 5.1 Token
 
-在 `styles/palette.css` 增加每套主题可覆盖的图表色板：
+在 `styles/themes.css` 增加每套主题可覆盖的图表色板：
 
 ```css
 --chart-1 .. --chart-6
