@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { BarSeries } from "./BarSeries.js";
 import { ChartFrame } from "./ChartFrame.js";
+import { CountUp } from "./CountUp.js";
 import { CountdownRing } from "./CountdownRing.js";
 import { DataLegend } from "./DataLegend.js";
 import { DocumentCard } from "./DocumentCard.js";
@@ -13,10 +14,13 @@ import { MediaPanel } from "./MediaPanel.js";
 import { Podium } from "./Podium.js";
 import { PosterImage } from "./PosterImage.js";
 import { RankBars } from "./RankBars.js";
+import { Reveal } from "./Reveal.js";
 import { SectionHeader } from "./SectionHeader.js";
 import { Sparkline } from "./Sparkline.js";
 import { StackedBar } from "./StackedBar.js";
+import { Stagger } from "./Stagger.js";
 import { StatStrip } from "./StatStrip.js";
+import { StatusPulse } from "./StatusPulse.js";
 import { Timeline } from "./Timeline.js";
 
 const originalMatchMedia = window.matchMedia;
@@ -349,5 +353,72 @@ describe("EditorialHero", () => {
     expect(screen.getByRole("heading", { name: "春季现场" })).toBeInTheDocument();
     expect(screen.getByText("校园歌手大赛")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "报名" })).toBeInTheDocument();
+  });
+});
+
+describe("Reveal", () => {
+  it("renders children when IntersectionObserver is unavailable", () => {
+    render(<Reveal><p>内容</p></Reveal>);
+    expect(screen.getByText("内容")).toBeInTheDocument();
+  });
+
+  it("reveals immediately when reduced motion is on", () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: () => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+    try {
+      render(<Reveal><p>立即</p></Reveal>);
+      expect(screen.getByText("立即").parentElement).toHaveClass("reveal--visible");
+    } finally {
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+    }
+  });
+});
+
+describe("Stagger", () => {
+  it("renders each child with an index", () => {
+    render(
+      <Stagger>
+        <p>一</p>
+        <p>二</p>
+      </Stagger>,
+    );
+
+    expect(screen.getByText("一").parentElement?.style.getPropertyValue("--stagger-index")).toBe("0");
+    expect(screen.getByText("二").parentElement?.style.getPropertyValue("--stagger-index")).toBe("1");
+  });
+});
+
+describe("CountUp", () => {
+  it("shows the final value immediately when reduced motion is on", () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: () => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+    try {
+      render(<CountUp value={42} />);
+      expect(screen.getByText("42")).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: original });
+    }
+  });
+});
+
+describe("StatusPulse", () => {
+  it("renders the label with a tone class", () => {
+    render(<StatusPulse tone="warning" label="进行中" />);
+    const pulse = screen.getByText("进行中");
+    expect(pulse).toHaveClass("status-pulse--warning");
   });
 });
