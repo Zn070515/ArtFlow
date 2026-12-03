@@ -16,6 +16,18 @@
   flex-wrap: wrap;
 }
 
+.live-command__metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.live-command__metrics .stat-strip {
+  flex: 1;
+}
+
 .live-command__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
