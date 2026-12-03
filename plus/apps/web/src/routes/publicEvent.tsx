@@ -19,6 +19,7 @@ import { EventProgram } from "../components/portal/EventProgram.js";
 import { EventResults } from "../components/portal/EventResults.js";
 import { FeedbackForm } from "../components/portal/FeedbackForm.js";
 import { NowNextCard } from "../components/portal/NowNextCard.js";
+import { Reveal, StatStrip } from "../components/display/index.js";
 import { OnsiteActions } from "../components/portal/OnsiteActionPanel.js";
 import { deriveOnsiteActions, matchCurrentProgramOrder } from "../components/portal/onsiteActions.js";
 import { useOnlineStatus } from "../hooks/useOnlineStatus.js";
@@ -151,6 +152,14 @@ export function PublicEventPage() {
     : site.program?.entries.map((entry) => ({ order: entry.order, name: entry.name, song: entry.song })) ?? [];
   const currentOrder = current === null ? null : matchCurrentProgramOrder(programEntries, current);
   const voteSessionId = voteQuery.data?.sessionId ?? null;
+  const programCount = site.schedule?.entries.length ?? site.program?.entries.length ?? 0;
+  const resultStageCount = site.results?.results.length ?? 0;
+  const participantCount = participants?.length ?? 0;
+  const statItems = [
+    ...(programCount > 0 ? [{ key: "program", label: "节目", value: String(programCount) }] : []),
+    ...(resultStageCount > 0 ? [{ key: "results", label: "赛果", value: String(resultStageCount) }] : []),
+    ...(participantCount > 0 ? [{ key: "participants", label: "参与者", value: String(participantCount) }] : []),
+  ];
 
   function refresh(): void {
     setRefreshing(true);
@@ -181,6 +190,13 @@ export function PublicEventPage() {
         compact={isActive}
         coverUrl={site.profile.coverUrl}
       />
+      {statItems.length === 0 ? null : (
+        <Reveal>
+          <section className="event-section event-stats" aria-label="活动数据">
+            <StatStrip items={statItems} />
+          </section>
+        </Reveal>
+      )}
       {isActive && (current !== null || hasProgram) ? (
         current === null ? (
           <section className="event-now event-now--idle" id="live" aria-labelledby="event-live-title">

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -129,6 +129,15 @@ describe("PublicEventPage", () => {
     expect(screen.getByText("关于本次活动")).toBeInTheDocument();
     expect(screen.getByText("开场舞")).toBeInTheDocument();
     expect(screen.getByText("林晓")).toBeInTheDocument();
+  });
+
+  it("shows the public activity stats strip", () => {
+    mockQueries({ site });
+    render(<PublicEventPage />);
+
+    const stats = screen.getByRole("region", { name: "活动数据" });
+    expect(within(stats).getByText("节目")).toBeInTheDocument();
+    expect(within(stats).getByText("赛果")).toBeInTheDocument();
   });
 
   it("shows the not-found state", () => {

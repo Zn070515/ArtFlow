@@ -39,6 +39,15 @@ describe("ResultsView", () => {
     expect(screen.getByText("冠军")).toBeInTheDocument();
   });
 
+  it("renders the official results summary", () => {
+    render(<ResultsView data={data} />);
+
+    const summary = screen.getByRole("region", { name: "赛果概览" });
+    expect(within(summary).getByText("正式赛果")).toBeInTheDocument();
+    expect(within(summary).getByText("赛段")).toBeInTheDocument();
+    expect(within(summary).getByText("获奖名次")).toBeInTheDocument();
+  });
+
   it("formats the release timestamp", () => {
     expect(formatReleasedAt("2026-10-20T18:00:00.000Z")).toContain("2026");
   });
