@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { BarSeries } from "./BarSeries.js";
 import { ChartFrame } from "./ChartFrame.js";
+import { DonutGauge } from "./DonutGauge.js";
+import { Heatmap } from "./Heatmap.js";
 import { Sparkline } from "./Sparkline.js";
+import { StackedBar } from "./StackedBar.js";
 
 const originalMatchMedia = window.matchMedia;
 
@@ -103,5 +106,62 @@ describe("BarSeries", () => {
     const widths = Array.from(container.querySelectorAll("rect"))
       .map((rect) => rect.getAttribute("width"));
     expect(widths.every((width) => width !== null && Number(width) >= 0)).toBe(true);
+  });
+});
+
+describe("StackedBar", () => {
+  it("renders a labelled segment per datum", () => {
+    render(
+      <StackedBar
+        ariaLabel="材料状态构成"
+        segments={[
+          { key: "approved", label: "已通过", value: 3, tone: "success" },
+          { key: "missing", label: "缺失", value: 1, tone: "danger" },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole("img", { name: "材料状态构成" })).toBeInTheDocument();
+    expect(screen.getByText("已通过 3")).toBeInTheDocument();
+    expect(screen.getByText("缺失 1")).toBeInTheDocument();
+  });
+
+  it("renders an empty state when the total is zero", () => {
+    render(<StackedBar ariaLabel="材料状态构成" segments={[]} />);
+    expect(screen.getByText("暂无数据")).toBeInTheDocument();
+  });
+});
+
+describe("DonutGauge", () => {
+  it("renders the percentage and an accessible label", () => {
+    render(<DonutGauge value={3} max={4} label="准备度" />);
+    expect(screen.getByRole("img", { name: "准备度 75%" })).toBeInTheDocument();
+    expect(screen.getByText("75%")).toBeInTheDocument();
+  });
+
+  it("clamps out-of-range values", () => {
+    render(<DonutGauge value={9} max={4} label="准备度" />);
+    expect(screen.getByText("100%")).toBeInTheDocument();
+  });
+});
+
+describe("Heatmap", () => {
+  it("renders row and column headers with cell labels", () => {
+    render(
+      <Heatmap
+        ariaLabel="风险矩阵"
+        rows={["春季现场"]}
+        columns={["warning", "danger"]}
+        cells={[
+          { row: "春季现场", column: "warning", value: 2, tone: "warning" },
+          { row: "春季现场", column: "danger", value: 0, tone: "neutral" },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole("table", { name: "风险矩阵" })).toBeInTheDocument();
+    expect(screen.getByText("春季现场")).toBeInTheDocument();
+    expect(screen.getByText("warning")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "春季现场 warning 2" })).toBeInTheDocument();
   });
 });
