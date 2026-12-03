@@ -1,7 +1,7 @@
 /* Ambient OS: the Workspace sample. Scoped by data-ambient so other
    surfaces keep their existing console material until they opt in. */
 
-.console-shell[data-ambient="workspace"] {
+.console-shell[data-ambient] {
   --spot-x: 50%;
   --spot-y: 50%;
   --pointer-x: 50%;
@@ -25,7 +25,7 @@
   color: var(--ambient-ink);
 }
 
-.console-shell[data-ambient="workspace"][data-theme="paper"] {
+.console-shell[data-ambient][data-theme="paper"] {
   --ambient-bg: #eef1f7;
   --ambient-ink: #1d1d1f;
   --ambient-muted: #6e6e73;
@@ -49,7 +49,7 @@
   --ambient-spot: rgb(185 160 230 / 10%);
 }
 
-.console-shell[data-ambient="workspace"] .ambient-backdrop {
+.console-shell[data-ambient] .ambient-backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -120,35 +120,142 @@
   mix-blend-mode: soft-light;
 }
 
-.console-shell[data-ambient="workspace"] .console-topbar {
+.console-shell[data-ambient] .console-topbar {
   border-bottom-color: var(--ambient-line);
   background: color-mix(in srgb, var(--ambient-glass-strong) 90%, transparent);
   backdrop-filter: blur(18px) saturate(1.1);
 }
 
-.console-shell[data-ambient="workspace"] .console-sidebar {
+.console-shell[data-ambient] .console-sidebar {
   z-index: 10;
   border-right-color: var(--ambient-line);
   background: linear-gradient(180deg, var(--ambient-glass-strong), var(--ambient-glass));
   backdrop-filter: blur(20px) saturate(1.1);
 }
 
-.console-shell[data-ambient="workspace"] .console-main,
-.console-shell[data-ambient="workspace"] .console-page {
+.console-shell[data-ambient] .console-main,
+.console-shell[data-ambient] .console-page {
   position: relative;
   z-index: 1;
 }
 
-.console-shell[data-ambient="workspace"] .console-nav-link:hover,
-.console-shell[data-ambient="workspace"] .console-nav-link.is-current {
+.console-shell[data-ambient] .console-nav-link:hover,
+.console-shell[data-ambient] .console-nav-link.is-current {
   border-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
   background: color-mix(in srgb, var(--color-accent) 14%, transparent);
 }
 
-.console-shell[data-ambient="workspace"] .console-nav-link.is-current {
+.console-shell[data-ambient] .console-nav-link.is-current {
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 24%, transparent),
     0 0 24px color-mix(in srgb, var(--color-accent) 16%, transparent);
+}
+
+/* Surface personalities: Studio is restrained glass, Ops adds data glow,
+   Live is the command material with a breathing edge. */
+.console-shell[data-ambient="studio"] {
+  --ambient-orb-1: rgb(41 151 255 / 16%);
+  --ambient-orb-2: rgb(117 201 237 / 12%);
+  --ambient-orb-3: rgb(232 180 90 / 8%);
+}
+
+.console-shell[data-ambient="ops"] {
+  --ambient-orb-1: rgb(41 151 255 / 20%);
+  --ambient-orb-2: rgb(117 201 237 / 14%);
+  --ambient-orb-3: rgb(232 180 90 / 10%);
+}
+
+.console-shell[data-ambient="live"] {
+  --ambient-orb-1: rgb(41 151 255 / 22%);
+  --ambient-orb-2: rgb(117 201 237 / 20%);
+  --ambient-orb-3: rgb(232 180 90 / 12%);
+  --ambient-spot: rgb(117 201 237 / 18%);
+}
+
+.console-shell[data-ambient="studio"] .ambient-orb {
+  opacity: 0.32;
+  animation-duration: 32s;
+}
+
+.console-shell[data-ambient="ops"] .ambient-orb {
+  opacity: 0.38;
+  animation-duration: 28s;
+}
+
+.console-shell[data-ambient="live"] .ambient-orb {
+  opacity: 0.48;
+  animation-duration: 24s;
+}
+
+.console-shell[data-ambient="studio"] .studio-page .ui-card,
+.console-shell[data-ambient="studio"] .studio-readiness,
+.console-shell[data-ambient="studio"] .definition-editor {
+  border-color: var(--ambient-line);
+  border-radius: 18px;
+  background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
+  backdrop-filter: blur(16px) saturate(1.1);
+  box-shadow: var(--ambient-shadow);
+}
+
+.console-shell[data-ambient="studio"] .capability-map li {
+  padding: var(--space-2);
+  border: 1px solid var(--ambient-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ambient-glass) 70%, transparent);
+}
+
+.console-shell[data-ambient="studio"] .compile-diagnostics {
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--color-danger) 14%, transparent));
+}
+
+.console-shell[data-ambient="ops"] .ops-page .ui-card,
+.console-shell[data-ambient="ops"] .risk-summary {
+  border-color: var(--ambient-line);
+  border-radius: 18px;
+  background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
+  backdrop-filter: blur(14px) saturate(1.08);
+  box-shadow: var(--ambient-shadow);
+}
+
+.console-shell[data-ambient="ops"] .risk-summary {
+  border-radius: 20px;
+  box-shadow:
+    0 0 42px color-mix(in srgb, var(--chart-1) 10%, transparent),
+    var(--ambient-shadow);
+}
+
+.console-shell[data-ambient="live"] .live-page .ui-card,
+.console-shell[data-ambient="live"] .live-command,
+.console-shell[data-ambient="live"] .live-pace-card {
+  border-color: color-mix(in srgb, var(--chart-1) 20%, var(--ambient-line));
+  border-radius: 18px;
+  background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
+  backdrop-filter: blur(18px) saturate(1.12);
+  box-shadow:
+    0 0 36px color-mix(in srgb, var(--chart-1) 10%, transparent),
+    var(--ambient-shadow);
+}
+
+.console-shell[data-ambient="live"] .live-command {
+  animation: live-breathe 6s var(--ease-standard) infinite;
+}
+
+.console-shell[data-ambient="live"] .ambient-grain {
+  opacity: 0.1;
+}
+
+@keyframes live-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 30px color-mix(in srgb, var(--chart-1) 8%, transparent),
+      var(--ambient-shadow);
+  }
+  50% {
+    box-shadow:
+      0 0 56px color-mix(in srgb, var(--chart-1) 18%, transparent),
+      var(--ambient-shadow);
+  }
 }
 
 .console-shell[data-ambient="workspace"] .workspace-activity-grid {
@@ -351,5 +458,9 @@
 
   .ambient-card::before {
     transition: none;
+  }
+
+  .console-shell[data-ambient="live"] .live-command {
+    animation: none;
   }
 }
