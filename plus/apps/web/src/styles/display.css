@@ -51,6 +51,9 @@
   .timeline__item[aria-current="step"] { border-left-color: var(--chart-1); }
   .timeline__label { font-weight: var(--weight-medium); }
   .timeline__meta { color: var(--color-text-muted); font-size: var(--text-2); }
+  .timeline__detail { display: block; margin: 0; color: var(--color-text-muted); font-size: var(--text-2); }
+  .program-timeline--host .timeline__meta,
+  .program-timeline--host .timeline__detail { font-size: inherit; }
 
   .rank-bars { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
   .rank-bars__row { display: grid; grid-template-columns: 2.5rem 1fr auto; gap: var(--space-2); align-items: center; }

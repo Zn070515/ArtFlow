@@ -71,12 +71,15 @@ export function ProgramPage() {
       ) : (
         <Timeline
           ariaLabel="节目单"
+          className={hostMode ? "program-timeline--host" : undefined}
           items={program.entries.map((entry) => ({
             key: entry.participantId,
             label: entry.name,
-            meta: [entry.song, formatProgramTime(entry.startsAt)]
-              .filter((value) => value !== "")
-              .join(" · "),
+            meta: [
+              String(entry.order),
+              entry.song,
+              formatProgramTime(entry.startsAt),
+            ].filter((value) => value !== "").join(" · ") || undefined,
             detail: entry.note === "" ? undefined : entry.note,
           }))}
         />

@@ -96,7 +96,7 @@ export function HostCardPage() {
               key: String(entry.order),
               label: entry.title,
               meta: entry.slotLabel,
-              detail: entry.note,
+              detail: entry.note === "" ? undefined : entry.note,
             }))}
           />
         ) : (

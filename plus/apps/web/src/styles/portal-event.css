@@ -259,7 +259,7 @@
   color: var(--gold);
 }
 
-.event-stats {
+.event-section.event-stats {
   padding-top: 0;
 }
 

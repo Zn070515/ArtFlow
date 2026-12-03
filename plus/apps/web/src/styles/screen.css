@@ -143,7 +143,7 @@
   border-bottom: 0;
 }
 
-.screen-next span {
+.screen-next li > span {
   color: #d4a853;
   font-size: 0.8rem;
   letter-spacing: 0.12em;
@@ -243,7 +243,7 @@
   font-weight: 650;
 }
 
-.host-card__section ol {
+.host-card__section ol:not(.timeline) {
   margin: 0;
   padding-left: 1.2rem;
   display: grid;

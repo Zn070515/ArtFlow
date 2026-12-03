@@ -28,12 +28,10 @@ export function CountUp({
     const start = performance.now();
     const tick = (now: number): void => {
       const progress = Math.min(1, (now - start) / durationMs);
-      setCurrent(from + (value - from) * progress);
-      if (progress < 1) {
-        frame = requestAnimationFrame(tick);
-      } else {
-        previous.current = value;
-      }
+      const next = from + (value - from) * progress;
+      previous.current = next;
+      setCurrent(next);
+      if (progress < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);

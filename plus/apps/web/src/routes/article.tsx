@@ -36,6 +36,7 @@ export function ArticlePage() {
         title={article.title}
         description={article.summary === "" ? undefined : article.summary}
         imageUrl={article.coverUrl}
+        imageAlt=""
       />
       <div className="article-page__body">{article.body}</div>
     </article>

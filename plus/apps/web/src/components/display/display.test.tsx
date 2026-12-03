@@ -345,6 +345,17 @@ describe("CountdownRing", () => {
     expect(screen.getByText("时间未确定")).toBeInTheDocument();
     expect(screen.queryByText("已开始")).not.toBeInTheDocument();
   });
+
+  it("formats multi-hour remainders compactly", () => {
+    render(
+      <CountdownRing
+        target="2026-12-03T12:00:00Z"
+        label="距开始"
+        now={() => Date.parse("2026-12-03T10:00:00Z")}
+      />,
+    );
+    expect(screen.getByText("2时00分")).toBeInTheDocument();
+  });
 });
 
 describe("PosterImage", () => {

@@ -29,6 +29,7 @@ describe("ArticlesPage", () => {
     expect(await screen.findByText("春季回顾")).toBeInTheDocument();
     expect(screen.getByText("一晚的歌")).toBeInTheDocument();
     expect(screen.getByText("文章与往届风采")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "春季回顾" })).toHaveAttribute("src", "/cover.jpg");
+    expect(document.querySelector(".poster-image img")).toHaveAttribute("alt", "");
+    expect(document.querySelector(".poster-image img")).toHaveAttribute("src", "/cover.jpg");
   });
 });

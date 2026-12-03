@@ -47,7 +47,7 @@ export function ArticlesPage() {
               {article.coverUrl === undefined ? null : (
                 <PosterImage
                   src={article.coverUrl}
-                  alt={article.title}
+                  alt=""
                   fallback={article.title.slice(0, 1)}
                 />
               )}

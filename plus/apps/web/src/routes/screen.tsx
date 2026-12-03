@@ -111,7 +111,7 @@ export function ScreenPage() {
 
         <aside className="screen-next">
           <p className="screen-label">NEXT</p>
-          {next[0]?.startsAt === null || next[0]?.startsAt === undefined ? null : (
+          {closed || next[0]?.startsAt === null || next[0]?.startsAt === undefined ? null : (
             <CountdownRing target={next[0].startsAt} label="距下一个节目" size={104} />
           )}
           {next.length === 0 ? (

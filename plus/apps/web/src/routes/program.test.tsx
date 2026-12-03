@@ -41,6 +41,7 @@ describe("ProgramPage", () => {
     expect(screen.getByText("正式节目单")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "节目单" })).toBeInTheDocument();
     expect(screen.getByText("开场舞")).toBeInTheDocument();
+    expect(screen.getByText(/1 · 合唱/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "打印" })).toBeInTheDocument();
   });
 });

@@ -10,6 +10,12 @@ export interface CountdownRingProps {
 
 function formatRemaining(milliseconds: number): string {
   const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  if (totalSeconds >= 86_400) return `${Math.floor(totalSeconds / 86_400)}天`;
+  if (totalSeconds >= 3_600) {
+    const hours = Math.floor(totalSeconds / 3_600);
+    const minutes = Math.floor((totalSeconds % 3_600) / 60);
+    return `${hours}时${String(minutes).padStart(2, "0")}分`;
+  }
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
