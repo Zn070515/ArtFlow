@@ -77,7 +77,7 @@ describe("PortalShell and ConsoleShell", () => {
     expect(document.querySelector(".ambient-backdrop")).not.toBeNull();
   });
 
-  it("keeps account and participant Console surfaces on the standard material", () => {
+  it("puts account, join and login pages on the base Ambient surface", () => {
     locationMock.mockReturnValue({ pathname: "/accounts" });
     render(
       <ConsoleShell>
@@ -85,8 +85,8 @@ describe("PortalShell and ConsoleShell", () => {
       </ConsoleShell>,
     );
 
-    expect(document.querySelector("[data-ambient]")).toBeNull();
-    expect(document.querySelector(".ambient-backdrop")).toBeNull();
+    expect(document.querySelector('[data-ambient="console"]')).not.toBeNull();
+    expect(document.querySelector(".ambient-backdrop")).not.toBeNull();
   });
 
   it("renders Console navigation and marks the current section", () => {

@@ -8,7 +8,7 @@ function Probe() {
   return (
     <div>
       <span data-testid="theme">{theme}</span>
-      <button type="button" onClick={() => setTheme(theme === "paper" ? "graphite" : "paper")}>
+      <button type="button" onClick={() => setTheme(theme === "graphite" ? "afterglow" : "graphite")}>
         toggle
       </button>
     </div>
@@ -36,17 +36,27 @@ describe("ThemeProvider", () => {
       </ThemeProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "toggle" }));
-    expect(screen.getByTestId("theme")).toHaveTextContent("paper");
-    expect(localStorage.getItem("artflow-theme")).toBe("paper");
+    expect(screen.getByTestId("theme")).toHaveTextContent("afterglow");
+    expect(localStorage.getItem("artflow-theme")).toBe("afterglow");
   });
 
   it("ignores an invalid stored value", () => {
     localStorage.setItem("artflow-theme", "neon");
     render(
-      <ThemeProvider defaultTheme="paper">
+      <ThemeProvider defaultTheme="graphite">
         <Probe />
       </ThemeProvider>,
     );
-    expect(screen.getByTestId("theme")).toHaveTextContent("paper");
+    expect(screen.getByTestId("theme")).toHaveTextContent("graphite");
+  });
+
+  it("maps the removed light theme to the dark default", () => {
+    localStorage.setItem("artflow-theme", "paper");
+    render(
+      <ThemeProvider defaultTheme="graphite">
+        <Probe />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("theme")).toHaveTextContent("graphite");
   });
 });

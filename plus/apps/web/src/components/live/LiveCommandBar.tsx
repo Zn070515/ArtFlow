@@ -146,7 +146,7 @@ export function LiveCommandBar({
         </div>
       </div>
       <div className="live-command__metrics">
-        <StatStrip items={metrics} />
+        <StatStrip items={metrics} animate />
         {view.current === null ? (
           hasFocusRound ? (
             <DonutGauge

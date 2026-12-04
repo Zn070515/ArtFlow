@@ -1,5 +1,5 @@
-/* Ambient OS: the Workspace sample. Scoped by data-ambient so other
-   surfaces keep their existing console material until they opt in. */
+/* Ambient OS: the platform material. Every console surface opts in through
+   data-ambient; named surfaces add a personality, the rest use the base one. */
 
 .console-shell[data-ambient] {
   --spot-x: 50%;
@@ -25,23 +25,23 @@
   color: var(--ambient-ink);
 }
 
-.console-shell[data-ambient][data-theme="paper"] {
-  --ambient-bg: #eef1f7;
-  --ambient-ink: #1d1d1f;
-  /* The ambient wash is darker than --color-page, so the theme's default
-     muted tone (#6e6e73) falls just under WCAG AA (4.48:1). Lift it locally
-     instead of changing the shared paper theme. */
-  --ambient-muted: #69696e;
-  --color-text-muted: #69696e;
-  --color-text-subtle: #69696e;
-  --ambient-glass: rgb(255 255 255 / 66%);
-  --ambient-glass-strong: rgb(255 255 255 / 84%);
-  --ambient-line: rgb(29 29 31 / 10%);
-  --ambient-shadow: 0 24px 60px rgb(29 29 31 / 12%);
-  --ambient-orb-1: rgb(41 151 255 / 16%);
-  --ambient-orb-2: rgb(117 201 237 / 20%);
-  --ambient-orb-3: rgb(232 180 90 / 18%);
-  --ambient-spot: rgb(41 151 255 / 12%);
+/* One card material for the whole platform: dark glass with a thin edge.
+   Tables stay near-opaque so dense data remains readable. */
+.console-shell[data-ambient] .ui-card,
+.console-shell[data-ambient] .auth-card,
+.console-shell[data-ambient] .studio-readiness,
+.console-shell[data-ambient] .definition-editor {
+  border-color: var(--ambient-line);
+  border-radius: var(--radius-4);
+  background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
+  backdrop-filter: blur(16px) saturate(1.08);
+  box-shadow: var(--ambient-shadow);
+}
+
+.console-shell[data-ambient] :is(.console-table-wrap, .ui-table-wrap) {
+  border-color: var(--ambient-line);
+  border-radius: var(--radius-3);
+  background: color-mix(in srgb, var(--ambient-bg) 82%, transparent);
 }
 
 .console-shell[data-ambient="workspace"][data-mood="attention"] {
@@ -192,16 +192,6 @@
   animation-duration: 24s;
 }
 
-.console-shell[data-ambient="studio"] .studio-page .ui-card,
-.console-shell[data-ambient="studio"] .studio-readiness,
-.console-shell[data-ambient="studio"] .definition-editor {
-  border-color: var(--ambient-line);
-  border-radius: 18px;
-  background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
-  backdrop-filter: blur(16px) saturate(1.1);
-  box-shadow: var(--ambient-shadow);
-}
-
 .console-shell[data-ambient="studio"] .capability-map li {
   padding: var(--space-2);
   border: 1px solid var(--ambient-line);
@@ -213,27 +203,63 @@
   filter: drop-shadow(0 0 18px color-mix(in srgb, var(--color-danger) 14%, transparent));
 }
 
-.console-shell[data-ambient="ops"] .ops-page .ui-card,
 .console-shell[data-ambient="ops"] .risk-summary {
-  border-color: var(--ambient-line);
-  border-radius: 18px;
-  background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
-  backdrop-filter: blur(14px) saturate(1.08);
-  box-shadow: var(--ambient-shadow);
-}
-
-.console-shell[data-ambient="ops"] .risk-summary {
-  border-radius: 20px;
+  border-radius: var(--radius-4);
   box-shadow:
     0 0 42px color-mix(in srgb, var(--chart-1) 10%, transparent),
     var(--ambient-shadow);
 }
 
-.console-shell[data-ambient="live"] .live-page .ui-card,
-.console-shell[data-ambient="live"] .live-command,
-.console-shell[data-ambient="live"] .live-pace-card {
+/* Ops expresses live risk with one quiet dot per alerting aggregate, never a
+   full-table flash. The text still carries the meaning. */
+.console-shell[data-ambient="ops"] .risk-stat--blocked,
+.console-shell[data-ambient="ops"] .risk-stat--attention {
+  position: relative;
+  padding-left: 11px;
+}
+
+.console-shell[data-ambient="ops"] .risk-stat--blocked::before,
+.console-shell[data-ambient="ops"] .risk-stat--attention::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  animation: status-pulse 2s var(--ease-standard) infinite;
+}
+
+.console-shell[data-ambient="ops"] .risk-stat--blocked::before {
+  background: var(--color-danger);
+  box-shadow: 0 0 8px var(--color-danger);
+}
+
+.console-shell[data-ambient="ops"] .risk-stat--attention::before {
+  background: var(--color-warning);
+  box-shadow: 0 0 8px var(--color-warning);
+}
+
+/* Key numbers get a faint halo; the text color and contrast are unchanged. */
+.console-shell[data-ambient="ops"] .analytics-stat strong,
+.console-shell[data-ambient="ops"] .risk-stat strong,
+.console-shell[data-ambient="live"] .stat-strip__value,
+.console-shell[data-ambient="live"] .donut-gauge__value {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--chart-1) 26%, transparent);
+}
+
+.console-shell[data-ambient="ops"] .risk-stat--blocked strong {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--color-danger) 32%, transparent);
+}
+
+.console-shell[data-ambient="ops"] .risk-stat--attention strong {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--color-warning) 28%, transparent);
+}
+
+.console-shell[data-ambient="live"] .live-command {
   border-color: color-mix(in srgb, var(--chart-1) 20%, var(--ambient-line));
-  border-radius: 18px;
+  border-radius: var(--radius-4);
   background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
   backdrop-filter: blur(18px) saturate(1.12);
   box-shadow:
@@ -242,7 +268,44 @@
 }
 
 .console-shell[data-ambient="live"] .live-command {
+  position: relative;
   animation: live-breathe 6s var(--ease-standard) infinite;
+}
+
+/* A thin light sweep around the command surface: the D-pillar "moving edge"
+   without a second layer of backdrop blur. Only the 1px border is painted. */
+@property --live-border-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.console-shell[data-ambient="live"] .live-command::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--live-border-angle),
+    transparent 0deg 248deg,
+    color-mix(in srgb, var(--chart-1) 58%, transparent) 296deg,
+    color-mix(in srgb, var(--chart-warning) 36%, transparent) 328deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.6;
+  pointer-events: none;
+  animation: live-border-flow 8s linear infinite;
+}
+
+@keyframes live-border-flow {
+  to {
+    --live-border-angle: 360deg;
+  }
 }
 
 .console-shell[data-ambient="live"] .ambient-grain {
@@ -278,7 +341,7 @@
   margin-bottom: var(--space-4);
   padding: var(--space-3);
   border: 1px solid var(--ambient-line);
-  border-radius: 16px;
+  border-radius: var(--radius-4);
   background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
   backdrop-filter: blur(16px) saturate(1.1);
 }
@@ -311,7 +374,7 @@
   z-index: 1;
   width: 100%;
   border: 1px solid var(--ambient-line);
-  border-radius: 20px;
+  border-radius: var(--radius-4);
   background: linear-gradient(160deg, var(--ambient-glass-strong), var(--ambient-glass));
   box-shadow: var(--ambient-shadow);
   backdrop-filter: blur(18px) saturate(1.15);
@@ -360,7 +423,7 @@
   position: absolute;
   inset: -1px;
   z-index: 0;
-  border-radius: 19px;
+  border-radius: 11px;
   background: radial-gradient(
     420px circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
     var(--ambient-glow, rgb(117 201 237 / 28%)),
@@ -407,14 +470,6 @@
 
 .ambient-card[data-tone="archived"] {
   --ambient-glow: rgb(161 161 166 / 20%);
-}
-
-.console-shell[data-ambient="workspace"][data-theme="paper"] .ambient-card[data-tone="active"] {
-  --ambient-glow: rgb(0 102 204 / 16%);
-}
-
-.console-shell[data-ambient="workspace"][data-theme="paper"] .ambient-card[data-tone="attention"] {
-  --ambient-glow: rgb(178 80 0 / 18%);
 }
 
 @keyframes ambient-drift {
@@ -466,6 +521,15 @@
   }
 
   .console-shell[data-ambient="live"] .live-command {
+    animation: none;
+  }
+
+  .console-shell[data-ambient="live"] .live-command::after {
+    animation: none;
+  }
+
+  .console-shell[data-ambient="ops"] .risk-stat--blocked::before,
+  .console-shell[data-ambient="ops"] .risk-stat--attention::before {
     animation: none;
   }
 }

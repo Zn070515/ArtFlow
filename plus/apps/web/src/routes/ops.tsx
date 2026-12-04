@@ -16,6 +16,7 @@ import {
   label,
 } from "../components/format/labels.js";
 import {
+  CountUp,
   DataLegend,
   DonutGauge,
   StackedBar,
@@ -264,7 +265,7 @@ function OpsContent() {
             <div className="risk-summary__stats">
               {(["blocked", "attention", "preparing", "ready", "closed"] as const).map((status) => (
                 <span key={status} className={`risk-stat risk-stat--${status}`}>
-                  {RISK_STATUS_LABELS[status]} <strong>{summary[status]}</strong>
+                  {RISK_STATUS_LABELS[status]} <strong><CountUp value={summary[status]} /></strong>
                 </span>
               ))}
             </div>

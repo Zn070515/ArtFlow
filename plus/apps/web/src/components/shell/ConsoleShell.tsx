@@ -2,7 +2,6 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { canManageAccounts, hasLiveAccess, hasOpsAccess, hasStudioAccess, hasWorkspaceAccess, useSession } from "../../auth/SessionProvider.js";
-import { ThemeToggle } from "../../theme/ThemeToggle.js";
 import { useTheme } from "../../theme/ThemeProvider.js";
 import { AmbientBackdrop } from "./AmbientBackdrop.js";
 
@@ -70,6 +69,8 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
 
+  // The whole console uses the Ambient OS material. Named surfaces add a
+  // personality; everything else (join, login, accounts) gets the base one.
   const ambient = pathname.startsWith("/workspace")
     ? "workspace"
     : pathname.startsWith("/studio")
@@ -78,7 +79,9 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
         ? "ops"
         : pathname.startsWith("/live")
           ? "live"
-          : undefined;
+          : pathname.startsWith("/judge")
+            ? "judge"
+            : "console";
   const contextLabel = pathname.startsWith("/workspace")
     ? "工作台 · 活动"
     : pathname.startsWith("/ops")
@@ -93,7 +96,11 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
             ? "报名 · 参与者"
             : pathname.startsWith("/login")
               ? "登录"
-              : "工作区";
+              : pathname.startsWith("/forgot")
+                ? "找回密码"
+                : pathname.startsWith("/reset")
+                  ? "重置密码"
+                  : "工作区";
 
   return (
     <div
@@ -103,7 +110,7 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
       data-ambient={ambient}
     >
       <a className="skip-link" href="#main">跳到主内容</a>
-      {ambient === undefined ? null : <AmbientBackdrop />}
+      <AmbientBackdrop />
       <header className="console-topbar" inert={isDrawer && mobileOpen}>
         <Link to="/" className="console-brand" aria-label="ArtFlow Portal 首页">
           <span className="console-brand-mark" aria-hidden="true">
@@ -118,7 +125,6 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
           {contextLabel}
         </span>
         <div className="console-topbar-actions">
-          <ThemeToggle />
           {session === null ? (
             <Link to="/login" search={{ next: pathname }} className="console-account-link">
               登录

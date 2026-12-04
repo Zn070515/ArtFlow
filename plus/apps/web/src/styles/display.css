@@ -35,6 +35,10 @@
 
   .donut-gauge { display: inline-grid; place-items: center; position: relative; }
   .donut-gauge__value { position: absolute; font-size: var(--text-4); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+  .donut-gauge__arc {
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--chart-1) 45%, transparent));
+    transition: stroke-dashoffset 520ms var(--ease-standard);
+  }
 
   .heatmap { width: 100%; border-collapse: collapse; font-size: var(--text-2); }
   .heatmap th, .heatmap td { padding: var(--space-2); border: 1px solid var(--color-line); text-align: center; }
@@ -128,5 +132,6 @@
     .reveal--hidden, .reveal--visible { opacity: 1; transform: none; transition: none; }
     .stagger > * { animation: none; }
     .status-pulse::before { animation: none; }
+    .donut-gauge__arc { transition: none; }
   }
 }

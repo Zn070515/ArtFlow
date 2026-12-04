@@ -1,40 +1,4 @@
 @layer tokens {
-  [data-theme="paper"] {
-    color-scheme: light;
-    accent-color: var(--color-accent);
-    --color-page: var(--p-neutral-100);
-    --color-surface: var(--p-neutral-0);
-    --color-surface-raised: var(--p-neutral-50);
-    --color-surface-hover: var(--p-neutral-200);
-    --color-line: var(--p-neutral-250);
-    --color-line-strong: var(--p-neutral-300);
-    --color-text: var(--p-neutral-700);
-    --color-text-muted: var(--p-neutral-500);
-    --color-text-subtle: var(--p-neutral-500);
-    /* The console keeps the brand's warm accent; blue is reserved for links
-       and information, so primary actions read the same in both surfaces. */
-    --color-accent: #7a4a12;
-    --color-accent-contrast: var(--p-neutral-0);
-    --color-focus: #7a4a12;
-    --color-success: var(--p-green-600);
-    --color-warning: var(--p-amber-600);
-    --color-danger: var(--p-red-600);
-    --color-info: var(--p-blue-500);
-    --color-neutral: var(--p-neutral-500);
-    /* Chart palette for the paper theme. */
-    --chart-1: #1d6f8f;
-    --chart-2: #b25000;
-    --chart-3: #1d7d34;
-    --chart-4: #6b4fa1;
-    --chart-5: #8a5a2b;
-    --chart-6: #3f6f5f;
-    --chart-grid: var(--p-neutral-250);
-    --chart-axis: var(--p-neutral-500);
-    --chart-positive: var(--p-green-600);
-    --chart-warning: var(--p-amber-600);
-    --chart-danger: var(--p-red-600);
-  }
-
   [data-theme="graphite"] {
     color-scheme: dark;
     accent-color: var(--color-accent);

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState, type SubmitEvent } from "react";
 
 import { forgotPassword } from "../api/auth.js";
@@ -50,7 +51,7 @@ export function ForgotPasswordPage() {
             </form>
           </>
         )}
-        <a className="auth-switch" href="/login">返回登录</a>
+        <Link to="/login" search={{ next: undefined }} className="auth-switch">返回登录</Link>
       </div>
     </section>
   );

@@ -1,5 +1,3 @@
-import { arc as d3Arc } from "d3-shape";
-
 export interface DonutGaugeProps {
   readonly value: number;
   readonly max?: number;
@@ -18,11 +16,11 @@ export function DonutGauge({
   const ratio = max <= 0 ? 0 : Math.min(1, Math.max(0, value / max));
   const radius = size / 2;
   const thickness = Math.max(8, size * 0.1);
-  const shape = d3Arc<{ startAngle: number; endAngle: number }>()
-    .innerRadius(radius - thickness)
-    .outerRadius(radius)
-    .cornerRadius(6);
-  const progress = shape({ startAngle: 0, endAngle: ratio * Math.PI * 2 }) ?? "";
+  const ringRadius = radius - thickness / 2;
+  const circumference = 2 * Math.PI * ringRadius;
+  // A stroke ring can transition its offset; an arc path cannot animate
+  // smoothly when the value changes.
+  const offset = circumference * (1 - ratio);
   const formatted = valueFormat(ratio);
 
   return (
@@ -37,15 +35,23 @@ export function DonutGauge({
         <circle
           cx={radius}
           cy={radius}
-          r={radius - thickness / 2}
+          r={ringRadius}
           fill="none"
           stroke="var(--color-line)"
           strokeWidth={thickness}
         />
-        <path
-          d={progress}
-          fill="var(--chart-1)"
-          transform={`translate(${radius} ${radius})`}
+        <circle
+          className="donut-gauge__arc"
+          cx={radius}
+          cy={radius}
+          r={ringRadius}
+          fill="none"
+          stroke="var(--chart-1)"
+          strokeWidth={thickness}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          style={{ strokeDashoffset: offset }}
+          transform={`rotate(-90 ${radius} ${radius})`}
         />
       </svg>
       <span className="donut-gauge__value">{formatted}</span>

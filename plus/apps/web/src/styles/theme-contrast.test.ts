@@ -6,7 +6,7 @@ import { readAllStyles } from "./read-styles.js";
 
 const stylesDirectory = join(process.cwd(), "src", "styles");
 
-type ThemeName = "paper" | "graphite" | "afterglow";
+type ThemeName = "graphite" | "afterglow";
 
 function declarations(css: string): Map<string, string> {
   const map = new Map<string, string>();
@@ -61,7 +61,7 @@ function contrast(first: string, second: string): number {
 }
 
 describe("theme contrast", () => {
-  it.each<ThemeName>(["paper", "graphite", "afterglow"])("meets text and control contrast in %s", async (theme) => {
+  it.each<ThemeName>(["graphite", "afterglow"])("meets text and control contrast in %s", async (theme) => {
     const palette = declarations(await readFile(join(stylesDirectory, "palette.css"), "utf8"));
     const themes = await readFile(join(stylesDirectory, "themes.css"), "utf8");
     const local = declarations(themeBlock(themes, theme));
@@ -85,25 +85,31 @@ describe("theme contrast", () => {
     expect(contrast(danger, surface), `${theme}: danger on surface`).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("keeps ambient paper muted text above WCAG AA on the ambient page", async () => {
+  it("keeps ambient graphite text above WCAG AA on the dark backdrop", async () => {
     const css = await readFile(join(stylesDirectory, "ambient.css"), "utf8");
-    const local = declarations(
-      blockFor(css, '.console-shell[data-ambient][data-theme="paper"]'),
-    );
-    const background = local.get("ambient-bg");
-    const muted = local.get("color-text-muted");
-    const subtle = local.get("color-text-subtle");
-    if (background === undefined || muted === undefined || subtle === undefined) {
-      throw new Error("ambient paper must declare --ambient-bg and both text tones");
+    const ambient = declarations(blockFor(css, ".console-shell[data-ambient]"));
+    const themes = await readFile(join(stylesDirectory, "themes.css"), "utf8");
+    const palette = declarations(await readFile(join(stylesDirectory, "palette.css"), "utf8"));
+    const graphite = declarations(themeBlock(themes, "graphite"));
+    const background = ambient.get("ambient-bg");
+    const ink = ambient.get("ambient-ink");
+    const muted = ambient.get("ambient-muted");
+    const themeMuted = resolve("color-text-muted", graphite, palette);
+    if (background === undefined || ink === undefined || muted === undefined) {
+      throw new Error("ambient graphite must declare --ambient-bg, --ambient-ink and --ambient-muted");
     }
 
     expect(
-      contrast(hex(muted, "color-text-muted"), hex(background, "ambient-bg")),
-      "ambient paper: muted on ambient page",
+      contrast(hex(ink, "ambient-ink"), hex(background, "ambient-bg")),
+      "ambient graphite: ink on backdrop",
     ).toBeGreaterThanOrEqual(4.5);
     expect(
-      contrast(hex(subtle, "color-text-subtle"), hex(background, "ambient-bg")),
-      "ambient paper: subtle on ambient page",
+      contrast(hex(muted, "ambient-muted"), hex(background, "ambient-bg")),
+      "ambient graphite: muted on backdrop",
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(hex(themeMuted, "color-text-muted"), hex(background, "ambient-bg")),
+      "ambient graphite: theme muted on backdrop",
     ).toBeGreaterThanOrEqual(4.5);
   });
 

@@ -34,7 +34,7 @@ if (root === null) throw new Error("Missing #root element.");
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider defaultTheme="paper">
+      <ThemeProvider defaultTheme="graphite">
         <SessionProvider>
           <ToastProvider>
             <RouterProvider router={router} />

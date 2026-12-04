@@ -187,6 +187,11 @@ Noto Sans SC Variable；不要再让中文标题落到 SimSun。
 
 ## 7. 动效与性能
 
+> 2026-12-04 更新：`data-ambient` 页面（Workspace / Studio / Ops / Live，以及
+> Portal 的活动主页、赛果、大屏）改为 Ambient OS 方向，允许玻璃与阴影；见
+> [ADR-0057](../architecture/adr/0057-ambient-os-visual-direction.md)。本节其余
+> 规则仍适用于非 Ambient 页面，尤其是报名、登录、账号与评分界面。
+
 - Console 不挂载 `AuroraScene`；仅保留 120–180ms 的 hover/状态过渡。
 - Portal 的 WebGL 只在 `/` 与 `/results/*`；离开路由即卸载。
 - Portal 动画遵守 `prefers-reduced-motion`；Console 不依赖动画传达状态。

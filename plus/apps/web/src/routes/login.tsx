@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState, type SubmitEvent } from "react";
 
 import { ApiError } from "../api/client.js";
@@ -160,25 +160,27 @@ export function LoginPage() {
             {busy ? "请稍候…" : mfaChallenge === null ? (mode === "login" ? "登录" : "创建账号") : "验证并登录"}
           </Button>
         </form>
-        <button
-          className="auth-switch"
-          type="button"
-          onClick={() => {
-            setMode(mode === "login" ? "register" : "login");
-            setMfaChallenge(null);
-            setError(null);
-          }}
-        >
-          {mode === "login" ? "没有账号？创建一个" : "已有账号？去登录"}
-        </button>
-        {mode === "login" ? (
-          <a className="auth-switch" href="/forgot">忘记密码？</a>
-        ) : null}
-        {oidc.enabled && mfaChallenge === null ? (
-          <a className="auth-switch" href="/api/auth/oidc/start">
-            {oidc.label ?? "统一身份登录"}
-          </a>
-        ) : null}
+        <div className="auth-switch-group">
+          <button
+            className="auth-switch"
+            type="button"
+            onClick={() => {
+              setMode(mode === "login" ? "register" : "login");
+              setMfaChallenge(null);
+              setError(null);
+            }}
+          >
+            {mode === "login" ? "没有账号？创建一个" : "已有账号？去登录"}
+          </button>
+          {mode === "login" ? (
+            <Link to="/forgot" className="auth-switch">忘记密码？</Link>
+          ) : null}
+          {oidc.enabled && mfaChallenge === null ? (
+            <a className="auth-switch" href="/api/auth/oidc/start">
+              {oidc.label ?? "统一身份登录"}
+            </a>
+          ) : null}
+        </div>
       </div>
     </section>
   );
