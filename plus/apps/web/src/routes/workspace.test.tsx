@@ -79,7 +79,9 @@ describe("WorkspacePage", () => {
     useQueryMock.mockImplementation((options: { readonly queryKey: readonly unknown[] }) => {
       const data = options.queryKey[0] === "workspace-activities"
         ? { activities, total: activities.length, nextOffset: null, statusCounts: { active: 1, draft: 1 } }
-        : [];
+        : options.queryKey[0] === "workspace-risk"
+          ? { activities: [] }
+          : [];
       return { data, error: null, isPending: false, isFetching: false, refetch: vi.fn() };
     });
   });
@@ -130,12 +132,10 @@ describe("WorkspacePage", () => {
     hasAnalyticsAccessMock.mockReturnValue(false);
     render(<WorkspacePage />);
 
-    const call = useQueryMock.mock.calls.at(-1)?.[0] as {
-      queryKey: readonly unknown[];
-      enabled: boolean;
-    };
-    expect(call.queryKey[0]).toBe("workspace-analytics");
-    expect(call.enabled).toBe(false);
+    const call = useQueryMock.mock.calls
+      .map((entry) => entry[0] as { readonly queryKey: readonly unknown[]; readonly enabled: boolean })
+      .find((options) => options.queryKey[0] === "workspace-analytics");
+    expect(call?.enabled).toBe(false);
   });
 
   it("offers a new-activity link only when the empty workspace has Studio access", () => {
@@ -167,12 +167,10 @@ describe("WorkspacePage", () => {
 
     render(<WorkspacePage />);
 
-    const call = useQueryMock.mock.calls.at(-1)?.[0] as {
-      queryKey: readonly unknown[];
-      enabled: boolean;
-    };
-    expect(call.queryKey[0]).toBe("workspace-analytics");
-    expect(call.enabled).toBe(false);
+    const call = useQueryMock.mock.calls
+      .map((entry) => entry[0] as { readonly queryKey: readonly unknown[]; readonly enabled: boolean })
+      .find((options) => options.queryKey[0] === "workspace-analytics");
+    expect(call?.enabled).toBe(false);
   });
 
   it("explains that a participant-only account should use the join flow", () => {
