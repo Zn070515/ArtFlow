@@ -28,7 +28,12 @@
 .console-shell[data-ambient][data-theme="paper"] {
   --ambient-bg: #eef1f7;
   --ambient-ink: #1d1d1f;
-  --ambient-muted: #6e6e73;
+  /* The ambient wash is darker than --color-page, so the theme's default
+     muted tone (#6e6e73) falls just under WCAG AA (4.48:1). Lift it locally
+     instead of changing the shared paper theme. */
+  --ambient-muted: #69696e;
+  --color-text-muted: #69696e;
+  --color-text-subtle: #69696e;
   --ambient-glass: rgb(255 255 255 / 66%);
   --ambient-glass-strong: rgb(255 255 255 / 84%);
   --ambient-line: rgb(29 29 31 / 10%);

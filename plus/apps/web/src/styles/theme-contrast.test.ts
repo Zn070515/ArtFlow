@@ -16,14 +16,17 @@ function declarations(css: string): Map<string, string> {
   return map;
 }
 
-function themeBlock(css: string, theme: ThemeName): string {
-  const selector = `[data-theme="${theme}"]`;
+function blockFor(css: string, selector: string): string {
   const start = css.indexOf(selector);
   if (start < 0) throw new Error(`missing ${selector}`);
   const open = css.indexOf("{", start);
   const close = css.indexOf("}", open);
   if (open < 0 || close < 0) throw new Error(`unclosed ${selector}`);
   return css.slice(open + 1, close);
+}
+
+function themeBlock(css: string, theme: ThemeName): string {
+  return blockFor(css, `[data-theme="${theme}"]`);
 }
 
 function resolve(name: string, local: Map<string, string>, global: Map<string, string>, depth = 0): string {
@@ -80,6 +83,28 @@ describe("theme contrast", () => {
     expect(contrast(accentContrast, accent), `${theme}: text on accent`).toBeGreaterThanOrEqual(4.5);
     expect(contrast(focus, surface), `${theme}: focus on surface`).toBeGreaterThanOrEqual(3);
     expect(contrast(danger, surface), `${theme}: danger on surface`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps ambient paper muted text above WCAG AA on the ambient page", async () => {
+    const css = await readFile(join(stylesDirectory, "ambient.css"), "utf8");
+    const local = declarations(
+      blockFor(css, '.console-shell[data-ambient][data-theme="paper"]'),
+    );
+    const background = local.get("ambient-bg");
+    const muted = local.get("color-text-muted");
+    const subtle = local.get("color-text-subtle");
+    if (background === undefined || muted === undefined || subtle === undefined) {
+      throw new Error("ambient paper must declare --ambient-bg and both text tones");
+    }
+
+    expect(
+      contrast(hex(muted, "color-text-muted"), hex(background, "ambient-bg")),
+      "ambient paper: muted on ambient page",
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(hex(subtle, "color-text-subtle"), hex(background, "ambient-bg")),
+      "ambient paper: subtle on ambient page",
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   it("keeps the lowest-emphasis Portal text above WCAG AA", async () => {
