@@ -30,7 +30,7 @@
     "@artflow-plus/db": "workspace:*",
     "@artflow-plus/domain": "workspace:*",
     "@artflow-plus/runtime": "workspace:*",
-    "kysely": "0.29.8",
+    "kysely": "0.29.9",
     "pg": "8.23.1"
   },
   "devDependencies": {
