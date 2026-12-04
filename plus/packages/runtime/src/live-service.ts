@@ -10,14 +10,13 @@ import type {
   StoredScoreFact,
 } from "@artflow-plus/db";
 import {
-  countCurrentScoreFactsForContext,
+  countCurrentScoreFactsForPerformances,
   findRunningSessionByScope,
   getActivitySummary,
   getCurrentRankingSnapshot,
   getJudgeSeatByPanelAndJudge,
   getJudgeSeatGrant,
   getPanel,
-  getPanelMember,
   getRegistrationByParticipant,
   getRelease,
   getRound,
@@ -25,10 +24,12 @@ import {
   listCurrentPanelMembersBySeatKey,
   listCurrentScoreFactsForJudge,
   listJudgeSeatsForPanel,
+  listPanelMembers,
   listRegistrations,
   listRoundPerformances,
   listRoundsForActivity,
   listSessionRecords,
+  scoreContextKey,
 } from "@artflow-plus/db";
 import type {
   CompiledCompetitionArtifact,
@@ -151,29 +152,28 @@ export async function getLiveState(
       ? null
       : await getPanel(db, round.currentPanelId);
     const seatRows = panel === null ? [] : await listJudgeSeatsForPanel(db, panel.id);
-    const seats: LiveSeat[] = await Promise.all(
-      seatRows.map(async (seat) => {
-        const member = panel === null ? null : await getPanelMember(db, panel.id, seat.judgeId);
-        return { ...seat, seatKey: member?.seatKey ?? "" };
-      }),
-    );
+    const panelMembers = panel === null ? [] : await listPanelMembers(db, panel.id);
+    const seatKeyByJudge = new Map(panelMembers.map((member) => [member.judgeId, member.seatKey]));
+    const seats: LiveSeat[] = seatRows.map((seat) => ({
+      ...seat,
+      seatKey: seatKeyByJudge.get(seat.judgeId) ?? "",
+    }));
     const performances = round === null ? [] : await listRoundPerformances(db, round.id);
-    const livePerformances: LivePerformance[] = [];
-    for (const performance of performances) {
-      const scoreCount = panel === null
-        ? 0
-        : await countCurrentScoreFactsForContext(db, {
-            performanceId: performance.id,
-            panelSnapshotId: panel.id,
+    const scoreCounts = panel === null
+      ? new Map<string, number>()
+      : await countCurrentScoreFactsForPerformances(db, {
+          performances: performances.map((performance) => ({
+            id: performance.id,
             contextVersion: performance.contextVersion,
-            mode,
-          });
-      livePerformances.push({
-        ...performance,
-        scoreCount,
-        expectedJudges: panel?.expectedJudges ?? roundConfig.judgeCount,
-      });
-    }
+          })),
+          panelSnapshotId: panel.id,
+          mode,
+        });
+    const livePerformances: LivePerformance[] = performances.map((performance) => ({
+      ...performance,
+      scoreCount: scoreCounts.get(scoreContextKey(performance.id, performance.contextVersion)) ?? 0,
+      expectedJudges: panel?.expectedJudges ?? roundConfig.judgeCount,
+    }));
     rounds.push({
       config: roundConfig,
       round,

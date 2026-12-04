@@ -80,6 +80,18 @@ export async function listActivities(
   return rows.map(summary);
 }
 
+/** Returns the requested activities in request order; unknown ids are skipped. */
+export async function listActivitiesByIds(
+  db: Kysely<Database>,
+  activityIds: readonly string[],
+): Promise<readonly StoredActivitySummary[]> {
+  const ids = [...new Set(activityIds)];
+  if (ids.length === 0) return [];
+  const rows = await db.selectFrom("activity").selectAll().where("id", "in", ids).execute();
+  const byId = new Map(rows.map((row) => [row.id, summary(row)]));
+  return ids.map((id) => byId.get(id)).filter((row): row is StoredActivitySummary => row !== undefined);
+}
+
 export async function getActivitySummary(
   db: Kysely<Database>,
   activityId: string,

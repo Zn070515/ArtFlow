@@ -88,7 +88,12 @@ export const ActivityAnalyticsResponseSchema = Type.Object({
   attention: Type.Array(AttentionSchema),
 });
 
+export const ActivityAnalyticsBatchResponseSchema = Type.Object({
+  analytics: Type.Array(ActivityAnalyticsResponseSchema),
+});
+
 export type ActivityAnalyticsParams = Static<typeof ActivityAnalyticsParamsSchema>;
 export type ActivityAnalyticsResponse = Static<typeof ActivityAnalyticsResponseSchema>;
+export type ActivityAnalyticsBatchResponse = Static<typeof ActivityAnalyticsBatchResponseSchema>;
 
 export { ActivityAnalyticsParamsSchema };

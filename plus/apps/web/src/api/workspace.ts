@@ -1,4 +1,4 @@
-import { fetchActivityAnalytics } from "./analytics.js";
+import { fetchActivityAnalytics, fetchActivityAnalyticsBatch } from "./analytics.js";
 import type { ActivityAnalyticsResponse } from "./analytics.js";
 import { fetchLiveState } from "./live.js";
 import type { LiveState } from "./live.js";
@@ -17,6 +17,12 @@ export function fetchWorkspaceActivities(): Promise<readonly WorkspaceActivity[]
 
 export function fetchWorkspaceAnalytics(activityId: string): Promise<ActivityAnalyticsResponse> {
   return fetchActivityAnalytics(activityId);
+}
+
+export async function fetchWorkspaceAnalyticsBatch(
+  activityIds: readonly string[],
+): Promise<readonly ActivityAnalyticsResponse[]> {
+  return (await fetchActivityAnalyticsBatch(activityIds)).analytics;
 }
 
 export function fetchWorkspaceLiveState(activityId: string): Promise<LiveState> {

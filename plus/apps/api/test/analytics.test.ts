@@ -47,15 +47,26 @@ describe.skipIf(!connectionString)("activity analytics API", () => {
     await admin.query(`CREATE SCHEMA "${schema}"`);
     db = createDb({ connectionString, schema });
     await migrate(db);
-    await db.insertInto("activity").values({
-      id: "api-analytics-activity",
-      public_code: "API-ANALYTICS",
-      title: "API 运营分析",
-      status: "draft",
-      revision: 0,
-      enabled_capabilities: JSON.stringify([]),
-      active_definition_version: 1,
-    }).execute();
+    await db.insertInto("activity").values([
+      {
+        id: "api-analytics-activity",
+        public_code: "API-ANALYTICS",
+        title: "API 运营分析",
+        status: "draft",
+        revision: 0,
+        enabled_capabilities: JSON.stringify([]),
+        active_definition_version: 1,
+      },
+      {
+        id: "api-analytics-empty",
+        public_code: "API-ANALYTICS-EMPTY",
+        title: "API 空活动",
+        status: "draft",
+        revision: 0,
+        enabled_capabilities: JSON.stringify([]),
+        active_definition_version: 1,
+      },
+    ]).execute();
     analyticsApp = await buildApp({ db, deps, actor: analyticsActor });
     forbiddenApp = await buildApp({ db, deps, actor: forbiddenActor });
     await Promise.all([analyticsApp.ready(), forbiddenApp.ready()]);
@@ -97,5 +108,33 @@ describe.skipIf(!connectionString)("activity analytics API", () => {
       url: "/api/activities/does-not-exist/operations/analytics",
     });
     expect(missing.statusCode).toBe(404);
+  });
+
+  it("serves many activity views in one batch and skips unknown ids", async () => {
+    const response = await analyticsApp.inject({
+      method: "GET",
+      url: "/api/operations/analytics?ids=api-analytics-activity,api-analytics-empty,does-not-exist",
+    });
+
+    expect(response.statusCode, response.body).toBe(200);
+    const body = response.json() as { analytics: { activity: { id: string } }[] };
+    expect(body.analytics.map((view) => view.activity.id)).toEqual([
+      "api-analytics-activity",
+      "api-analytics-empty",
+    ]);
+  });
+
+  it("rejects an empty batch and actors without analytics permission", async () => {
+    const empty = await analyticsApp.inject({
+      method: "GET",
+      url: "/api/operations/analytics?ids=,,,,",
+    });
+    expect(empty.statusCode).toBe(400);
+
+    const forbidden = await forbiddenApp.inject({
+      method: "GET",
+      url: "/api/operations/analytics?ids=api-analytics-activity",
+    });
+    expect(forbidden.statusCode).toBe(403);
   });
 });

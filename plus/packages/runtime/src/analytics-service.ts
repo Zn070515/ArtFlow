@@ -1,6 +1,9 @@
 import {
+  emptyActivityAnalyticsFacts,
   getActivity as readActivity,
+  listActivitiesByIds,
   readActivityAnalytics,
+  readActivityAnalyticsBatch,
   type ActivityAnalyticsFacts,
   type Database,
 } from "@artflow-plus/db";
@@ -116,4 +119,25 @@ export async function getActivityAnalytics(
   const activity = await readActivity(db, activityId);
   if (activity === null) throw new DomainError("NOT_FOUND", `Activity ${activityId} was not found.`);
   return buildActivityAnalyticsView(activity, await readActivityAnalytics(db, activityId));
+}
+
+/**
+ * The same view for many activities in one pass. Unknown ids are skipped so a
+ * card removed by another tab does not fail the whole page.
+ */
+export async function getActivityAnalyticsBatch(
+  db: Kysely<Database>,
+  deps: RuntimeDeps,
+  activityIds: readonly string[],
+): Promise<readonly ActivityAnalyticsView[]> {
+  const actor = runtimeActor(deps);
+  if (!canReadAnalytics(actor)) {
+    throw new DomainError("FORBIDDEN", "An analytics permission is required.");
+  }
+  const activities = await listActivitiesByIds(db, activityIds);
+  if (activities.length === 0) return [];
+  const facts = await readActivityAnalyticsBatch(db, activities.map((activity) => activity.id));
+  return activities.map((activity) =>
+    buildActivityAnalyticsView(activity, facts.get(activity.id) ?? emptyActivityAnalyticsFacts()),
+  );
 }

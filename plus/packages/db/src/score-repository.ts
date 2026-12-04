@@ -356,6 +356,42 @@ export async function countCurrentScoreFactsForContext(
   return result.rows[0]?.count ?? 0;
 }
 
+/** Stable key for the batch result: one performance may have several contexts. */
+export function scoreContextKey(performanceId: string, contextVersion: number): string {
+  return `${performanceId}|${contextVersion}`;
+}
+
+/** Same count as `countCurrentScoreFactsForContext`, grouped for a whole round. */
+export async function countCurrentScoreFactsForPerformances(
+  db: Kysely<Database>,
+  input: {
+    readonly performances: readonly { readonly id: string; readonly contextVersion: number }[];
+    readonly panelSnapshotId: string;
+    readonly mode: ExecutionMode;
+  },
+): Promise<ReadonlyMap<string, number>> {
+  if (input.performances.length === 0) return new Map();
+  const ids = [...new Set(input.performances.map((performance) => performance.id))];
+  const list = sql.join(ids.map((id) => sql`${id}`), sql`, `);
+  const result = await sql<{
+    readonly performance_id: string;
+    readonly context_version: number | string;
+    readonly count: number | string;
+  }>`
+    select performance_id, context_version, count(*)::int as count
+      from score_fact
+     where performance_id in (${list})
+       and panel_snapshot_id = ${input.panelSnapshotId}
+       and mode = ${input.mode}
+       and current = true
+     group by performance_id, context_version
+  `.execute(db);
+  return new Map(result.rows.map((row) => [
+    scoreContextKey(row.performance_id, Number(row.context_version)),
+    Number(row.count),
+  ]));
+}
+
 /** Any formal fact, current or retired, freezes rehearsal lifecycle mutations. */
 export async function existsFormalScoreFactsForRound(
   db: Kysely<Database>,
