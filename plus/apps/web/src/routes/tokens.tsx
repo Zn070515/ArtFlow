@@ -7,7 +7,7 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 const TYPE_STEPS = [12, 14, 16, 20, 24, 32, 48, 64] as const;
 const SPACE_STEPS = [4, 8, 12, 16, 24, 32, 48, 64] as const;
-const THEMES = ["paper", "graphite", "afterglow"] as const;
+const THEMES = ["graphite", "afterglow"] as const;
 
 export function TokensPage() {
   useDocumentTitle("访问令牌 · ArtFlow");
@@ -24,7 +24,7 @@ export function TokensPage() {
     <article className="tokens-page">
       <header className="tokens-page__header">
         <h1>设计 token</h1>
-        <p>8 级字阶、8 级间距、5 级圆角，以及三套主题下的 primitive。</p>
+        <p>8 级字阶、8 级间距、5 级圆角，以及两套深色主题下的 primitive。</p>
       </header>
 
       <section className="tokens-page__section" aria-labelledby="type-scale">

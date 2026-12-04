@@ -1,7 +1,11 @@
 import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, search: _search, children, ...rest }: { to: string; search?: unknown; children: ReactNode }) => (
+    <a href={to} {...rest}>{children}</a>
+  ),
   useNavigate: () => vi.fn(),
   useSearch: () => ({ next: undefined }),
 }));

@@ -7,13 +7,13 @@ import { readAllStyles } from "./read-styles.js";
 const stylesDirectory = join(process.cwd(), "src", "styles");
 
 describe("ArtFlow visual theme styles", () => {
-  it("declares the paper, graphite and afterglow themes", async () => {
+  it("declares the dark graphite and afterglow themes only", async () => {
     const tokens = await readFile(`${stylesDirectory}/tokens.css`, "utf8");
     const themes = await readFile(`${stylesDirectory}/themes.css`, "utf8");
     const global = await readAllStyles(stylesDirectory);
 
     expect(tokens).toContain('"./themes.css"');
-    expect(themes).toContain('[data-theme="paper"]');
+    expect(themes).not.toContain('[data-theme="paper"]');
     expect(themes).toContain('[data-theme="graphite"]');
     expect(themes).toContain('[data-theme="afterglow"]');
     expect(themes).toContain("--color-surface-raised");
@@ -25,7 +25,7 @@ describe("ArtFlow visual theme styles", () => {
     const themes = await readFile(`${stylesDirectory}/themes.css`, "utf8");
     const html = await readFile(join(process.cwd(), "index.html"), "utf8");
 
-    expect(html).toContain('<meta name="color-scheme" content="light dark" />');
+    expect(html).toContain('<meta name="color-scheme" content="dark" />');
     expect(themes).toContain("accent-color: var(--color-accent)");
   });
 
@@ -57,7 +57,7 @@ describe("ArtFlow visual theme styles", () => {
 
     expect(themes).toMatch(/:root,\s*\[data-theme="afterglow"\]/);
     expect(aliases).not.toContain(":root {");
-    expect(aliases).toContain(':is([data-theme="paper"], [data-theme="graphite"], [data-theme="afterglow"])');
+    expect(aliases).toContain(':is([data-theme="graphite"], [data-theme="afterglow"])');
   });
 
   it("removes keyboard reachability from a closed mobile sidebar", async () => {

@@ -1,9 +1,9 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
-export type ThemeName = "paper" | "graphite" | "afterglow";
+export type ThemeName = "graphite" | "afterglow";
 
 const STORAGE_KEY = "artflow-theme";
-const VALID_THEMES: readonly ThemeName[] = ["paper", "graphite", "afterglow"];
+const VALID_THEMES: readonly ThemeName[] = ["graphite", "afterglow"];
 
 interface ThemeContextValue {
   readonly theme: ThemeName;
@@ -18,7 +18,9 @@ const ThemeContext = createContext<ThemeContextValue>({
 function readStoredTheme(fallback: ThemeName): ThemeName {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === "paper" || stored === "graphite" || stored === "afterglow" ? stored : fallback;
+    // "paper" was removed with the light theme; a stale value falls back to
+    // the dark console default instead of leaving the app unstyled.
+    return stored === "graphite" || stored === "afterglow" ? stored : fallback;
   } catch {
     return fallback;
   }

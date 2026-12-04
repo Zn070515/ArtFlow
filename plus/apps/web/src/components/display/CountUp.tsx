@@ -14,8 +14,10 @@ export function CountUp({
   format = (current) => String(Math.round(current)),
 }: CountUpProps) {
   const reduced = useReducedMotion();
-  const [current, setCurrent] = useState(reduced ? value : 0);
-  const previous = useRef(reduced ? value : 0);
+  // Start at the real value: a live metric must never flash 0 while the
+  // entrance animation runs. Only later updates are counted.
+  const [current, setCurrent] = useState(value);
+  const previous = useRef(value);
 
   useEffect(() => {
     if (reduced) {
@@ -24,6 +26,10 @@ export function CountUp({
       return;
     }
     const from = previous.current;
+    if (from === value) {
+      setCurrent(value);
+      return;
+    }
     let frame = 0;
     const start = performance.now();
     const tick = (now: number): void => {

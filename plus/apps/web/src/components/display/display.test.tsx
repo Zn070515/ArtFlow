@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { BarSeries } from "./BarSeries.js";
@@ -163,7 +163,12 @@ describe("DonutGauge", () => {
     render(<DonutGauge value={3} max={4} label="准备度" />);
     const chart = screen.getByRole("img", { name: "准备度 75%" });
     expect(chart).toBeInTheDocument();
-    expect(chart.querySelector("path")).toHaveAttribute("transform", "translate(60 60)");
+    const arc = chart.querySelector<SVGCircleElement>(".donut-gauge__arc");
+    expect(arc).not.toBeNull();
+    // radius 60, thickness 12 -> r 54; 75% leaves a quarter of the ring open.
+    const circumference = 2 * Math.PI * 54;
+    expect(Number(arc?.getAttribute("stroke-dasharray"))).toBeCloseTo(circumference, 1);
+    expect(Number(arc?.style.strokeDashoffset)).toBeCloseTo(circumference * 0.25, 1);
     expect(screen.getByText("75%")).toBeInTheDocument();
   });
 
@@ -282,6 +287,17 @@ describe("StatStrip", () => {
     expect(screen.getByText("节目")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("已发布")).toBeInTheDocument();
+  });
+
+  it("counts numeric values on update only when animation is requested", async () => {
+    const { rerender } = render(
+      <StatStrip animate items={[{ key: "seats", label: "席位", value: "3" }]} />,
+    );
+    expect(screen.getByText("3")).toBeInTheDocument();
+
+    rerender(<StatStrip animate items={[{ key: "seats", label: "席位", value: "9" }]} />);
+    expect(screen.getByText("3")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("9")).toBeInTheDocument(), { timeout: 3000 });
   });
 });
 
@@ -451,6 +467,11 @@ describe("Stagger", () => {
 });
 
 describe("CountUp", () => {
+  it("renders the current value on first paint instead of zero", () => {
+    render(<CountUp value={42} />);
+    expect(screen.getByText("42")).toBeInTheDocument();
+  });
+
   it("shows the final value immediately when reduced motion is on", () => {
     const original = window.matchMedia;
     Object.defineProperty(window, "matchMedia", {
