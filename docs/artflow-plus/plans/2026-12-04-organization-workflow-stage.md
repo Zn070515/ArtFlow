@@ -37,6 +37,34 @@
 
 ---
 
+## M0 Design Closure（必须先完成）
+
+在写任何 schema 或 runtime 代码前，先把以下契约收口；每项都要更新对应文档并
+通过评审。
+
+- [ ] **五类主体授权矩阵**：主办方成员、参赛者、评委、观众/投票人、公开访客；
+  参赛者不可管理组织，评委只能访问指派活动，观众只能使用有效凭证。
+- [ ] **Scoped Grant 模型**：EffectivePermission =
+  Membership ∩ OrgRoleGrant ∩ ScopedGrant ∩ ActivityCapability；账号全局权限
+  不再直接决定组织内权限。
+- [ ] **默认组织迁移清单**：只纳入明确授权的主办方账号；普通参赛者不获得成员
+  或管理角色；无法判定的账号进入人工清单。
+- [ ] **滚动升级方案**：Expand → Migrate → Contract + 回滚矩阵；混合版本验证。
+- [ ] **Workflow 独立 Inbox**：不复用 `outbox.published_at`；受理记录与 run
+  在同一事务；崩溃可恢复。
+- [ ] **Workflow 幂等键**：`(organization_id, definition_id, event_id)`；首次受理
+  固定 release；显式 Replay 才能重跑。
+- [ ] **Event → Condition → Command 对照表**：每条 W1 规则使用已存在事件、字段、
+  命令与权限；不存在的事件/命令不允许由 Agent 临时发明。
+- [ ] **前端缓存隔离**：组织 ID 进入所有组织相关 Query Key；切换时取消在途请求
+  并清理旧缓存。
+- [ ] **性能证据补强**：补充 P50/P95 帧时间、长任务、JS Heap、6× CPU 节流与
+  真实规模抽样；修正“无泄漏”表述。
+
+**Exit:** 以上文档修订完成并通过一次设计评审，才允许开始 M1 编码。
+
+---
+
 ## M1 Organization Foundation
 
 ### Task 1: 隔离用例先红
@@ -48,24 +76,33 @@
 - [ ] 创建 A/B 两个组织与成员，断言 A 的成员读不到、写不到、导不出 B 的活动。
 - [ ] 断言缺失组织上下文时返回 FORBIDDEN，而不是默认放行。
 - [ ] 断言最后一个 owner 不能降级。
+- [ ] **负例**：只报名过的参赛者账号不能管理组织、成员或其他活动；评委只能访问
+  被指派活动；持票观众只能投票。
+- [ ] 断言账号在 A 有 `competition.manage`、在 B 只是普通成员时，B 内不能获得
+  赛事操作能力。
 
-**Proof:** 这些用例在实现前必须失败，且失败原因是“组织边界不存在”。
+**Proof:** 这些用例在实现前必须失败，且失败原因是“组织边界与授权模型不存在”。
 
-### Task 2: 表与迁移
+### Task 2: 表与 Expand → Migrate → Contract
 
 **Files:**
 - Create: `plus/packages/db/src/migrations/00xx_organization_foundation.ts`
 - Modify: `plus/packages/db/src/migrations.ts`
 - Regenerate: `schema.snapshot.json`、`src/types.ts`
 
-- [ ] `organization`、`organization_member`；`activity.organization_id` 可空。
-- [ ] 回填默认组织，再设 NOT NULL 与外键。
-- [ ] `schema:check` 通过。
+- [ ] Expand：`organization`、`organization_member`、`scoped_grant`；
+  `activity.organization_id` 可空；旧版本仍可写。
+- [ ] Migrate：创建默认组织；只导入明确授权的主办方账号；回填活动归属；
+  为成员生成最小 scoped grant；普通参赛者保持参与者身份。
+- [ ] Verify：旧 API + 新 schema、新 API + 旧会话、混合副本、导出、归档、
+  实时、跨组织。
+- [ ] Contract：收紧 `NOT NULL`；删除无组织兼容路径；新活动必须带组织。
+- [ ] 回滚矩阵演练：Expand 后、Migrate 中、Contract 前、Contract 后。
 
 ### Task 3: 命令与读模型接入边界
 
 **Files:**
-- Modify: `plus/packages/runtime/src/deps.ts`（ActorContext / organizationId）
+- Modify: `plus/packages/runtime/src/deps.ts`（ActorContext / organizationId / principal）
 - Modify: `plus/packages/runtime/src/command.ts` 或调用层
 - Modify: `plus/packages/db/src/activity-repository.ts`
 - Modify: `plus/packages/runtime/src/analytics-service.ts`
@@ -73,7 +110,9 @@
 - Modify: `plus/packages/realtime` topic authorize
 - Modify: 导出/归档服务
 
-- [ ] 活动命令先校验成员身份，再校验 capability。
+- [ ] 主办方命令校验 Membership ∩ OrgRoleGrant ∩ ScopedGrant ∩ ActivityCapability。
+- [ ] 参赛者/评委/观众路径改为 participation / assignment / ticket / grant 检查，
+  不检查组织成员。
 - [ ] 活动列表与分析按组织过滤；跨组织批量请求拒绝。
 - [ ] 实时 topic 与导出/归档带组织边界。
 
@@ -87,7 +126,8 @@
 - Modify: `plus/apps/web/src/routes/studioNew.tsx`（选择组织）
 
 - [ ] 组织 CRUD、成员列表/邀请/角色变更。
-- [ ] Console 切换组织后刷新活动上下文。
+- [ ] Console 切换组织后取消在途请求、清理旧缓存，再刷新活动上下文。
+- [ ] 所有组织相关 Query Key 包含 `organizationId`；多标签页与前进后退验证。
 - [ ] 公开页不暴露成员与内部统计。
 
 ### Task 5: 全量回归
@@ -97,34 +137,49 @@
 
 ---
 
-## M2 Workflow Automation v1
+## M2 Workflow Automation
 
-### Task 6: workflow 契约与状态机用例先红
+### W1 内置确定性自动化（先交付）
+
+#### Task 6: workflow 契约与状态机用例先红
 
 - [ ] 定义 draft → active → disabled；release 不可变；run 终态。
 - [ ] 重复事件只产生一个 run；动作失败可重试；dead 可人工重试。
+- [ ] 投影 Relay 已 `markPublished` 的事件仍被 Workflow 受理；两者互不干扰。
+- [ ] 同一事件在 V1 受理后升级到 V2，不产生第二个 run；显式 Replay 才能重跑。
 
-### Task 7: 表与编译器
+#### Task 7: 表、独立 Inbox 与编译器
 
-- [ ] `workflow_definition`、`workflow_release`、`workflow_run`、`workflow_step`。
+- [ ] `workflow_definition`、`workflow_release`、`workflow_run`、
+  `workflow_step`、`workflow_inbox`、`workflow_subscription`。
 - [ ] 编译期校验 trigger 类型、条件字段、动作命令与权限声明。
 
-### Task 8: 执行器
+#### Task 8: 执行器
 
-- [ ] outbox 消费者按 `(org, definition, release, event)` 幂等领取。
+- [ ] 独立 subscription 扫描；受理与 run 创建同事务。
 - [ ] 动作走 `executeCommand`，`commandId` 由 run/step 派生。
 - [ ] 重试、死信、补偿、递归深度与速率上限。
 
-### Task 9: 三条规则与 Ops 面板
+#### Task 9: 三条内置规则与 Ops 面板
 
-- [ ] 报名通过 → 材料任务。
-- [ ] 名单定稿 → 签到准备。
-- [ ] 活动关闭 → 归档草稿。
+- [ ] `ActivityActivated` → `tasks.sync`（任务能力）。
+- [ ] `RosterFinalized` → `attendance.point.create`（签到能力）。
+- [ ] `ActivityClosed` → `archive.activity.archive`（归档能力，闭包检查失败则
+  run failed，不假装归档）。
+- [ ] Ops 显示 run 历史、失败原因、重试/补偿入口。
+
+### W2 组织者自定义（后交付）
+
+- [ ] 条件编辑器与动作目录；
+- [ ] 组织级规则模板与版本发布；
+- [ ] 运行配额、递归上限与审计报表。
 - [ ] Ops 显示 run 历史、失败原因、重试/补偿入口。
 
 ### Task 10: 故障与恢复验收
 
 - [ ] 动作失败、重复投递、并发 run、补偿失败、递归上限、读模型不可用。
+- [ ] 崩溃恢复：已受理未执行、执行中崩溃、投影已发布但 Workflow 未受理。
+- [ ] 版本切换：在途 run 固定 release；新事件用新 release；显式 Replay 审计。
 - [ ] 每条故障都断言执行中的行为与恢复后的最终状态。
 
 ---
