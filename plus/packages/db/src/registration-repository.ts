@@ -22,7 +22,7 @@ function iso(value: Date | string | null): string | null {
   return value instanceof Date ? value.toISOString() : value;
 }
 
-function registration(row: Selectable<RegistrationRow>): StoredRegistration {
+export function registration(row: Selectable<RegistrationRow>): StoredRegistration {
   return {
     id: row.id,
     activityId: row.activity_id,

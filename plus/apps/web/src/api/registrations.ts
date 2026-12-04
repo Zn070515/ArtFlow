@@ -1,4 +1,5 @@
-import { apiFetch, ApiError } from "./client.js";
+import { apiFetch, ApiError, csrfFromCookie } from "./client.js";
+import { withVisitor } from "./visitor.js";
 
 export interface PublicActivity {
   readonly id: string;
@@ -153,18 +154,50 @@ export function uploadMaterialContent(
   materialId: string,
   commandId: string,
   file: File,
+  onProgress?: (percent: number) => void,
 ): Promise<unknown> {
-  return apiFetch(
-    `/api/activities/${activityId}/materials/${materialId}/content`,
-    {
-      method: "PUT",
-      headers: {
-        "content-type": "application/octet-stream",
-        "idempotency-key": commandId,
-      },
-      body: file,
-    },
-  );
+  const path = `/api/activities/${encodeURIComponent(activityId)}/materials/${encodeURIComponent(materialId)}/content`;
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", path);
+    const headers = withVisitor({
+      "content-type": "application/octet-stream",
+      "idempotency-key": commandId,
+    });
+    const csrf = csrfFromCookie();
+    if (csrf !== undefined) headers.set("x-csrf-token", csrf);
+    headers.forEach((value, key) => xhr.setRequestHeader(key, value));
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(xhr.responseText === "" ? undefined : JSON.parse(xhr.responseText) as unknown);
+        } catch {
+          resolve(undefined);
+        }
+        return;
+      }
+      let body: { code?: string; message?: string; details?: unknown } = {};
+      try {
+        body = JSON.parse(xhr.responseText) as typeof body;
+      } catch {
+        // Non-JSON errors fall back to the status message.
+      }
+      reject(new ApiError(
+        xhr.status,
+        body.code ?? "REQUEST_FAILED",
+        body.message ?? `上传失败（${xhr.status}）`,
+        body.details,
+      ));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "NETWORK", "网络中断，请重新选择文件重试。"));
+    xhr.onabort = () => reject(new ApiError(0, "ABORTED", "上传已取消。"));
+    xhr.send(file);
+  });
 }
 
 export type MaterialReviewStatus = "approved" | "needs_supplement";

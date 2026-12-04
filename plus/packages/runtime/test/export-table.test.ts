@@ -10,6 +10,7 @@ import type { Kysely } from "kysely";
 import {
   exportActivityTable,
   serializeCsv,
+  streamActivityCsv,
   type ExportTable,
 } from "../src/export-service.js";
 import type { RuntimeDeps } from "../src/deps.js";
@@ -129,6 +130,16 @@ describe.skipIf(!connectionString)("export table", () => {
       expect(table.rows).toEqual([]);
       expect(table.filenameStem).toBe(`activity-${activityId}-${table.kind}`);
     }
+  });
+
+  it("streams the same CSV bytes as the in-memory serializer", async () => {
+    const table = await exportActivityTable(db, deps, { activityId, kind: "registrations" });
+    const csv = await streamActivityCsv(db, deps, { activityId, kind: "registrations" });
+    let body = "";
+    for await (const chunk of csv.body) body += chunk;
+
+    expect(csv.filenameStem).toBe(table.filenameStem);
+    expect(body).toBe(serializeCsv(table));
   });
 });
 

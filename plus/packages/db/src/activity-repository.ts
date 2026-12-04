@@ -1,5 +1,5 @@
 import type { Activity, ActivityStatus } from "@artflow-plus/domain";
-import { sql, type Kysely, type Selectable } from "kysely";
+import type { Kysely, Selectable } from "kysely";
 
 import type { ActivityRow, Database } from "./types.js";
 
@@ -88,18 +88,44 @@ export interface ActivityPage {
 /** Bounded activity list for organizer surfaces; callers must paginate. */
 export async function listActivitiesPage(
   db: Kysely<Database>,
-  options: { readonly limit: number; readonly offset: number },
+  options: {
+    readonly limit: number;
+    readonly offset: number;
+    readonly search?: string;
+    readonly status?: ActivityStatus;
+  },
 ): Promise<ActivityPage> {
+  const search = options.search?.trim() ?? "";
+  const pattern = search === ""
+    ? null
+    : `%${search.replace(/[%_\\]/g, (value) => `\\${value}`)}%`;
+  let rowsQuery = db.selectFrom("activity").selectAll();
+  let countQuery = db.selectFrom("activity")
+    .select((expression) => expression.fn.countAll<number>().as("count"));
+  if (pattern !== null) {
+    rowsQuery = rowsQuery.where((expression) => expression.or([
+      expression("title", "ilike", pattern),
+      expression("public_code", "ilike", pattern),
+    ]));
+    countQuery = countQuery.where((expression) => expression.or([
+      expression("title", "ilike", pattern),
+      expression("public_code", "ilike", pattern),
+    ]));
+  }
+  if (options.status !== undefined) {
+    rowsQuery = rowsQuery.where("status", "=", options.status);
+    countQuery = countQuery.where("status", "=", options.status);
+  }
+
   const [rows, count] = await Promise.all([
-    db.selectFrom("activity").selectAll()
-      .orderBy("title").orderBy("id")
+    rowsQuery.orderBy("title").orderBy("id")
       .limit(options.limit).offset(options.offset)
       .execute(),
-    sql<{ readonly count: number | string }>`select count(*)::int as count from activity`.execute(db),
+    countQuery.executeTakeFirst(),
   ]);
   return {
     activities: rows.map(summary),
-    total: Number(count.rows[0]?.count ?? 0),
+    total: Number(count?.count ?? 0),
   };
 }
 

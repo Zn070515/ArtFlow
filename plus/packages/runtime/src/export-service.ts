@@ -11,10 +11,11 @@ import {
   listVoteOptions,
   listVoteSessionsForActivity,
   readValidVoteTally,
+  registration as mapRegistration,
 } from "@artflow-plus/db";
 import { DomainError, hasPermission } from "@artflow-plus/domain";
 import type { ExecutionMode } from "@artflow-plus/domain";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 
 import { runtimeActor, type RuntimeDeps } from "./deps.js";
 
@@ -73,6 +74,27 @@ function cell(value: unknown): string {
   return `"${guarded.split('"').join('""')}"`;
 }
 
+export function exportHeaders(kind: ExportKind): readonly string[] {
+  switch (kind) {
+    case "registrations":
+      return ["participantId", "name", "studentId", "song", "status", "revision", "reviewNote"];
+    case "materials":
+      return [
+        "participantId",
+        "questionKey",
+        "originalName",
+        "contentType",
+        "byteLength",
+        "status",
+        "contentReady",
+      ];
+    case "scores":
+      return ["mode", "roundKey", "performanceId", "contestantId", "judgeId", "total", "source"];
+    case "votes":
+      return ["sessionId", "status", "optionId", "candidateId", "count", "totalBallots"];
+  }
+}
+
 async function requireExportPermission(
   actor: Parameters<typeof hasPermission>[0],
   kind: ExportKind,
@@ -93,7 +115,7 @@ async function registrationTable(
   const registrations = await listRegistrationsLimited(db, activityId, EXPORT_ROW_LIMIT + 1);
   requireWithinLimit(registrations.length);
   return {
-    headers: ["participantId", "name", "studentId", "song", "status", "revision", "reviewNote"],
+    headers: exportHeaders("registrations"),
     rows: registrations.map((registration) => [
       registration.participantId,
       answerText(registration, ["name", "displayName"]),
@@ -129,15 +151,7 @@ async function materialTable(
     }
   }
   return {
-    headers: [
-      "participantId",
-      "questionKey",
-      "originalName",
-      "contentType",
-      "byteLength",
-      "status",
-      "contentReady",
-    ],
+    headers: exportHeaders("materials"),
     rows,
   };
 }
@@ -168,7 +182,7 @@ async function scoreTable(
     }
   }
   return {
-    headers: ["mode", "roundKey", "performanceId", "contestantId", "judgeId", "total", "source"],
+    headers: exportHeaders("scores"),
     rows,
   };
 }
@@ -197,7 +211,7 @@ async function voteTable(
     }
   }
   return {
-    headers: ["sessionId", "status", "optionId", "candidateId", "count", "totalBallots"],
+    headers: exportHeaders("votes"),
     rows,
   };
 }
@@ -235,6 +249,7 @@ export async function recordExportAudit(
   deps: RuntimeDeps,
   table: ExportTable,
   format: ExportFormat,
+  rowCount?: number,
 ): Promise<void> {
   const actor = runtimeActor(deps);
   await db.transaction().execute(async (trx) => {
@@ -244,9 +259,246 @@ export async function recordExportAudit(
       capability: "export",
       commandType: `export.${table.kind}`,
       actor,
-      detail: { kind: table.kind, format, rows: table.rows.length },
+      detail: { kind: table.kind, format, rows: rowCount ?? table.rows.length },
     });
   });
+}
+
+const EXPORT_BATCH_SIZE = 500;
+
+async function* streamRegistrations(
+  db: Kysely<Database>,
+  activityId: string,
+): AsyncIterable<StoredRegistration> {
+  let cursor = "";
+  for (;;) {
+    const rows = await db.selectFrom("registration").selectAll()
+      .where("activity_id", "=", activityId)
+      .where("id", ">", cursor)
+      .orderBy("id")
+      .limit(EXPORT_BATCH_SIZE)
+      .execute();
+    for (const row of rows) {
+      cursor = row.id;
+      yield mapRegistration(row);
+    }
+    if (rows.length < EXPORT_BATCH_SIZE) return;
+  }
+}
+
+interface ExportMaterialRow {
+  readonly participantId: string;
+  readonly questionKey: string;
+  readonly originalName: string;
+  readonly contentType: string;
+  readonly byteLength: number;
+  readonly status: string;
+  readonly contentReady: boolean;
+}
+
+async function* streamMaterials(
+  db: Kysely<Database>,
+  activityId: string,
+): AsyncIterable<ExportMaterialRow> {
+  let cursor = "";
+  for (;;) {
+    const rows = await db.selectFrom("material")
+      .innerJoin("registration", "registration.id", "material.registration_id")
+      .select([
+        "material.id as id",
+        "registration.participant_id as participant_id",
+        "material.question_key as question_key",
+        "material.original_name as original_name",
+        "material.content_type as content_type",
+        "material.byte_length as byte_length",
+        "material.status as status",
+        "material.content_ready as content_ready",
+      ])
+      .where("material.activity_id", "=", activityId)
+      .where("material.id", ">", cursor)
+      .orderBy("material.id")
+      .limit(EXPORT_BATCH_SIZE)
+      .execute();
+    for (const row of rows) {
+      cursor = row.id;
+      yield {
+        participantId: row.participant_id,
+        questionKey: row.question_key,
+        originalName: row.original_name,
+        contentType: row.content_type,
+        byteLength: row.byte_length,
+        status: row.status,
+        contentReady: row.content_ready === true,
+      };
+    }
+    if (rows.length < EXPORT_BATCH_SIZE) return;
+  }
+}
+
+interface ExportScoreRow {
+  readonly mode: string;
+  readonly roundKey: string;
+  readonly performanceId: string;
+  readonly contestantId: string;
+  readonly judgeId: string;
+  readonly total: string;
+  readonly source: string;
+}
+
+async function* streamScores(
+  db: Kysely<Database>,
+  activityId: string,
+): AsyncIterable<ExportScoreRow> {
+  let cursor = "";
+  for (;;) {
+    const rows = await db.selectFrom("score_fact")
+      .innerJoin("competition_round", "competition_round.id", "score_fact.round_id")
+      .select([
+        "score_fact.id as id",
+        "score_fact.mode as mode",
+        "competition_round.round_key as round_key",
+        "score_fact.performance_id as performance_id",
+        "score_fact.contestant_id as contestant_id",
+        "score_fact.judge_id as judge_id",
+        "score_fact.total as total",
+        "score_fact.source as source",
+      ])
+      .where("score_fact.activity_id", "=", activityId)
+      .where("score_fact.current", "=", true)
+      .where(sql<boolean>`competition_round.kind = 'standard'`)
+      .where("score_fact.id", ">", cursor)
+      .orderBy("score_fact.id")
+      .limit(EXPORT_BATCH_SIZE)
+      .execute();
+    for (const row of rows) {
+      cursor = row.id;
+      yield {
+        mode: row.mode,
+        roundKey: row.round_key,
+        performanceId: row.performance_id,
+        contestantId: row.contestant_id,
+        judgeId: row.judge_id,
+        total: row.total,
+        source: row.source,
+      };
+    }
+    if (rows.length < EXPORT_BATCH_SIZE) return;
+  }
+}
+
+async function* exportRows(
+  db: Kysely<Database>,
+  kind: ExportKind,
+  activityId: string,
+): AsyncIterable<readonly ExportCell[]> {
+  if (kind === "registrations") {
+    for await (const registration of streamRegistrations(db, activityId)) {
+      yield [
+        registration.participantId,
+        answerText(registration, ["name", "displayName"]),
+        answerText(registration, ["student_id", "studentId"]),
+        answerText(registration, ["song", "program"]),
+        registration.status,
+        registration.revision,
+        registration.reviewNote ?? "",
+      ];
+    }
+    return;
+  }
+  if (kind === "materials") {
+    for await (const material of streamMaterials(db, activityId)) {
+      yield [
+        material.participantId,
+        material.questionKey,
+        material.originalName,
+        material.contentType,
+        material.byteLength,
+        material.status,
+        material.contentReady,
+      ];
+    }
+    return;
+  }
+  if (kind === "scores") {
+    for await (const score of streamScores(db, activityId)) {
+      yield [
+        score.mode,
+        score.roundKey,
+        score.performanceId,
+        score.contestantId,
+        score.judgeId,
+        score.total,
+        score.source,
+      ];
+    }
+    return;
+  }
+  const sessions = await listVoteSessionsForActivity(db, activityId);
+  for (const session of sessions) {
+    const [options, tally] = await Promise.all([
+      listVoteOptions(db, session.id),
+      readValidVoteTally(db, session.id),
+    ]);
+    for (const option of options) {
+      yield [
+        session.id,
+        session.status,
+        option.id,
+        option.candidateId,
+        tally.countsByOption[option.id] ?? 0,
+        tally.totalBallots,
+      ];
+    }
+  }
+}
+
+export interface CsvStreamExport {
+  readonly filenameStem: string;
+  readonly body: AsyncIterable<string>;
+}
+
+/**
+ * Streams the authorized CSV rows from a database cursor. The audit entry is
+ * written only after the generator reaches the end; a client abort or a
+ * mid-stream fault leaves no "completed export" audit.
+ */
+export async function streamActivityCsv(
+  db: Kysely<Database>,
+  deps: RuntimeDeps,
+  input: { readonly activityId: string; readonly kind: ExportKind },
+): Promise<CsvStreamExport> {
+  await requireExportPermission(runtimeActor(deps), input.kind);
+  const activity = await getActivity(db, input.activityId);
+  if (activity === null) throw new DomainError("NOT_FOUND", "The activity was not found.");
+  const headers = exportHeaders(input.kind);
+  const filenameStem = `activity-${input.activityId}-${input.kind}`;
+  const title = plainText(activity.title);
+
+  async function* lines(): AsyncGenerator<string> {
+    yield `${headers.map(cell).join(",")}\n`;
+    let rowCount = 0;
+    for await (const row of exportRows(db, input.kind, input.activityId)) {
+      rowCount += 1;
+      requireWithinLimit(rowCount);
+      yield `${row.map(cell).join(",")}\n`;
+    }
+    await recordExportAudit(
+      db,
+      deps,
+      {
+        activityId: input.activityId,
+        kind: input.kind,
+        title,
+        filenameStem,
+        headers,
+        rows: [],
+      },
+      "csv",
+      rowCount,
+    );
+  }
+
+  return { filenameStem, body: lines() };
 }
 
 /** CSV stays a pure serializer; the route audits after the render succeeds. */

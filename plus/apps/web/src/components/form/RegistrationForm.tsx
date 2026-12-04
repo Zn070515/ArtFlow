@@ -83,9 +83,11 @@ export function RegistrationForm({
   const [revision, setRevision] = useState(detail.registration.revision);
   const [busy, setBusy] = useState(false);
   const [fileBusy, setFileBusy] = useState<string | null>(null);
+  const [fileProgress, setFileProgress] = useState<Record<string, number | undefined>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lastId = useRef(detail.registration.id);
+  const saving = useRef(false);
 
   useEffect(() => {
     setRevision(detail.registration.revision);
@@ -95,10 +97,14 @@ export function RegistrationForm({
     }
   }, [detail]);
 
-  async function save(): Promise<number | null> {
-    setBusy(true);
+  async function save(quiet = false): Promise<number | null> {
+    if (saving.current) return null;
+    saving.current = true;
+    if (!quiet) {
+      setBusy(true);
+      setMessage(null);
+    }
     setError(null);
-    setMessage(null);
     let current = revision;
     try {
       for (const question of detail.questionnaire.questions) {
@@ -118,16 +124,44 @@ export function RegistrationForm({
         current = saved.revision;
         setRevision(current);
       }
-      setMessage("草稿已保存");
+      if (!quiet) setMessage("草稿已保存");
       onChanged();
       return current;
     } catch (caught) {
       setError(messageFor(caught));
       return null;
     } finally {
-      setBusy(false);
+      saving.current = false;
+      if (!quiet) setBusy(false);
     }
   }
+
+  // Debounced draft save: typing survives a tab close without forcing the
+  // participant to press "保存草稿" after every field.
+  useEffect(() => {
+    if (!editable || saving.current) return;
+    const changed = detail.questionnaire.questions.some((question) => {
+      if (question.type !== "text") return false;
+      const raw = detail.registration.answers[question.key];
+      const serverValue = typeof raw === "string" ? raw : "";
+      return (answers[question.key] ?? "") !== serverValue;
+    });
+    if (!changed) return;
+    let cancelled = false;
+    const attempt = (): void => {
+      if (cancelled) return;
+      if (saving.current) {
+        window.setTimeout(attempt, 600);
+        return;
+      }
+      void save(true);
+    };
+    const timer = window.setTimeout(attempt, 1000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [answers, detail, editable]);
 
   async function submit(): Promise<void> {
     // Validate locally first so the participant sees a Chinese label and the
@@ -162,6 +196,7 @@ export function RegistrationForm({
 
   async function upload(questionKey: string, file: File): Promise<void> {
     setFileBusy(questionKey);
+    setFileProgress((current) => ({ ...current, [questionKey]: 0 }));
     setError(null);
     try {
       const material = await uploadMaterialMetadata(
@@ -182,13 +217,15 @@ export function RegistrationForm({
         material.id,
         crypto.randomUUID(),
         file,
+        (percent) => setFileProgress((current) => ({ ...current, [questionKey]: percent })),
       );
       setMessage("材料已上传");
       onChanged();
     } catch (caught) {
-      setError(messageFor(caught));
+      setError(`上传失败，请重新选择文件重试：${messageFor(caught)}`);
     } finally {
       setFileBusy(null);
+      setFileProgress((current) => ({ ...current, [questionKey]: undefined }));
     }
   }
 
@@ -226,6 +263,7 @@ export function RegistrationForm({
                 material={detail.materials.find((material) => material.questionKey === question.key)}
                 disabled={!editable}
                 busy={fileBusy === question.key}
+                progress={fileProgress[question.key]}
                 onFile={(file) => {
                   void upload(question.key, file);
                 }}

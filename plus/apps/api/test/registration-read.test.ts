@@ -259,6 +259,13 @@ describe.skipIf(!connectionString)("registration read endpoints", () => {
       url: "/api/activities?limit=0",
     });
     expect(invalid.statusCode).toBe(400);
+
+    const noMatch = await staffApp.inject({
+      method: "GET",
+      url: "/api/activities?search=__no_such_activity__",
+    });
+    expect(noMatch.statusCode).toBe(200);
+    expect(noMatch.json()).toMatchObject({ activities: [], total: 0 });
   });
 
   it("lists activities for a roster corrector", async () => {

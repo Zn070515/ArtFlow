@@ -1,3 +1,5 @@
+import { Readable } from "node:stream";
+
 import { Type } from "@sinclair/typebox";
 
 import { DomainError } from "@artflow-plus/domain";
@@ -5,7 +7,7 @@ import {
   buildWechatArticle,
   exportActivityTable,
   recordExportAudit,
-  serializeCsv,
+  streamActivityCsv,
   type ExportFormat,
   type ExportKind,
 } from "@artflow-plus/runtime";
@@ -74,21 +76,21 @@ export function registerExportRoutes(ctx: ApiContext): void {
       const format: ExportFormat = query.format ?? "csv";
       const deps = await requestDeps(request);
 
-      // Read and authorize first; the audit entry is written only after the
-      // document exists, so a failed render cannot look like a completed export.
-      const table = await exportActivityTable(db, deps, { activityId: id, kind });
       reply.header("cache-control", "no-store");
 
       if (format === "csv") {
-        const csv = serializeCsv(table);
-        await recordExportAudit(db, deps, table, "csv");
+        const csv = await streamActivityCsv(db, deps, { activityId: id, kind });
         reply.header("content-type", "text/csv; charset=utf-8");
         reply.header(
           "content-disposition",
-          `attachment; filename="${table.filenameStem}.csv"`,
+          `attachment; filename="${csv.filenameStem}.csv"`,
         );
-        return reply.send(csv);
+        return reply.send(Readable.from(csv.body));
       }
+
+      // Read and authorize first; the audit entry is written only after the
+      // document exists, so a failed render cannot look like a completed export.
+      const table = await exportActivityTable(db, deps, { activityId: id, kind });
 
       if (documentExporter === null) {
         throw new DomainError(

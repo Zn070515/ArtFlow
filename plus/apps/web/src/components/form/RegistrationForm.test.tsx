@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const submitRegistrationMock = vi.hoisted(() => vi.fn());
+const saveAnswerMock = vi.hoisted(() => vi.fn());
 
 vi.mock("../../api/registrations.js", () => ({
-  saveAnswer: vi.fn(),
+  saveAnswer: saveAnswerMock,
   submitRegistration: submitRegistrationMock,
   uploadMaterialContent: vi.fn(),
   uploadMaterialMetadata: vi.fn(),
@@ -45,6 +46,10 @@ const detail: RegistrationDetail = {
   materials: [],
 };
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("RegistrationForm", () => {
   it("uses a Console form workspace with full-row file slots", () => {
     render(<RegistrationForm detail={detail} onChanged={vi.fn()} />);
@@ -66,6 +71,28 @@ describe("RegistrationForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存草稿" }));
 
     expect(await screen.findByText("草稿已保存")).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("autosaves a text answer after the typing pause", async () => {
+    vi.useFakeTimers();
+    saveAnswerMock.mockResolvedValue({ revision: 2 });
+    render(<RegistrationForm detail={detail} onChanged={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText(/姓名/), {
+      target: { value: "Alice" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1100);
+    });
+
+    expect(saveAnswerMock).toHaveBeenCalledWith(
+      "activity-1",
+      "registration-1",
+      expect.any(String),
+      1,
+      "name",
+      "Alice",
+    );
   });
 
   it("names the missing field in Chinese instead of exposing its schema key", async () => {
