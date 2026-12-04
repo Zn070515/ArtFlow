@@ -91,7 +91,8 @@ D 柱（Futuristic Console）的剩余空白已补齐：
 - `DonutGauge` 改为可过渡的 stroke ring，数值变化有 520ms 过渡与轻微辉光；
 - `CountUp` 首次渲染直接显示真实值，只在更新时计数；接入 Ops 聚合数字、
   风险计数与 Live 统计，避免指标闪 0；
-- Live 指挥条增加 1px conic-gradient 流动边框（`@property` 驱动，减少动效时关闭）；
+- Live 指挥条增加沿 `offset-path: inset(...)` 移动的光点边框与 opacity 呼吸光晕
+  （合成为主，减少动效时关闭）；
 - Ops 的 blocked/attention 聚合增加呼吸圆点与关键数字辉光，普通表格行不闪烁；
 - 删除未使用的 `.live-pace-card` 样式；
 - 新增 `ambient-budget.test.ts`（模糊层与 `will-change` 预算）与 graphite 对比度

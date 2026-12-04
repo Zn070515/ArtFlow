@@ -44,8 +44,9 @@
   drop-shadow；`CountdownRing` 保持每秒更新。
 - 数据：`CountUp` 首次渲染直接显示真实值，只在后续更新时计数，避免 Live 指标
   闪 0；用于 Ops 聚合数字、Live 统计与风险计数。
-- 流动边框：Live 指挥条 1px conic-gradient 光扫，使用 `@property` 驱动角度；
-  不支持 `@property` 的浏览器退化为静态渐变边。
+- 流动边框：Live 指挥条用固定尺寸光点沿 `offset-path: inset(...)` 移动（transform
+  型动画，不逐帧重绘渐变）；不支持该 motion path 的浏览器退化为静态染色边。
+- 呼吸光晕：Live 指挥条的阴影放在伪元素上，只动画 `opacity`，不逐帧重绘 `box-shadow`。
 - 状态脉冲：Live 事故、Workspace 状态条、Ops 的 blocked/attention 聚合使用
   呼吸圆点；普通表格行不闪烁。
 - 辉光：只给关键数字与容器加低强度 `text-shadow` / `box-shadow`，不改变文字色值。
@@ -83,5 +84,6 @@
   Ops、Live 的帧率与长任务；目标 idle ≥ 50fps。抽样结果写入 PR 描述，不进入
   CI 硬门禁（宿主性能不可复现）。
   - 2026-12-04 本机抽样（Windows 11 / Playwright Chromium / 1440×900 / 5s）：
-    Workspace 12 张卡片、27 个合成模糊元素，60.0 fps；Live 指挥页 6 个模糊
-    元素，59.9 fps。未做 CPU 节流，低端设备仍需按上述协议复测。
+    Workspace 12 张卡片、15 个合成模糊元素（移除卡片内公开码 chip 的 blur 后
+    由 27 降至 15），60.1 fps；Live 指挥页 6 个模糊元素，59.9 fps。未做 CPU
+    节流，低端设备仍需按上述协议复测。

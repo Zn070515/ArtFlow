@@ -17,8 +17,9 @@ describe("ambient material budget", () => {
 
   it("implements the futuristic console details instead of leaving dead selectors", async () => {
     const css = await readFile(join(stylesDirectory, "ambient.css"), "utf8");
-    expect(css).toContain("@property --live-border-angle");
-    expect(css).toContain("@keyframes live-border-flow");
+    expect(css).toContain("offset-path: inset(0 round var(--radius-4))");
+    expect(css).toContain("@keyframes live-border-run");
+    expect(css).not.toContain("backdrop-filter: blur(6px)");
     expect(css).toContain('.console-shell[data-ambient="ops"] .risk-stat--blocked::before');
     expect(css).not.toContain("live-pace-card");
   });

@@ -99,12 +99,18 @@
 }
 
 .auth-switch {
+  margin-top: 18px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--gold);
   font-size: 0.82rem;
   cursor: pointer;
+}
+
+/* Inside the login action stack the group owns the spacing. */
+.auth-switch-group .auth-switch {
+  margin-top: 0;
 }
 
 .form-error {
