@@ -94,8 +94,12 @@ interface TournamentDefinition {
 }
 
 type TiebreakRule =
-  | "median_buchholz"
   | "head_to_head"
+  | "buchholz_cut_1"
+  | "buchholz"
+  | "sonneborn_berger"
+  | "median_buchholz"
+  | "wins"
   | "score_difference"
   | "score_for";
 ```
@@ -103,11 +107,12 @@ type TiebreakRule =
 编译期校验：
 
 - `format` 与字段匹配；RR/Swiss 不允许 `thirdPlace`；
-- `rounds` 在 Swiss 下至少 `ceil(log2(participants))`，上限 32；
+- **Swiss 轮数在 lock 时声明并冻结**：默认 `ceil(log2 N)`，允许组织者增加，
+  上限 32；lock 后不能改；
 - `points` 为非负整数，win > draw；
 - `tiebreaks` 不重复，至少包含一个确定性规则；
 - `group_stage` 的 `groupSize * groups` 覆盖参赛数，`advancePerGroup` 合理；
-- `grandFinalReset` 只允许双败；
+- `grandFinalReset` 只允许双败，默认 `true`；
 - 所有规则随 release 冻结。
 
 ### 2.2 Match 图扩展
@@ -124,8 +129,9 @@ is_reset        boolean default false   -- 双败 grand final reset
 
 - 单败：`winner_next_*` 使用原 `next_match_id` 语义；`loser_next_*` 为空。
 - 双败：胜者进胜者组，败者进败者组；败者组决赛胜者进 grand final；若
-  `grandFinalReset` 且败者组冠军赢下第一场 grand final，则通过 `is_reset`
-  的额外一场决定冠军。
+  `grandFinalReset`（默认 `true`）且败者组冠军赢下第一场 grand final，
+  则通过 `is_reset` 的额外一场决定冠军。关闭 reset 时只打一场 grand final，
+  必须在规则里显式声明，便于赛程与直播排期。
 - RR/Swiss：不设置 `next_match_*`；每轮结束时由配对命令生成下一轮。
 - 小组赛：`pool_no` 标识小组；阶段结束后按 `advancePerGroup` 生成淘汰赛
   sides。
@@ -142,6 +148,17 @@ tournament_pairing
 - 配对是命令产物，必须带算法版本与输入 fingerprint；
 - 同 `(bracket, round_no)` 只能有一个有效配对；重新配对必须先 reopen 该轮；
 - 配对输入：当前 standings、已交手记录、种子、bye 历史。
+
+**已确定的生成方式：**
+
+- **循环赛**：在 `bracket.lock` 时用 circle method 一次性生成全部轮次；
+  奇数参赛者加入虚拟 bye，每轮一人轮空；整个赛程随 lock 冻结。
+- **Swiss**：lock 时生成第 1 轮；之后每轮结束、standings confirm 后由
+  `tournament.round.pair` 生成下一轮；轮数在 lock 时固定。
+- **Swiss bye**：奇数参赛者每轮一人获得 pairing-allocated bye，按胜场计分；
+  已经拿过 bye 或轮空胜的选手不再获得 bye；优先给最低排名且未拿过 bye 的选手。
+- **Swiss 不重赛**：配对优先同分组、再按排名浮动，避免已交手组合；无法避免时
+  记录冲突并进入人工确认。
 
 ### 2.4 积分榜快照
 
@@ -168,7 +185,7 @@ draft → locked → running → completed
 ```
 
 - `lock` 校验格式、seeding、参赛数、阶段计划；
-- RR：lock 时生成全部轮次配对（或按轮生成，二选一；建议一次生成并固定）；
+- RR：lock 时用 circle method **一次生成全部轮次**并固定；
 - Swiss：lock 时生成第 1 轮；后续每轮由 `tournament.round.pair` 生成；
 - 双败：lock 时生成胜者/败者图与 reset 场；
 - 两阶段：先完成 group 阶段并确认 standings，再生成 final stage。
@@ -188,8 +205,18 @@ draft → locked → running → completed
 
 - 单场平局仍走 `decide_tie`，必须显式选择胜者与原因；
 - RR/Swiss 积分相同的 side 按 `tiebreaks` 顺序排序；
-- `median_buchholz` 使用对手积分的中位数；数据不足时退回下一规则；
-- 最终仍相同则 `status = hold`，必须人工决定名次；不得用 ID/时间戳/随机数；
+- **默认顺序**（可在 release 中调整，但必须显式声明）：
+  1. `head_to_head`：仅在并列双方都交过手且结果可判定时使用；3 方循环或平局
+     时跳过；
+  2. `buchholz_cut_1`：对手积分之和减去最低一个；FIDE 认为它在顶部席位判断上
+     最稳；
+  3. `buchholz`：对手积分之和；
+  4. `sonneborn_berger`：战胜对手的积分 + 平局对手积分的一半；
+  5. `wins`：胜场数；
+  6. `score_difference` / `score_for`：仅在赛事有可比分数时使用；
+  7. 仍相同则 `status = hold`，必须人工决定名次。
+- `median_buchholz` 作为可选规则保留，不进入默认顺序。
+- 不得用 ID、报名顺序、时间戳或随机数破平。
 - 所有人工决定写审计，并进入 standings snapshot 的输入 fingerprint。
 
 ## 4. 与现有 Competition 的关系
@@ -199,6 +226,9 @@ draft → locked → running → completed
 - 普通轮次查询继续过滤 `kind = "bracket"`；
 - `tournament_standing_snapshot` 只消费已 locked/confirmed 的比赛结果；
 - 发布仍由 `publishing` 确认；tournament 只提供候选与快照；
+- **归档必须包含 confirmed 且未 stale 的 standings snapshot**（RR/Swiss/小组赛
+  的正式积分榜），以及 bracket/standings 的 input fingerprint；
+  stale 或未 confirmed 的 standings 阻止归档，不能把过期榜单写进正式证据；
 - test/rehearsal/formal 隔离沿用现有 execution session；standings 与 bracket
   按 mode 分区（如尚未分区，需要在本设计中补上）。
 
@@ -237,10 +267,28 @@ draft → locked → running → completed
 2. 本设计作为 Slice 4：双败 → RR → Swiss → 两阶段；每步独立可验收。
 3. best-of-N 与 FFA 另开设计，不进入本里程碑。
 
-## 8. 待确认
+## 8. 已决定（2026-12-04 research）
 
-- RR 配对是一次性生成还是逐轮生成？
-- Swiss 的 bye 规则与最低轮数是否固定为标准公式？
-- `median_buchholz` 之外还需要哪些 tiebreak？
-- 双败 grand final reset 是默认开启还是可选？
-- standings snapshot 是否进入 archive 包，作为正式证据的一部分？
+| 问题 | 决定 | 依据 |
+| --- | --- | --- |
+| RR 配对生成方式 | lock 时用 circle method 一次生成全部轮次并冻结 | 标准 1-factorization；确定、可审计，避免逐轮漂移 |
+| Swiss 轮数 | lock 时声明；默认 `ceil(log2 N)`，可增加，上限 32 | FIDE 要求轮数赛前固定；log2 是保证唯一冠军的常用公式 |
+| Swiss bye | 奇数时一人 PAB，按胜场计分；拿过 PAB/轮空胜者不再拿；优先最低排名 | FIDE C.04.1：PAB 价值同胜场，且不得重复给同一人 |
+| tiebreak 默认顺序 | head-to-head（仅双方可判定）→ Buchholz Cut-1 → Buchholz → Sonneborn-Berger → wins → score difference/for → hold | FIDE/ECU 推荐 Buchholz Cut-1 作为顶部席位最稳的折中；head-to-head 对三方循环无效 |
+| 双败 grand final reset | 默认开启，可显式关闭 | 双败“两败淘汰”的公平性；关闭时必须声明，便于赛程/直播排期 |
+| standings 进归档 | 必须包含 confirmed 且未 stale 的 snapshot 与 fingerprint；stale 阻止归档 | 正式结果证据必须可追溯，不能归档过期榜单 |
+
+仍保留为后续问题：
+
+- `median_buchholz` 是否作为默认第二规则（当前保留为可选）。
+- 双循环（主客场）是否需要单独的场地/资源约束。
+- 两阶段的 final stage 是否允许再次使用 Swiss。
+
+## 9. 参考
+
+- 循环赛 circle method / 1-factorization：<http://profs.ic.uff.br/~celso/artigos/2023Tournaments.pdf>
+- FIDE Swiss 基本规则（轮数固定、PAB、不重复对手）：<https://handbook.fide.com/chapter/C0401202507>
+- FIDE tiebreak 推荐与 Buchholz Cut-1：<https://www.europechess.org/regulations/tournament-regulations/general-tournament-regulations/b-6-scoring-and-tie-breaking-system/>
+- Swiss tiebreak 定义：<https://en.wikipedia.org/wiki/Tie-breaking_in_Swiss-system_tournaments>
+- 双败 bracket reset：<https://www.talkesport.com/news/bracket-reset-grand-finals-format-fighting-games/>
+- Toornament double finals：<https://help.toornament.com/structures/double-finals>
