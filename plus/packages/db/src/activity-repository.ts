@@ -83,6 +83,7 @@ export async function listActivities(
 export interface ActivityPage {
   readonly activities: readonly StoredActivitySummary[];
   readonly total: number;
+  readonly statusCounts: Readonly<Record<string, number>>;
 }
 
 /** Bounded activity list for organizer surfaces; callers must paginate. */
@@ -117,15 +118,25 @@ export async function listActivitiesPage(
     countQuery = countQuery.where("status", "=", options.status);
   }
 
-  const [rows, count] = await Promise.all([
+  const [rows, count, statusRows] = await Promise.all([
     rowsQuery.orderBy("title").orderBy("id")
       .limit(options.limit).offset(options.offset)
       .execute(),
     countQuery.executeTakeFirst(),
+    db.selectFrom("activity")
+      .select((expression) => [
+        "status",
+        expression.fn.countAll<number>().as("count"),
+      ])
+      .groupBy("status")
+      .execute(),
   ]);
   return {
     activities: rows.map(summary),
     total: Number(count?.count ?? 0),
+    statusCounts: Object.fromEntries(
+      statusRows.map((row) => [row.status, Number(row.count)]),
+    ),
   };
 }
 
