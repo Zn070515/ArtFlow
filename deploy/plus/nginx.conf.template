@@ -6,6 +6,22 @@ server {
   index index.html;
   client_max_body_size 800m;
 
+  gzip on;
+  gzip_vary on;
+  gzip_min_length 1024;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  # Hashed bundles are immutable; the HTML entry must revalidate.
+  location /assets/ {
+    try_files $uri =404;
+    expires 1y;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+
+  location = /index.html {
+    add_header Cache-Control "no-cache";
+  }
+
   # Resolve at request time so an API restart never leaves a stale upstream.
   # Compose supplies the Docker embedded resolver; Kubernetes supplies cluster DNS.
   resolver ${ARTFLOW_NGINX_RESOLVER} valid=10s ipv6=off;

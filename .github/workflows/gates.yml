@@ -83,6 +83,9 @@ jobs:
       - name: Build the deployable Plus bundle
         run: pnpm -C plus run build:prod
 
+      - name: Check the web payload budget
+        run: pnpm -C plus run budget:web
+
       - name: Run structural gates
         run: uv run pytest tests/gates -q
 

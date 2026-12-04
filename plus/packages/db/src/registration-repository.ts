@@ -169,6 +169,35 @@ export async function listRegistrations(
   return rows.map(registration);
 }
 
+/** Bounded organizer export read; callers request one more row to detect overflow. */
+export async function listRegistrationsLimited(
+  db: Kysely<Database>,
+  activityId: string,
+  limit: number,
+): Promise<readonly StoredRegistration[]> {
+  const rows = await db.selectFrom("registration").selectAll()
+    .where("activity_id", "=", activityId)
+    .orderBy("id")
+    .limit(Math.max(1, limit))
+    .execute();
+  return rows.map(registration);
+}
+
+/** Bounded public projection: public pages must not load an unbounded roster. */
+export async function listApprovedRegistrations(
+  db: Kysely<Database>,
+  activityId: string,
+  limit: number,
+): Promise<readonly StoredRegistration[]> {
+  const rows = await db.selectFrom("registration").selectAll()
+    .where("activity_id", "=", activityId)
+    .where("status", "=", "approved")
+    .orderBy("id")
+    .limit(Math.max(1, Math.min(limit, 1_000)))
+    .execute();
+  return rows.map(registration);
+}
+
 export async function listApprovedRegistrationCount(
   db: Kysely<Database>,
   activityId: string,

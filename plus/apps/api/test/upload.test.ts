@@ -1,4 +1,5 @@
-import { readFile, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 
@@ -24,5 +25,17 @@ describe("streaming upload receiver", () => {
     await expect(receiveUpload(Readable.from([Buffer.alloc(11)]), 10)).rejects.toMatchObject({
       code: "PAYLOAD_TOO_LARGE",
     });
+  });
+
+  it("removes the temporary file when the client aborts", async () => {
+    const before = new Set((await readdir(tmpdir())).filter((name) => name.startsWith("artflow-upload-")));
+    const broken = new Readable({
+      read() {
+        this.destroy(new Error("client aborted"));
+      },
+    });
+    await expect(receiveUpload(broken, 1024)).rejects.toThrow("client aborted");
+    const after = new Set((await readdir(tmpdir())).filter((name) => name.startsWith("artflow-upload-")));
+    expect([...after].filter((name) => !before.has(name))).toEqual([]);
   });
 });

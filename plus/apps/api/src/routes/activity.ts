@@ -1,9 +1,10 @@
 import type { ApiContext } from "../http/context.js";
 import { ActivityAnalyticsParamsSchema, ActivityAnalyticsResponseSchema, CloseActivityBodySchema, CloseExecutionBodySchema, RenameActivityBodySchema, StartExecutionBodySchema, errorResponse } from "@artflow-plus/contracts";
+import { Type } from "@sinclair/typebox";
 import { getOutboxRelayHealth } from "@artflow-plus/db";
 import { DomainError, instantiateActivityPack } from "@artflow-plus/domain";
 import type { ActivityDefinitionPackage, ExecutionMode } from "@artflow-plus/domain";
-import { activateActivity, appendRuntimeFact, closeActivity, closeExecution, compileDefinition, createActivity, duplicateActivity, getActivity, getActivityAnalytics, getExecutionState, getStudioState, listActivitiesForReview, listEvents, listExecutions, MAX_COVER_UPLOAD_BYTES, releaseDefinitionCommand, renameActivity, saveActivityCover, startExecution, updateActivityPublicProfile } from "@artflow-plus/runtime";
+import { activateActivity, appendRuntimeFact, closeActivity, closeExecution, compileDefinition, createActivity, duplicateActivity, getActivity, getActivityAnalytics, getExecutionState, getStudioState, listActivitiesForReview, listActivitiesForReviewPage, listEvents, listExecutions, MAX_COVER_UPLOAD_BYTES, releaseDefinitionCommand, renameActivity, saveActivityCover, startExecution, updateActivityPublicProfile } from "@artflow-plus/runtime";
 import { ActivateBody, ActivityParams, CompileBody, CreateActivityBody, DuplicateActivityBody, EventsQuery, ReleaseBody, RuntimeFactBody, SessionParams, StateQuery, UpdatePublicProfileBody } from "../http/schemas.js";
 import { asPackage, requireIdempotency } from "../http/helpers.js";
 import { receiveUpload, removeUpload } from "../http/upload.js";
@@ -84,9 +85,25 @@ export function registerActivityRoutes(ctx: ApiContext): void {
     },
   );
 
-  app.get("/api/activities", { config: { access: "session" } }, async (request) => ({
-    activities: await listActivitiesForReview(db, await requestDeps(request)),
-  }));
+  app.get(
+    "/api/activities",
+    {
+      schema: {
+        querystring: Type.Object({
+          limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
+          offset: Type.Optional(Type.Integer({ minimum: 0 })),
+        }, { additionalProperties: false }),
+      },
+      config: { access: "session" },
+    },
+    async (request) => {
+      const query = request.query as { limit?: number; offset?: number };
+      return listActivitiesForReviewPage(db, await requestDeps(request), {
+        limit: query.limit ?? 200,
+        offset: query.offset ?? 0,
+      });
+    },
+  );
 
   app.get(
     "/api/activities/:id/studio",
