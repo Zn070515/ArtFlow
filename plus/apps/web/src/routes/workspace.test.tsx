@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const useQueryMock = vi.hoisted(() => vi.fn());
-const useQueriesMock = vi.hoisted(() => vi.fn());
 const useSessionMock = vi.hoisted(() => vi.fn());
 const fetchWorkspaceActivitiesMock = vi.hoisted(() => vi.fn());
 const hasWorkspaceAccessMock = vi.hoisted(() => vi.fn());
@@ -12,7 +11,7 @@ const hasStudioAccessMock = vi.hoisted(() => vi.fn());
 const hasLiveAccessMock = vi.hoisted(() => vi.fn());
 const hasAnalyticsAccessMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@tanstack/react-query", () => ({ useQueries: useQueriesMock, useQuery: useQueryMock }));
+vi.mock("@tanstack/react-query", () => ({ useQuery: useQueryMock }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, params, ...props }: { readonly children: ReactNode; readonly to: string; readonly params?: Record<string, string>; readonly [key: string]: unknown }) => {
     const href = Object.entries(params ?? {}).reduce(
@@ -69,8 +68,10 @@ describe("WorkspacePage", () => {
     hasLiveAccessMock.mockReturnValue(true);
     hasAnalyticsAccessMock.mockReturnValue(true);
     fetchWorkspaceActivitiesMock.mockResolvedValue(activities);
-    useQueryMock.mockReturnValue({ data: activities, error: null, isPending: false, refetch: vi.fn() });
-    useQueriesMock.mockReturnValue(activities.map(() => ({ data: null, error: null, isPending: false })));
+    useQueryMock.mockImplementation((options: { readonly queryKey: readonly unknown[] }) => {
+      const data = options.queryKey[0] === "workspace-activities" ? activities : [];
+      return { data, error: null, isPending: false, refetch: vi.fn() };
+    });
   });
 
   it("shows the ambient summary strip", () => {
@@ -96,10 +97,12 @@ describe("WorkspacePage", () => {
     hasAnalyticsAccessMock.mockReturnValue(false);
     render(<WorkspacePage />);
 
-    const call = useQueriesMock.mock.calls.at(-1)?.[0] as {
-      queries: Array<{ enabled: boolean }>;
+    const call = useQueryMock.mock.calls.at(-1)?.[0] as {
+      queryKey: readonly unknown[];
+      enabled: boolean;
     };
-    expect(call.queries.every((query) => query.enabled === false)).toBe(true);
+    expect(call.queryKey[0]).toBe("workspace-analytics");
+    expect(call.enabled).toBe(false);
   });
 
   it("offers a new-activity link only when the empty workspace has Studio access", () => {
@@ -126,13 +129,17 @@ describe("WorkspacePage", () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("mounts analytics queries while the activity list is pending", () => {
+  it("keeps the analytics request disabled while the activity list is pending", () => {
     useQueryMock.mockReturnValue({ data: undefined, error: null, isPending: true, refetch: vi.fn() });
-    useQueriesMock.mockReturnValue([]);
 
     render(<WorkspacePage />);
 
-    expect(useQueriesMock).toHaveBeenCalledWith({ queries: [] });
+    const call = useQueryMock.mock.calls.at(-1)?.[0] as {
+      queryKey: readonly unknown[];
+      enabled: boolean;
+    };
+    expect(call.queryKey[0]).toBe("workspace-analytics");
+    expect(call.enabled).toBe(false);
   });
 
   it("explains that a participant-only account should use the join flow", () => {

@@ -1,10 +1,10 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import {
   fetchWorkspaceActivities,
-  fetchWorkspaceAnalytics,
+  fetchWorkspaceAnalyticsBatch,
 } from "../api/workspace.js";
 import { RequireSession } from "../auth/RequireSession.js";
 import {
@@ -72,21 +72,23 @@ function WorkspaceContent() {
   const totalPages = Math.max(1, Math.ceil(filteredActivities.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const paginatedActivities = filteredActivities.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const analyticsQueries = useQueries({
-    queries: paginatedActivities.map((activity) => ({
-      queryKey: ["workspace-analytics", activity.id],
-      queryFn: () => fetchWorkspaceAnalytics(activity.id),
-      enabled: allowed && canReadAnalytics,
-      retry: false,
-    })),
+  const analyticsIds = paginatedActivities.map((activity) => activity.id);
+  const analyticsQuery = useQuery({
+    queryKey: ["workspace-analytics", analyticsIds],
+    queryFn: () => fetchWorkspaceAnalyticsBatch(analyticsIds),
+    enabled: allowed && canReadAnalytics && analyticsIds.length > 0,
+    retry: false,
   });
   const access = {
     studio: hasStudioAccess(session),
     ops: hasOpsAccess(session),
     live: hasLiveAccess(session),
   };
-  const attentionTotal = analyticsQueries.reduce(
-    (sum, query) => sum + (query.data?.attention.length ?? 0),
+  const analyticsById = new Map(
+    (analyticsQuery.data ?? []).map((view) => [view.activity.id, view]),
+  );
+  const attentionTotal = [...analyticsById.values()].reduce(
+    (sum, view) => sum + view.attention.length,
     0,
   );
   const activeCount = activities.filter((activity) => activity.status === "active").length;
@@ -183,7 +185,7 @@ function WorkspaceContent() {
           ) : (
             <div className="workspace-activity-grid">
               {paginatedActivities.map((activity, index) => {
-                const analytics = analyticsQueries[index]?.data ?? null;
+                const analytics = analyticsById.get(activity.id) ?? null;
                 const facts = {
                   activity,
                   analytics,

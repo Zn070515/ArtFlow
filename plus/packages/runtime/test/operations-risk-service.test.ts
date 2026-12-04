@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { closeDb, createDb, migrate, readActivityAnalytics } from "@artflow-plus/db";
+import { closeDb, createDb, migrate, readActivityAnalyticsBatch } from "@artflow-plus/db";
 import type { Database } from "@artflow-plus/db";
 import type { ActorContext } from "@artflow-plus/domain";
 import { Client } from "pg";
@@ -12,7 +12,7 @@ import type { RuntimeDeps } from "../src/deps.js";
 
 vi.mock("@artflow-plus/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@artflow-plus/db")>();
-  return { ...actual, readActivityAnalytics: vi.fn(actual.readActivityAnalytics) };
+  return { ...actual, readActivityAnalyticsBatch: vi.fn(actual.readActivityAnalyticsBatch) };
 });
 
 const connectionString = process.env.ARTFLOW_PLUS_DATABASE_URL;
@@ -111,8 +111,8 @@ describe.skipIf(!connectionString)("operations risk board", () => {
       .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("fails the whole board when one activity cannot be read", async () => {
-    vi.mocked(readActivityAnalytics).mockRejectedValueOnce(new Error("analytics unavailable"));
+  it("fails the whole board when the analytics batch cannot be read", async () => {
+    vi.mocked(readActivityAnalyticsBatch).mockRejectedValueOnce(new Error("analytics unavailable"));
     await expect(getOperationsRiskBoard(db, deps())).rejects.toThrow("analytics unavailable");
   });
 });

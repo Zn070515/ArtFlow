@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { closeDb, createDb, migrate, readActivityAnalytics } from "@artflow-plus/db";
+import {
+  closeDb,
+  createDb,
+  emptyActivityAnalyticsFacts,
+  migrate,
+  readActivityAnalytics,
+  readActivityAnalyticsBatch,
+} from "@artflow-plus/db";
 import type { Database } from "@artflow-plus/db";
 import { Client } from "pg";
 import type { Kysely } from "kysely";
@@ -218,5 +225,25 @@ describe.skipIf(!connectionString)("activity analytics repository", () => {
     expect(report.registration.total).toBe(0);
     expect(report.voting.validBallots).toBe(0);
     expect(report.archive).toEqual({ totalPackages: 0, currentPackages: 0 });
+  });
+
+  it("returns the same facts for a batch as for single reads", async () => {
+    const emptyId = `empty-batch-${randomUUID()}`;
+    await db.insertInto("activity").values({
+      id: emptyId,
+      public_code: `EMPTY-${randomUUID().slice(0, 8)}`,
+      title: "空活动（批量）",
+      status: "draft",
+      revision: 0,
+      enabled_capabilities: JSON.stringify([]),
+      active_definition_version: 1,
+    }).execute();
+
+    const batch = await readActivityAnalyticsBatch(db, ["analytics-activity", emptyId, "missing"]);
+    const single = await readActivityAnalytics(db, "analytics-activity");
+
+    expect(batch.get("analytics-activity")).toEqual(single);
+    expect(batch.get(emptyId)?.registration.total).toBe(0);
+    expect(batch.get("missing")).toEqual(emptyActivityAnalyticsFacts());
   });
 });

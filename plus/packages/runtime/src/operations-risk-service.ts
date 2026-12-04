@@ -1,4 +1,4 @@
-import { listActivities, readActivityAnalytics } from "@artflow-plus/db";
+import { emptyActivityAnalyticsFacts, listActivities, readActivityAnalyticsBatch } from "@artflow-plus/db";
 import type { Database } from "@artflow-plus/db";
 import { DomainError, hasPermission } from "@artflow-plus/domain";
 import type { Kysely } from "kysely";
@@ -44,22 +44,26 @@ export async function getOperationsRiskBoard(
     throw new DomainError("FORBIDDEN", "An analytics permission is required.");
   }
   const activities = (await listActivities(db)).filter((activity) => activity.status !== "archived");
-  const rows = await Promise.all(
-    activities.map(async (activity) => {
-      const view = buildActivityAnalyticsView(activity, await readActivityAnalytics(db, activity.id));
-      return {
-        activity: {
-          id: activity.id,
-          title: activity.title,
-          publicCode: activity.publicCode,
-          status: activity.status,
-          enabledCapabilities: activity.enabledCapabilities,
-        },
-        attention: view.attention.map((item) =>
-          item.count === undefined ? { code: item.code } : { code: item.code, count: item.count },
-        ),
-      };
-    }),
-  );
+  const facts = activities.length === 0
+    ? new Map()
+    : await readActivityAnalyticsBatch(db, activities.map((activity) => activity.id));
+  const rows = activities.map((activity) => {
+    const view = buildActivityAnalyticsView(
+      activity,
+      facts.get(activity.id) ?? emptyActivityAnalyticsFacts(),
+    );
+    return {
+      activity: {
+        id: activity.id,
+        title: activity.title,
+        publicCode: activity.publicCode,
+        status: activity.status,
+        enabledCapabilities: activity.enabledCapabilities,
+      },
+      attention: view.attention.map((item) =>
+        item.count === undefined ? { code: item.code } : { code: item.code, count: item.count },
+      ),
+    };
+  });
   return { activities: rows };
 }
