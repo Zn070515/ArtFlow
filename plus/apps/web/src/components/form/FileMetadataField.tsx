@@ -1,5 +1,9 @@
 import type { RegistrationMaterial, RegistrationQuestion } from "../../api/registrations.js";
 
+function formatProgress(percent: number): string {
+  return `${Math.min(100, Math.max(0, percent))}%`;
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -11,12 +15,14 @@ export function FileMetadataField({
   material,
   disabled,
   busy,
+  progress,
   onFile,
 }: {
   readonly question: RegistrationQuestion;
   readonly material: RegistrationMaterial | undefined;
   readonly disabled: boolean;
   readonly busy: boolean;
+  readonly progress?: number | null;
   readonly onFile: (file: File) => void;
 }) {
   return (
@@ -56,12 +62,26 @@ export function FileMetadataField({
           }}
         />
       )}
-      {material === undefined ? null : (
+      {busy ? (
+        <>
+          <span className="ui-button ui-button--secondary ui-button--sm">
+            {progress === undefined || progress === null
+              ? "正在上传…"
+              : `正在上传… ${formatProgress(progress)}`}
+          </span>
+          {progress === undefined || progress === null ? null : (
+            <progress
+              className="file-progress"
+              aria-label={`${question.label}上传进度`}
+              value={Math.min(100, Math.max(0, progress))}
+              max={100}
+            />
+          )}
+        </>
+      ) : material === undefined ? null : (
         <>
           {disabled ? null : (
-            <span className="ui-button ui-button--secondary ui-button--sm">
-              {busy ? "正在上传…" : "重新选择文件"}
-            </span>
+            <span className="ui-button ui-button--secondary ui-button--sm">重新选择文件</span>
           )}
           <p className={material.contentReady ? "file-meta" : "file-warning"}>
             {material.contentReady ? "已上传" : "字节尚未保存"}：{material.originalName} ·{" "}

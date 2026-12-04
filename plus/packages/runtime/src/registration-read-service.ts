@@ -161,7 +161,12 @@ export interface ActivityReviewPage {
 export async function listActivitiesForReviewPage(
   db: Kysely<Database>,
   deps: RuntimeDeps,
-  options: { readonly limit: number; readonly offset: number },
+  options: {
+    readonly limit: number;
+    readonly offset: number;
+    readonly search?: string;
+    readonly status?: "draft" | "active" | "closed" | "archived";
+  },
 ): Promise<ActivityReviewPage> {
   requireAny(runtimeActor(deps), [
     "registration.review",
@@ -188,7 +193,12 @@ export async function listActivitiesForReviewPage(
   ]);
   const limit = Math.min(Math.max(options.limit, 1), 500);
   const offset = Math.max(options.offset, 0);
-  const page = await listActivitiesPage(db, { limit, offset });
+  const page = await listActivitiesPage(db, {
+    limit,
+    offset,
+    ...(options.search === undefined ? {} : { search: options.search }),
+    ...(options.status === undefined ? {} : { status: options.status }),
+  });
   const next = offset + page.activities.length;
   return {
     activities: page.activities,

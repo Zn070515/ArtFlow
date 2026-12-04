@@ -34,4 +34,26 @@ describe("FileMetadataField", () => {
     expect(screen.getByText(/已上传/)).toBeInTheDocument();
     expect(screen.queryByText(/字节已保存/)).not.toBeInTheDocument();
   });
+
+  it("shows upload progress while the bytes are being sent", () => {
+    render(
+      <FileMetadataField
+        question={{
+          key: "audio",
+          label: "音频材料",
+          type: "file",
+          required: true,
+          file: { slot: "audio", purpose: "audio", accepts: [".mp3"], maxBytes: 1024 },
+        }}
+        material={undefined}
+        disabled={false}
+        busy
+        progress={42}
+        onFile={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("正在上传… 42%")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "音频材料上传进度" })).toHaveAttribute("value", "42");
+  });
 });

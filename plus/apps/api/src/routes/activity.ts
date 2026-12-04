@@ -92,15 +92,29 @@ export function registerActivityRoutes(ctx: ApiContext): void {
         querystring: Type.Object({
           limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
           offset: Type.Optional(Type.Integer({ minimum: 0 })),
+          search: Type.Optional(Type.String({ maxLength: 100 })),
+          status: Type.Optional(Type.Union([
+            Type.Literal("draft"),
+            Type.Literal("active"),
+            Type.Literal("closed"),
+            Type.Literal("archived"),
+          ])),
         }, { additionalProperties: false }),
       },
       config: { access: "session" },
     },
     async (request) => {
-      const query = request.query as { limit?: number; offset?: number };
+      const query = request.query as {
+        limit?: number;
+        offset?: number;
+        search?: string;
+        status?: "draft" | "active" | "closed" | "archived";
+      };
       return listActivitiesForReviewPage(db, await requestDeps(request), {
         limit: query.limit ?? 200,
         offset: query.offset ?? 0,
+        ...(query.search === undefined ? {} : { search: query.search }),
+        ...(query.status === undefined ? {} : { status: query.status }),
       });
     },
   );

@@ -236,6 +236,12 @@
   font-size: 0.74rem;
 }
 
+.file-progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--color-accent);
+}
+
 .form-actions {
   display: flex;
   gap: 12px;

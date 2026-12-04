@@ -109,9 +109,9 @@ export const MUTATIONS: readonly Mutation[] = [
   },
   {
     id: "export.csv-audit-removed",
-    file: "apps/api/src/routes/exports.ts",
-    find: 'await recordExportAudit(db, deps, table, "csv");',
-    replace: "// mutation: CSV export audit removed",
+    file: "packages/runtime/src/export-service.ts",
+    find: "await recordExportAudit(",
+    replace: "// mutation: CSV export audit removed\n    void (",
     package: "@artflow-plus/api",
     testFile: "test/exports.test.ts",
     testName: "keeps the CSV export and writes one audit entry",

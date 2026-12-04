@@ -30,6 +30,11 @@
       "method": "POST",
       "path": "/api/activities/:id/materials/:materialId/review",
       "reason": "Legacy compatibility alias for /registrations/:registrationId/materials/:materialId/review; the Web uses the scoped review route."
+    },
+    {
+      "method": "PUT",
+      "path": "/api/activities/:id/materials/:materialId/content",
+      "reason": "The participant upload uses XMLHttpRequest to report progress events; the static scanner only recognizes apiFetch path literals."
     }
   ]
 }
