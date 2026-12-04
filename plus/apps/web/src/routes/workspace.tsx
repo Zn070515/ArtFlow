@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { fetchOperationsRisks } from "../api/ops.js";
 import {
   fetchWorkspaceActivities,
   fetchWorkspaceAnalyticsBatch,
@@ -89,13 +90,26 @@ function WorkspaceContent() {
     ops: hasOpsAccess(session),
     live: hasLiveAccess(session),
   };
+  const riskQuery = useQuery({
+    queryKey: ["workspace-risk"],
+    queryFn: fetchOperationsRisks,
+    enabled: allowed && canReadAnalytics,
+    retry: false,
+  });
   const analyticsById = new Map(
     (analyticsQuery.data ?? []).map((view) => [view.activity.id, view]),
   );
-  const attentionTotal = [...analyticsById.values()].reduce(
+  const pageAttention = [...analyticsById.values()].reduce(
     (sum, view) => sum + view.attention.length,
     0,
   );
+  // The risk board is the global attention summary; the page analytics remain
+  // the per-card next-action source.
+  const riskAttention = riskQuery.data?.activities?.reduce(
+    (sum, row) => sum + row.attention.length,
+    0,
+  );
+  const attentionTotal = riskAttention ?? pageAttention;
   const activeCount = statusCounts.active ?? 0;
   const closedCount = statusCounts.closed ?? 0;
   const mood = attentionTotal > 0 ? "attention" : activeCount > 0 ? "active" : "idle";
