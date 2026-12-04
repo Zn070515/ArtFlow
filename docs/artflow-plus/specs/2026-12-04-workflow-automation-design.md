@@ -167,7 +167,7 @@ workflow_subscription
 每条 W1 规则都必须有：重复事件、动作失败、前置条件不满足、补偿/人工处理的
 故障用例。W2 再开放组织者自定义条件与动作。
 
-## 7. 测试架构
+## 7. Test architecture（测试架构）
 
 - **Contracts / capabilities**：新增 workflow 生命周期契约（draft → active →
   disabled；release 不可变；run 状态机）；动作复用现有命令契约，不复制。

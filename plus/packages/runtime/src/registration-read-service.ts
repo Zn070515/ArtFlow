@@ -15,6 +15,8 @@ import {
   getRegistrationByParticipants,
   getRoster,
   listActivities,
+  listActivitiesPage,
+  listApprovedRegistrations,
   listMaterials,
   listRegistrations,
 } from "@artflow-plus/db";
@@ -26,6 +28,9 @@ import type {
 import type { Kysely } from "kysely";
 
 import { runtimeActor, type RuntimeDeps } from "./deps.js";
+
+/** Public pages render a bounded sample; the organizer list remains complete. */
+export const PUBLIC_PARTICIPANT_LIMIT = 500;
 
 export interface PublicActivity {
   readonly id: string;
@@ -144,6 +149,52 @@ export async function listActivitiesForReview(
     "incident.manage",
   ]);
   return listActivities(db);
+}
+
+export interface ActivityReviewPage {
+  readonly activities: readonly StoredActivitySummary[];
+  readonly total: number;
+  readonly nextOffset: number | null;
+}
+
+/** Bounded version used by the HTTP list; the full list stays for internal reads. */
+export async function listActivitiesForReviewPage(
+  db: Kysely<Database>,
+  deps: RuntimeDeps,
+  options: { readonly limit: number; readonly offset: number },
+): Promise<ActivityReviewPage> {
+  requireAny(runtimeActor(deps), [
+    "registration.review",
+    "registration.manage",
+    "registration.roster.finalize",
+    "studio.manage",
+    "competition.manage",
+    "judge.manage",
+    "competition.score.write",
+    "ticket.manage",
+    "archive.manage",
+    "attendance.manage",
+    "tasks.manage",
+    "materials.manage",
+    "materials.review",
+    "voting.manage",
+    "result.manage",
+    "grouping.manage",
+    "resources.manage",
+    "schedule.manage",
+    "teams.manage",
+    "teams.roster.correct",
+    "incident.manage",
+  ]);
+  const limit = Math.min(Math.max(options.limit, 1), 500);
+  const offset = Math.max(options.offset, 0);
+  const page = await listActivitiesPage(db, { limit, offset });
+  const next = offset + page.activities.length;
+  return {
+    activities: page.activities,
+    total: page.total,
+    nextOffset: next < page.total ? next : null,
+  };
 }
 
 export async function getMyRegistration(
@@ -299,8 +350,7 @@ export async function getPublicParticipants(
   if (activity === null || (activity.status !== "active" && activity.status !== "closed")) {
     return null;
   }
-  const registrations = (await listRegistrations(db, activity.id))
-    .filter((registration) => registration.status === "approved");
+  const registrations = await listApprovedRegistrations(db, activity.id, PUBLIC_PARTICIPANT_LIMIT);
   return registrations.map((registration) => ({
     name: programAnswer(registration.answers, ["name", "displayName", "title"]) || "选手",
     program: programAnswer(registration.answers, ["song", "program", "program_name"]),

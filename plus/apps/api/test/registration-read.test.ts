@@ -243,6 +243,24 @@ describe.skipIf(!connectionString)("registration read endpoints", () => {
     expect(response.json().activities.map((item: { id: string }) => item.id)).toContain(activityId);
   });
 
+  it("bounds the activity list and rejects an invalid page", async () => {
+    const response = await staffApp.inject({
+      method: "GET",
+      url: "/api/activities?limit=1&offset=0",
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as { activities: unknown[]; total: number; nextOffset: number | null };
+    expect(body.activities).toHaveLength(1);
+    expect(body.total).toBeGreaterThanOrEqual(1);
+    expect(body.nextOffset === null || body.nextOffset === 1).toBe(true);
+
+    const invalid = await staffApp.inject({
+      method: "GET",
+      url: "/api/activities?limit=0",
+    });
+    expect(invalid.statusCode).toBe(400);
+  });
+
   it("lists activities for a roster corrector", async () => {
     const response = await rosterCorrectorApp.inject({ method: "GET", url: "/api/activities" });
     expect(response.statusCode).toBe(200);

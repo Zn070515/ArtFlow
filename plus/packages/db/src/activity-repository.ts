@@ -1,5 +1,5 @@
 import type { Activity, ActivityStatus } from "@artflow-plus/domain";
-import type { Kysely, Selectable } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 
 import type { ActivityRow, Database } from "./types.js";
 
@@ -78,6 +78,29 @@ export async function listActivities(
 ): Promise<readonly StoredActivitySummary[]> {
   const rows = await db.selectFrom("activity").selectAll().orderBy("title").orderBy("id").execute();
   return rows.map(summary);
+}
+
+export interface ActivityPage {
+  readonly activities: readonly StoredActivitySummary[];
+  readonly total: number;
+}
+
+/** Bounded activity list for organizer surfaces; callers must paginate. */
+export async function listActivitiesPage(
+  db: Kysely<Database>,
+  options: { readonly limit: number; readonly offset: number },
+): Promise<ActivityPage> {
+  const [rows, count] = await Promise.all([
+    db.selectFrom("activity").selectAll()
+      .orderBy("title").orderBy("id")
+      .limit(options.limit).offset(options.offset)
+      .execute(),
+    sql<{ readonly count: number | string }>`select count(*)::int as count from activity`.execute(db),
+  ]);
+  return {
+    activities: rows.map(summary),
+    total: Number(count.rows[0]?.count ?? 0),
+  };
 }
 
 /** Returns the requested activities in request order; unknown ids are skipped. */

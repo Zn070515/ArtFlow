@@ -6,7 +6,7 @@ import {
   insertAudit,
   listCurrentScoreFacts,
   listMaterials,
-  listRegistrations,
+  listRegistrationsLimited,
   listRoundsForActivity,
   listVoteOptions,
   listVoteSessionsForActivity,
@@ -21,6 +21,18 @@ import { runtimeActor, type RuntimeDeps } from "./deps.js";
 export type ExportKind = "registrations" | "materials" | "scores" | "votes";
 export type ExportFormat = "csv" | "docx" | "xlsx";
 export type ExportCell = string | number | boolean;
+
+/** Hard row budget so one export cannot exhaust the API process. */
+export const EXPORT_ROW_LIMIT = 50_000;
+
+function requireWithinLimit(rowCount: number): void {
+  if (rowCount > EXPORT_ROW_LIMIT) {
+    throw new DomainError(
+      "EXPORT_TOO_LARGE",
+      `The export exceeds ${EXPORT_ROW_LIMIT} rows; narrow the activity data before exporting.`,
+    );
+  }
+}
 
 /**
  * One authorized, renderer-agnostic export. CSV, DOCX, and XLSX all consume the
@@ -78,7 +90,8 @@ async function registrationTable(
   db: Kysely<Database>,
   activityId: string,
 ): Promise<{ headers: readonly string[]; rows: readonly (readonly ExportCell[])[] }> {
-  const registrations = await listRegistrations(db, activityId);
+  const registrations = await listRegistrationsLimited(db, activityId, EXPORT_ROW_LIMIT + 1);
+  requireWithinLimit(registrations.length);
   return {
     headers: ["participantId", "name", "studentId", "song", "status", "revision", "reviewNote"],
     rows: registrations.map((registration) => [
@@ -97,11 +110,13 @@ async function materialTable(
   db: Kysely<Database>,
   activityId: string,
 ): Promise<{ headers: readonly string[]; rows: readonly (readonly ExportCell[])[] }> {
-  const registrations = await listRegistrations(db, activityId);
+  const registrations = await listRegistrationsLimited(db, activityId, EXPORT_ROW_LIMIT + 1);
+  requireWithinLimit(registrations.length);
   const rows: ExportCell[][] = [];
   for (const registration of registrations) {
     const materials = await listMaterials(db, registration.id);
     for (const material of materials) {
+      requireWithinLimit(rows.length + 1);
       rows.push([
         registration.participantId,
         material.questionKey,
@@ -139,6 +154,7 @@ async function scoreTable(
     for (const round of rounds) {
       const facts = await listCurrentScoreFacts(db, round.id, mode);
       for (const fact of facts) {
+        requireWithinLimit(rows.length + 1);
         rows.push([
           mode,
           roundById.get(fact.roundId)?.roundKey ?? fact.roundId,
@@ -169,6 +185,7 @@ async function voteTable(
       readValidVoteTally(db, session.id),
     ]);
     for (const option of options) {
+      requireWithinLimit(rows.length + 1);
       rows.push([
         session.id,
         session.status,
@@ -199,6 +216,7 @@ export async function exportActivityTable(
       : input.kind === "materials" ? await materialTable(db, input.activityId)
         : input.kind === "scores" ? await scoreTable(db, input.activityId)
           : await voteTable(db, input.activityId);
+  requireWithinLimit(table.rows.length);
   return {
     activityId: input.activityId,
     kind: input.kind,

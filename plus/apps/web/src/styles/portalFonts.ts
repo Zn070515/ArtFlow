@@ -6,6 +6,8 @@
 export async function loadPortalFonts(): Promise<void> {
   try {
     await Promise.all([
+      import("@fontsource-variable/fraunces"),
+      import("@fontsource-variable/space-grotesk"),
       import("@fontsource/instrument-serif"),
       import("@fontsource-variable/noto-serif-sc"),
     ]);

@@ -230,7 +230,7 @@ PATCH  /api/organizations/:id/members/:accountId
 - `/accounts` 增加组织成员管理入口；活动创建向导要求选择组织。
 - 公开页不增加组织切换。
 
-## 6. 测试架构
+## 6. Test architecture（测试架构）
 
 - **Contracts / capabilities**：不新增 capability；新增组织生命周期（active →
   archived）与成员角色契约；活动归属是 `activity` 的字段约束，不是新 capability。
