@@ -51,8 +51,12 @@
 
 ### 1.1 赛制格式
 
-- [ ] 单败 / 双败 / 循环 / Swiss / 两阶段 / FFA 的编译规则。
+设计：[2026-12-04-tournament-formats-design.md](../specs/2026-12-04-tournament-formats-design.md)
+
+- [ ] 单败 / 挑战赛（已在 2026-11-18 设计中）。
+- [ ] 双败 / 循环 / Swiss / 两阶段的编译规则。
 - [ ] 回合生成、配对、bye、晋级/淘汰、锁定与纠错。
+- [ ] FFA 与 best-of-N 暂缓，先证明比赛图与 standings 模型可扩展。
 - [ ] 赛制模拟（rehearsal）与正式执行分离。
 
 ### 1.2 种子与配对
