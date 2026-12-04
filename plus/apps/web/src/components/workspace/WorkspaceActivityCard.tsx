@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { Badge, type BadgeTone } from "../ui/Badge.js";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Card.js";
+import { useAmbientCard } from "./useAmbientCard.js";
 import type { WorkspaceActivity, WorkspaceNextAction as NextAction } from "./workspaceState.js";
 
 const capabilityLabels: Readonly<Record<string, string>> = {
@@ -49,11 +50,15 @@ export function WorkspaceActivityCard({
   activity,
   attentionCount,
   primaryAction,
+  index = 0,
 }: {
   readonly activity: WorkspaceActivity;
   readonly attentionCount?: number;
   readonly primaryAction: NextAction | null;
+  readonly index?: number;
 }) {
+  const ambient = useAmbientCard();
+  const tone = attentionCount !== undefined && attentionCount > 0 ? "attention" : activity.status;
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -78,6 +83,15 @@ export function WorkspaceActivityCard({
   }
 
   return (
+    <div
+      ref={ambient.ref}
+      className="ambient-card"
+      data-tone={tone}
+      style={{ "--enter-index": index } as CSSProperties}
+      onPointerEnter={ambient.onPointerEnter}
+      onPointerMove={ambient.onPointerMove}
+      onPointerLeave={ambient.onPointerLeave}
+    >
     <Card className="workspace-activity-card">
       <header className="workspace-card-header">
         <h2 className="ui-card__title">{activity.title}</h2>
@@ -140,5 +154,6 @@ export function WorkspaceActivityCard({
         </div>
       </footer>
     </Card>
+    </div>
   );
 }

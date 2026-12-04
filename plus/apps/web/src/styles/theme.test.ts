@@ -29,14 +29,17 @@ describe("ArtFlow visual theme styles", () => {
     expect(themes).toContain("accent-color: var(--color-accent)");
   });
 
-  it("keeps Console surfaces opaque and avoids Portal-only blur", async () => {
+  it("keeps the default Console surfaces opaque and scopes Ambient glass", async () => {
     const global = await readAllStyles(stylesDirectory);
-    const consoleCss = global.slice(global.indexOf(".console-shell"));
+    const ambientStart = global.indexOf("/* Ambient OS");
+    const consoleCss = global.slice(global.indexOf(".console-shell"), ambientStart);
 
     expect(consoleCss).not.toContain("backdrop-filter: blur");
     expect(consoleCss).not.toContain("color: var(--ink)");
     expect(consoleCss).not.toContain("rgba(232, 180, 90");
     expect(consoleCss).toContain("min-height: 100vh");
+    expect(global).toContain('[data-ambient="workspace"]');
+    expect(global).toContain("backdrop-filter: blur");
   });
 
   it("keeps Console styling on semantic tokens", async () => {

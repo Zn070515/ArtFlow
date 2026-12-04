@@ -16,6 +16,7 @@ import {
   useSession,
 } from "../auth/SessionProvider.js";
 import { ConsolePagination } from "../components/console/ConsolePagination.js";
+import { StatStrip, StatusPulse } from "../components/display/index.js";
 import { EmptyState } from "../components/ui/EmptyState.js";
 import { ErrorState } from "../components/ui/ErrorState.js";
 import { Input } from "../components/ui/Input.js";
@@ -84,6 +85,22 @@ function WorkspaceContent() {
     ops: hasOpsAccess(session),
     live: hasLiveAccess(session),
   };
+  const attentionTotal = analyticsQueries.reduce(
+    (sum, query) => sum + (query.data?.attention.length ?? 0),
+    0,
+  );
+  const activeCount = activities.filter((activity) => activity.status === "active").length;
+  const closedCount = activities.filter((activity) => activity.status === "closed").length;
+  const mood = attentionTotal > 0 ? "attention" : activeCount > 0 ? "active" : "idle";
+
+  useEffect(() => {
+    const shell = document.querySelector<HTMLElement>('.console-shell[data-ambient="workspace"]');
+    if (shell === null) return;
+    shell.dataset.mood = mood;
+    return () => {
+      delete shell.dataset.mood;
+    };
+  }, [mood]);
 
   if (!allowed) {
     return (
@@ -117,6 +134,20 @@ function WorkspaceContent() {
           </Link>
         ) : null}
       </header>
+      <div className="workspace-ambient-strip">
+        <StatStrip
+          items={[
+            { key: "all", label: "活动", value: String(activities.length) },
+            { key: "active", label: "进行中", value: String(activeCount) },
+            { key: "attention", label: "待关注", value: String(attentionTotal) },
+            { key: "closed", label: "已结束", value: String(closedCount) },
+          ]}
+        />
+        <StatusPulse
+          tone={mood === "attention" ? "warning" : mood === "active" ? "success" : "neutral"}
+          label={mood === "attention" ? "需要关注" : mood === "active" ? "运行平稳" : "等待开始"}
+        />
+      </div>
       <WorkspaceOnboarding activities={activities} />
       {activities.length === 0 ? (
         <EmptyState
@@ -166,6 +197,7 @@ function WorkspaceContent() {
                     activity={activity}
                     attentionCount={analytics?.attention.length}
                     primaryAction={analytics === null ? null : pickWorkspaceNextAction(facts)}
+                    index={index}
                   />
                 );
               })}
