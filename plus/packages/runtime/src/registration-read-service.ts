@@ -155,6 +155,7 @@ export interface ActivityReviewPage {
   readonly activities: readonly StoredActivitySummary[];
   readonly total: number;
   readonly nextOffset: number | null;
+  readonly statusCounts: Readonly<Record<string, number>>;
 }
 
 /** Bounded version used by the HTTP list; the full list stays for internal reads. */
@@ -204,6 +205,7 @@ export async function listActivitiesForReviewPage(
     activities: page.activities,
     total: page.total,
     nextOffset: next < page.total ? next : null,
+    statusCounts: page.statusCounts,
   };
 }
 

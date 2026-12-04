@@ -22,8 +22,10 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useParams: () => ({ activityId: "activity-1" }),
 }));
+vi.mock("../api/ops.js", () => ({
+  fetchOpsActivities: vi.fn(),
+}));
 vi.mock("../api/workspace.js", () => ({
-  fetchWorkspaceActivities: vi.fn(),
   fetchWorkspaceAnalytics: vi.fn(),
   fetchWorkspaceLiveState: vi.fn(),
   fetchWorkspaceStudioState: vi.fn(),
@@ -77,7 +79,7 @@ describe("WorkspaceActivityPage", () => {
     hasAnalyticsAccessMock.mockReturnValue(true);
     useQueryMock.mockImplementation(({ queryKey }: { readonly queryKey: readonly unknown[] }) => {
       const key = queryKey.join(":");
-      if (key === "workspace-activities") return queryState({ data: [activity] });
+      if (key === "workspace-activity-switcher") return queryState({ data: [activity] });
       if (key === "workspace-analytics:activity-1") return queryState({ data: analytics });
       if (key === "workspace-studio:activity-1") return queryState({ data: null });
       if (key === "workspace-live:activity-1") return queryState({ data: null });
@@ -108,7 +110,7 @@ describe("WorkspaceActivityPage", () => {
   it("keeps identity and quick links visible when analytics fails", () => {
     useQueryMock.mockImplementation(({ queryKey }: { readonly queryKey: readonly unknown[] }) => {
       const key = queryKey.join(":");
-      if (key === "workspace-activities") return queryState({ data: [activity] });
+      if (key === "workspace-activity-switcher") return queryState({ data: [activity] });
       if (key === "workspace-analytics:activity-1") return queryState({ error: new Error("offline") });
       if (key === "workspace-studio:activity-1") return queryState({ data: null });
       if (key === "workspace-live:activity-1") return queryState({ data: null });

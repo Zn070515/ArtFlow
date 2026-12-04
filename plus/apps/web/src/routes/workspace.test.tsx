@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const useQueryMock = vi.hoisted(() => vi.fn());
 const useSessionMock = vi.hoisted(() => vi.fn());
@@ -11,7 +11,10 @@ const hasStudioAccessMock = vi.hoisted(() => vi.fn());
 const hasLiveAccessMock = vi.hoisted(() => vi.fn());
 const hasAnalyticsAccessMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@tanstack/react-query", () => ({ useQuery: useQueryMock }));
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: useQueryMock,
+  keepPreviousData: (value: unknown) => value,
+}));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, params, ...props }: { readonly children: ReactNode; readonly to: string; readonly params?: Record<string, string>; readonly [key: string]: unknown }) => {
     const href = Object.entries(params ?? {}).reduce(
@@ -67,11 +70,22 @@ describe("WorkspacePage", () => {
     hasStudioAccessMock.mockReturnValue(true);
     hasLiveAccessMock.mockReturnValue(true);
     hasAnalyticsAccessMock.mockReturnValue(true);
-    fetchWorkspaceActivitiesMock.mockResolvedValue(activities);
-    useQueryMock.mockImplementation((options: { readonly queryKey: readonly unknown[] }) => {
-      const data = options.queryKey[0] === "workspace-activities" ? activities : [];
-      return { data, error: null, isPending: false, refetch: vi.fn() };
+    fetchWorkspaceActivitiesMock.mockResolvedValue({
+      activities,
+      total: activities.length,
+      nextOffset: null,
+      statusCounts: { active: 1, draft: 1 },
     });
+    useQueryMock.mockImplementation((options: { readonly queryKey: readonly unknown[] }) => {
+      const data = options.queryKey[0] === "workspace-activities"
+        ? { activities, total: activities.length, nextOffset: null, statusCounts: { active: 1, draft: 1 } }
+        : [];
+      return { data, error: null, isPending: false, isFetching: false, refetch: vi.fn() };
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("shows the ambient summary strip", () => {
@@ -81,16 +95,35 @@ describe("WorkspacePage", () => {
     expect(screen.getByText("运行平稳")).toBeInTheDocument();
   });
 
-  it("renders cards and filters by activity title", () => {
+  it("renders the server-provided activity page", () => {
     render(<WorkspacePage />);
 
     expect(screen.getByRole("heading", { name: "活动工作台" })).toBeInTheDocument();
     expect(screen.getByText("春季现场")).toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole("searchbox", { name: "搜索活动" }), { target: { value: "夏季" } });
-
     expect(screen.getByText("夏季决赛")).toBeInTheDocument();
-    expect(screen.queryByText("春季现场")).not.toBeInTheDocument();
+    expect(screen.getByText(/共 2 个活动/)).toBeInTheDocument();
+  });
+
+  it("debounces the search before requesting a filtered page", async () => {
+    vi.useFakeTimers();
+    render(<WorkspacePage />);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "搜索活动" }), {
+      target: { value: "夏季" },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350);
+    });
+
+    const activityCalls = useQueryMock.mock.calls
+      .map((call) => call[0] as { queryKey: readonly unknown[] })
+      .filter((options) => options.queryKey[0] === "workspace-activities");
+    expect(activityCalls.at(-1)?.queryKey).toEqual([
+      "workspace-activities",
+      1,
+      "夏季",
+      "",
+    ]);
   });
 
   it("does not request analytics without analytics permission", () => {

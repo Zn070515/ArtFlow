@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
@@ -25,6 +25,7 @@ import { Toolbar } from "../components/ui/Toolbar.js";
 import { WorkspaceActivityCard } from "../components/workspace/WorkspaceActivityCard.js";
 import { WorkspaceOnboarding } from "../components/workspace/WorkspaceOnboarding.js";
 import { pickWorkspaceNextAction } from "../components/workspace/workspaceState.js";
+import { useDebouncedValue } from "../hooks/useDebouncedValue.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 const PAGE_SIZE = 12;
@@ -49,29 +50,33 @@ function WorkspaceContent() {
   const { session } = useSession();
   const allowed = hasWorkspaceAccess(session);
   const canReadAnalytics = hasAnalyticsAccess(session);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const search = useDebouncedValue(searchInput, 300);
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [search, statusFilter]);
   const query = useQuery({
-    queryKey: ["workspace-activities"],
-    queryFn: fetchWorkspaceActivities,
+    queryKey: ["workspace-activities", page, search, statusFilter],
+    queryFn: () => fetchWorkspaceActivities({
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+      search,
+      status: statusFilter,
+    }),
     enabled: allowed,
     retry: false,
+    placeholderData: keepPreviousData,
   });
 
-  useEffect(() => setPage(1), [searchTerm, statusFilter]);
-
-  const activities = query.data ?? [];
-  const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
-  const statuses = [...new Set(activities.map((activity) => activity.status))].sort();
-  const filteredActivities = activities.filter((activity) => {
-    const matchesSearch = normalizedSearch.length === 0 ||
-      `${activity.title} ${activity.publicCode}`.toLocaleLowerCase().includes(normalizedSearch);
-    return matchesSearch && (statusFilter.length === 0 || activity.status === statusFilter);
-  });
-  const totalPages = Math.max(1, Math.ceil(filteredActivities.length / PAGE_SIZE));
+  const activities = query.data?.activities ?? [];
+  const total = query.data?.total ?? 0;
+  const statusCounts = query.data?.statusCounts ?? {};
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const paginatedActivities = filteredActivities.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const paginatedActivities = activities;
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
   const analyticsIds = paginatedActivities.map((activity) => activity.id);
   const analyticsQuery = useQuery({
     queryKey: ["workspace-analytics", analyticsIds],
@@ -91,8 +96,8 @@ function WorkspaceContent() {
     (sum, view) => sum + view.attention.length,
     0,
   );
-  const activeCount = activities.filter((activity) => activity.status === "active").length;
-  const closedCount = activities.filter((activity) => activity.status === "closed").length;
+  const activeCount = statusCounts.active ?? 0;
+  const closedCount = statusCounts.closed ?? 0;
   const mood = attentionTotal > 0 ? "attention" : activeCount > 0 ? "active" : "idle";
 
   useEffect(() => {
@@ -128,7 +133,9 @@ function WorkspaceContent() {
       <header className="workspace-header">
         <div>
           <h1 className="ui-page-title">活动工作台</h1>
-          <p className="ui-page-meta">从这里继续配置、运营和发布你的活动。</p>
+          <p className="ui-page-meta">
+            共 {total} 个活动{query.isFetching ? " · 更新中…" : ""}
+          </p>
         </div>
         {hasStudioAccess(session) ? (
           <Link className="ui-button ui-button--primary ui-button--md" to="/studio/new">
@@ -139,7 +146,7 @@ function WorkspaceContent() {
       <div className="workspace-ambient-strip">
         <StatStrip
           items={[
-            { key: "all", label: "活动", value: String(activities.length) },
+            { key: "all", label: "活动", value: String(total) },
             { key: "active", label: "进行中", value: String(activeCount) },
             { key: "attention", label: "待关注", value: String(attentionTotal) },
             { key: "closed", label: "已结束", value: String(closedCount) },
@@ -151,7 +158,7 @@ function WorkspaceContent() {
         />
       </div>
       <WorkspaceOnboarding activities={activities} />
-      {activities.length === 0 ? (
+      {total === 0 && searchInput.trim() === "" && statusFilter === "" ? (
         <EmptyState
           title="还没有活动，先新建一个。"
           description={hasStudioAccess(session) ? "创建后，活动会出现在这里。" : "当前账号还没有创建活动的权限。"}
@@ -167,8 +174,8 @@ function WorkspaceContent() {
             <Input
               type="search"
               label="搜索活动"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
               placeholder="搜索名称或公开码"
             />
             <Select
@@ -177,10 +184,12 @@ function WorkspaceContent() {
               onChange={(event) => setStatusFilter(event.target.value)}
             >
               <option value="">全部状态</option>
-              {statuses.map((status) => <option key={status} value={status}>{statusLabels[status] ?? status}</option>)}
+              {Object.entries(statusLabels).map(([status, label]) => (
+                <option key={status} value={status}>{label}</option>
+              ))}
             </Select>
           </Toolbar>
-          {filteredActivities.length === 0 ? (
+          {activities.length === 0 ? (
             <EmptyState title="没有匹配的活动" description="调整搜索词或状态筛选。" />
           ) : (
             <div className="workspace-activity-grid">

@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 
+import { fetchOpsActivities } from "../api/ops.js";
 import {
-  fetchWorkspaceActivities,
   fetchWorkspaceAnalytics,
   fetchWorkspaceLiveState,
   fetchWorkspaceStudioState,
@@ -40,8 +40,8 @@ function WorkspaceActivityContent() {
   const allowed = hasWorkspaceAccess(session);
   const canReadAnalytics = hasAnalyticsAccess(session);
   const activities = useQuery({
-    queryKey: ["workspace-activities"],
-    queryFn: fetchWorkspaceActivities,
+    queryKey: ["workspace-activity-switcher"],
+    queryFn: fetchOpsActivities,
     enabled: allowed,
     retry: false,
   });
