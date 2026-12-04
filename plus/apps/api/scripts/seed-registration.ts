@@ -141,5 +141,64 @@ if ((await getActivity(db, activityId)) === null) {
   });
 }
 
+const mobileActivityId = "act-e2e-mobile-registration";
+if ((await getActivity(db, mobileActivityId)) === null) {
+  const questionnaire = {
+    schemaVersion: 1,
+    version: "e2e-mobile-v1",
+    schemaHash: "e2e-mobile-reg-hash",
+    questions: [
+      { key: "name", label: "姓名", type: "text", required: true },
+      { key: "song", label: "演唱曲目", type: "text", required: true },
+      {
+        key: "audio",
+        label: "音频材料",
+        type: "file",
+        required: true,
+        file: { slot: "audio", purpose: "audio", accepts: [".mp3"], maxBytes: 1048576 },
+      },
+    ],
+    fileSlots: [
+      { key: "audio", slot: "audio", purpose: "audio", accepts: [".mp3"], maxBytes: 1048576 },
+    ],
+  };
+  const materials = { schemaVersion: 1, maxBytes: 1048576, allowedPurposes: ["audio"] };
+  await db.transaction().execute(async (trx) => {
+    await trx.insertInto("activity").values({
+      id: mobileActivityId,
+      public_code: "E2E-MOBILE-REG",
+      title: "移动端报名演示",
+      status: "active",
+      revision: 1,
+      enabled_capabilities: JSON.stringify(["registration", "questionnaire", "materials"]),
+      active_definition_version: 1,
+    }).execute();
+    await insertRelease(trx, {
+      activityId: mobileActivityId,
+      version: 1,
+      contentHash: "e2e-mobile-registration-release",
+      capabilities: {
+        questionnaire: {
+          ok: true,
+          capabilityKey: "questionnaire",
+          contentHash: "e2e-mobile-questionnaire",
+          artifact: questionnaire,
+        },
+        materials: {
+          ok: true,
+          capabilityKey: "materials",
+          contentHash: "e2e-mobile-materials",
+          artifact: materials,
+        },
+      },
+      executionPolicy: { declaredScopes: [], conflicts: {}, runtimeContractVersion: 2, commandScopes: {} },
+      capabilityVersions: { questionnaire: "1", materials: "1" },
+      bindings: [],
+      releasedAt: "2026-10-26T10:00:00Z",
+      sourceDraftRevision: 1,
+    });
+  });
+}
+
 await closeDb(db);
 console.log("Seeded registration E2E activity and Ops account");
