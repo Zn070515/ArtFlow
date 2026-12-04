@@ -42,6 +42,13 @@ describe("ArtFlow visual theme styles", () => {
     expect(global).toContain("backdrop-filter: blur");
   });
 
+  it("keeps standalone auth switches spaced and the login stack compact", async () => {
+    const global = await readAllStyles(stylesDirectory);
+
+    expect(global).toMatch(/\.auth-switch\s*\{[^}]*margin-top:\s*18px/s);
+    expect(global).toMatch(/\.auth-switch-group \.auth-switch\s*\{[^}]*margin-top:\s*0/s);
+  });
+
   it("keeps Console styling on semantic tokens", async () => {
     const global = await readAllStyles(stylesDirectory);
 
