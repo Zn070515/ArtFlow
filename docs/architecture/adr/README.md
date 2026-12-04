@@ -62,6 +62,7 @@ ArtFlow-Plus 的架构决策。状态：`proposed`（规划中）、`accepted`�
 | [0055](0055-cross-module-seams.md) | Outbox 分区锁保证提交顺序；命令重放前重验权限；实时异常隔离；跨模块 seam 契约清单 | accepted |
 | [0056](0056-material-upload-ceiling-800mib.md) | 材料上传上限由 600 MiB 提升到 800 MiB，传输与领域口径保持一致 | accepted |
 | [0057](0057-ambient-os-visual-direction.md) | Ambient OS（Aurora/Soft Glass/Futuristic Console）成为 `data-ambient` 页面的正式视觉方向 | accepted |
+| [0058](0058-organization-tenancy.md) | Organization 是活动与数据的租户边界；组织成员 + 活动 capability 双层权限 | proposed |
 
 新增 ADR 的规则：
 
