@@ -99,12 +99,12 @@ test("mobile console surfaces keep 44px touch targets and avoid horizontal scrol
 
 test("mobile participant registration form stays usable end to end", async ({ page }) => {
   await login(page);
-  await page.goto("/join/E2E-REG");
+  await page.goto("/join/E2E-MOBILE-REG");
   await expect(page.locator(".registration-workspace")).toBeVisible({ timeout: 15_000 });
 
   const result = await measure(page, touchTargetFloor);
-  expect(result.horizontalOverflow, "/join/E2E-REG scrolls horizontally").toBe(false);
-  expect(result.undersized, "/join/E2E-REG has controls shorter than 44px").toEqual([]);
+  expect(result.horizontalOverflow, "/join/E2E-MOBILE-REG scrolls horizontally").toBe(false);
+  expect(result.undersized, "/join/E2E-MOBILE-REG has controls shorter than 44px").toEqual([]);
   await expect(page.locator('input[type="file"]').first()).toHaveAttribute("accept", /mp3/);
 });
 
