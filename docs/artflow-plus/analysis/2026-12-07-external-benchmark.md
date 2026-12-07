@@ -1,6 +1,6 @@
 # 2026-12-07 外部项目对标调研
 
-- **Status**: proposed（建议项，尚未实施）
+- **Status**: implemented（P0-1–P0-5）/ proposed（P1–P2）
 - **Date**: 2026-12-07
 - **Scope**: 报名/评审/控制台/上传导出/可靠性/自托管运维六个方向；不修改业务语义
 - **Method**: 阅读官方文档、协议规范、仓库与帮助页；对照当前代码逐项核对。未做许可证兼容性审查，也未做性能基准测试。
@@ -9,7 +9,8 @@
 
 1. ArtFlow 在写入路径、幂等、outbox、投影重建、上传流式落盘这些“骨架”上，比多数活动类开源项目更严格；不应为了对标而替换它们。
 2. 真正可立即吸收的是**交互边界**（筛选状态、可见性语义、错误恢复）和**运维可见性**（队列积压、死信、升级自检），而不是新增业务能力。
-3. 唯一与外部安全基线存在明确差距的是**上传内容校验**：当前只信任客户端声明的 `Content-Type`，没有做 magic bytes 校验。
+3. 上传已经有 magic bytes 校验，但分类只看 `purpose`：混合槽位会误拒合法文件，
+   未知 `purpose` 会 fail-open。这是最值得先修的正确性问题，不需要引入新依赖。
 4. 断点续传是 800 MiB 场景下最有价值的体验改进，但成本最高，应先做 spike，不应与五项小改混在一个切片。
 
 ## 1. 调研对象
@@ -143,7 +144,11 @@
 - 已有：浏览器 XHR 进度、失败重试提示、服务端流式落盘
   （`plus/apps/api/src/http/upload.ts:20`）、800 MiB 上限、下载 Range
   （`plus/apps/api/src/routes/registration.ts:284`）。
-- 缺口一：`receiveUpload` 只统计字节数，不读取内容；`contentType` 完全来自客户端。
+- 现有校验：`attachMaterialContent` 会读取 64 字节文件头，按 `purpose` 推导
+  audio/video/image/document 并校验签名（`plus/packages/runtime/src/material-service.ts:139`）。
+  缺口：分类只看 `purpose`，不看槽位的 `accepts`；混合槽位（例如
+  `accepts: [".mp4", ".jpg", ".png"]` 但 `purpose: "video"`）会拒绝合法图片；
+  未知 purpose 在 `matchesPurpose` 末尾直接返回 `true`，属于 fail-open。
 - 缺口二：断线后只能重新选择文件从头传；800 MiB 家庭网络下这是真实痛点。
 - 缺口三：没有媒体元数据校验；错误类型要到人工审核才发现。
 
@@ -185,7 +190,8 @@
   不能直接照搬（我们可能需要更长的重试窗口），但应有明确上限。
 - 缺口二：outbox 是投影重建的事件源，已发布行不能随意删除；需要的是归档/分区
   策略，而不是简单清理。
-- 缺口三：worker 没有指标；outbox 积压、最老事件年龄、死信数量不可见。
+- 缺口三：`/api/operations/outbox` 已暴露待发布数量，但没有全局死信数、
+  最老事件年龄、阻塞投影计数，也没有对应的 Prometheus gauge。
 
 ### 2.6 自托管运维
 
@@ -227,11 +233,11 @@
 
 | 编号 | 现状 | 差距 | 证据 | 优先级 |
 | --- | --- | --- | --- | --- |
-| G1 | 上传只统计字节，`contentType` 来自客户端 | 无 magic bytes 校验 | `plus/apps/api/src/http/upload.ts` | P0 |
+| G1 | 已有按 purpose 的 magic bytes 校验 | 分类忽略 `accepts`；混合槽位误拒；未知 purpose fail-open | `plus/packages/runtime/src/material-service.ts:139` | P0 |
 | G2 | CSV 首块直接输出表头 | 无 UTF-8 BOM，Excel 中文可能乱码 | `plus/packages/runtime/src/export-service.ts:477` | P0 |
 | G3 | Workspace 筛选用 `useState` | 刷新/后退/分享丢状态 | `plus/apps/web/src/routes/workspace.tsx:54` | P0 |
 | G4 | 审核意见会展示给参与者 | 标签未说明可见性，易被当内部备注 | `RegistrationForm.tsx:252`、`ReviewPanel.tsx:43` | P0 |
-| G5 | outbox 有重试/死信/重建 | 无积压与最老事件指标；无 doctor | `plus/apps/api/src/routes/system.ts` | P0 |
+| G5 | outbox 有重试/死信/重建，待发布数量可见 | 缺全局死信/最老年龄/阻塞投影指标；无 doctor | `plus/apps/api/src/routes/system.ts` | P0 |
 | G6 | 无命令面板 | 导航与操作入口分散 | — | P1 |
 | G7 | 上传失败后需重选文件 | 无断点续传 | `RegistrationForm.tsx:197-230` | P1 |
 | G8 | 多错误只聚焦第一条 | 无错误摘要列表 | `RegistrationForm.tsx:166` | P1 |
@@ -242,19 +248,25 @@
 
 ## 4. 建议实施
 
-### 4.1 P0：五项小改（一个切片可完成）
+### 4.1 P0：五项小改（已实施）
 
-#### P0-1 上传 magic bytes 校验
+#### P0-1 上传内容分类改由槽位 `accepts` 推导
 
-- 做法：`receiveUpload` 落盘后，用 `file-type` 读取文件头；根据问卷槽位的
-  `purpose`（audio/video/image/document）维护允许的类型集合；不匹配返回 422，
-  消息包含“期望类型 / 实际检测类型”；存储使用检测出的 MIME，而不是客户端声明。
-- 注意：docx/xlsx 是 ZIP 容器，`file-type` 会返回 `docx`/`xlsx`，不要只看
-  `application/zip`；mp3/m4a/wav 要覆盖；无扩展名但内容合法的文件应允许。
-- 验收：伪造 `.mp3`（内容为 ZIP）被拒绝；真实 WAV/MP4 通过；拒绝后临时文件
-  被删除；元数据接口与内容接口的行为一致。
-- 测试：`plus/apps/api/test/upload.test.ts` 增加签名用例；`exports.test.ts` 不受影响。
-- 风险：误判。先对生产允许的每种格式准备样本，再开启阻断。
+- 现状：签名校验已经存在，但类别只由 `purpose` 决定；混合槽位会误拒，
+  未知 purpose 会 fail-open。
+- 做法：定义 `audio/video/image/document` 四个类别，并为常见扩展名建立映射；
+  一个槽位允许的类别集合由其 `accepts` 推导（`purpose` 只作为兜底）。
+  文件头必须匹配集合中的至少一个类别；集合为空或无法推导时拒绝，不再默认放行。
+- 注意：docx/xlsx/pptx 是 ZIP 容器，统一归入 document；doc/xls/ppt 是 OLE
+  （`D0 CF 11 E0`），也要覆盖；`.mp4/.mov/.m4a` 都含 `ftyp`，允许跨 audio/video
+  槽位由 `accepts` 决定；SVG 不属于 image 允许签名，继续拒绝。
+- 验收：`purpose: "video"` + `accepts: [".mp4", ".jpg", ".png"]` 的槽位可以上传
+  JPEG；未知 purpose + 标准扩展名仍按扩展名分类；未知扩展名 + 未知 purpose
+  被拒绝；伪造 `.mp3`（内容为 ZIP）仍被拒绝；拒绝后临时文件被删除。
+- 测试：在 `plus/packages/runtime/test/` 增加纯函数用例，覆盖每个类别、混合槽位、
+  未知 purpose 与 fail-closed；保留 `plus/apps/api/test/upload.test.ts` 的流式边界用例。
+- 风险：行为收紧可能影响自定义问卷。上线前用现有 pack 与活动定义做一次扫描，
+  确认所有 `purpose` 都能由 `accepts` 或已知类别映射覆盖。
 
 #### P0-2 CSV 加 UTF-8 BOM
 
@@ -284,11 +296,11 @@
 
 #### P0-5 队列指标 + doctor
 
-- 做法：增加 operations 读接口（或扩展风险板）返回
-  `pendingOutbox`、`oldestOutboxAgeSeconds`、`deadLetterCount`、
-  `blockedProjections`；`/metrics` 增加同名 gauge。新增
-  `scripts/doctor.sh` 检查数据库连通、磁盘余量、临时上传目录、备份年龄、
-  镜像 digest、队列积压。
+- 做法：扩展现有 `/api/operations/outbox`，返回
+  `pendingCount`、`oldestPendingAgeSeconds`、`deadLetterCount`、
+  `blockedProjectionCount`；`/metrics` 增加同名 gauge。新增
+  `scripts/doctor_plus.sh` 检查数据库连通、磁盘余量、临时上传目录、备份年龄、
+  队列积压与阻塞投影。
 - 验收：模拟积压/死信时数字变化；doctor 在正常与故障环境分别给出明确结论。
 - 测试：API 测试用固定数据断言计数；shell 用 `bash -n` 与一次本地运行。
 - 风险：查询频率；按需读取或缓存 10-30 秒，避免每个 `/metrics` 抓取都扫 outbox。
@@ -329,7 +341,7 @@
 - 下载：Range、`nosniff`、CSP、`frame-ancestors`；导出有完成审计。
 - 实时：整快照 + seq + 背压检查，避免 delta 丢失。
 - 备份：真实恢复演练与校验脚本；镜像 digest 固定；Dependabot 覆盖 docker。
-- 上传：流式落盘，内存不随 800 MiB 增长。
+- 上传：流式落盘，内存不随 800 MiB 增长；已有按 `purpose` 的文件头签名校验。
 
 ## 7. 验证
 
