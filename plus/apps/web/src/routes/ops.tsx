@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 
 import { fetchOperationsRisks, fetchOpsActivities } from "../api/ops.js";
 import { RequireSession } from "../auth/RequireSession.js";
@@ -39,9 +39,28 @@ import { Input } from "../components/ui/Input.js";
 import { Select } from "../components/ui/Select.js";
 import { Table } from "../components/ui/Table.js";
 import { Toolbar } from "../components/ui/Toolbar.js";
+import { useDebouncedValue } from "../hooks/useDebouncedValue.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 const PAGE_SIZE = 25;
+
+function opsSearch(q: string, status: string, risk: boolean, page: number) {
+  return {
+    ...(q === "" ? {} : { q }),
+    ...(status === "" ? {} : { status }),
+    ...(risk ? { risk: true } : {}),
+    ...(page === 1 ? {} : { page }),
+  };
+}
+
+function opsUrlKey(value: {
+  readonly q?: string;
+  readonly status?: string;
+  readonly risk?: boolean;
+  readonly page?: number;
+}): string {
+  return `${value.q ?? ""}|${value.status ?? ""}|${value.risk === true ? "1" : "0"}|${value.page ?? 1}`;
+}
 
 const RISK_STATUS_LABELS: Readonly<Record<RiskRowStatus, string>> = {
   blocked: "有阻塞",
@@ -96,11 +115,15 @@ export function OpsPage() {
 
 function OpsContent() {
   const { session } = useSession();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [onlyRisk, setOnlyRisk] = useState(false);
-  const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [searchTerm, statusFilter, onlyRisk]);
+  const urlSearch = useSearch({ from: "/ops" });
+  const navigate = useNavigate({ from: "/ops" });
+  const [searchTerm, setSearchTerm] = useState(urlSearch.q ?? "");
+  const search = useDebouncedValue(searchTerm, 300);
+  const [statusFilter, setStatusFilter] = useState(urlSearch.status ?? "");
+  const [onlyRisk, setOnlyRisk] = useState(urlSearch.risk === true);
+  const [page, setPage] = useState(urlSearch.page ?? 1);
+  const lastUrl = useRef(opsUrlKey(urlSearch));
+  const lastFilter = useRef(`${search}|${statusFilter}|${onlyRisk}`);
   const allowed = hasOpsAccess(session);
   const canUseRisk = hasAnalyticsAccess(session);
   const query = useQuery({
@@ -116,24 +139,36 @@ function OpsContent() {
     retry: false,
   });
 
-  if (!allowed) {
-    return (
-      <EmptyState
-        title="没有运营权限"
-        description="当前账号不能访问 Ops。"
-      />
-    );
-  }
-  if (query.isPending) return <p className="auth-loading">正在加载活动…</p>;
-  if (query.error !== null) {
-    return (
-      <ErrorState
-        description="活动列表暂时无法加载。"
-        onRetry={() => { void query.refetch(); }}
-      />
-    );
-  }
+  // URL -> local state on back/forward or a shared link. The refs make the
+  // local -> URL effect below idempotent instead of fighting this one.
+  useEffect(() => {
+    const key = opsUrlKey(urlSearch);
+    if (key === lastUrl.current) return;
+    lastUrl.current = key;
+    lastFilter.current = `${urlSearch.q ?? ""}|${urlSearch.status ?? ""}|${urlSearch.risk === true}`;
+    setSearchTerm(urlSearch.q ?? "");
+    setStatusFilter(urlSearch.status ?? "");
+    setOnlyRisk(urlSearch.risk === true);
+    setPage(urlSearch.page ?? 1);
+  }, [urlSearch.q, urlSearch.status, urlSearch.risk, urlSearch.page]);
 
+  useEffect(() => {
+    const filterKey = `${search}|${statusFilter}|${onlyRisk}`;
+    if (lastFilter.current !== filterKey) {
+      lastFilter.current = filterKey;
+      if (page !== 1) {
+        setPage(1);
+        return;
+      }
+    }
+    const next = opsSearch(search, statusFilter, onlyRisk, page);
+    const key = opsUrlKey(next);
+    if (key === lastUrl.current) return;
+    lastUrl.current = key;
+    void navigate({ search: next, replace: true });
+  }, [search, statusFilter, onlyRisk, page, navigate]);
+
+  const activities = query.data ?? [];
   const riskRows = riskQuery.data?.activities.map((row) =>
     deriveRiskRow(row.activity, row.attention),
   ) ?? [];
@@ -152,9 +187,9 @@ function OpsContent() {
   // succeeded. On 403/500/pending the risk cell must say unknown; otherwise
   // every activity looks risk-free and the only-risk filter empties the list.
   const riskReady = canUseRisk && riskQuery.data !== undefined && riskQuery.error === null;
-  const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
-  const statuses = [...new Set(query.data.map((activity) => activity.status))].sort();
-  const filteredActivities = query.data
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const statuses = [...new Set(activities.map((activity) => activity.status))].sort();
+  const filteredActivities = activities
     .filter((activity) => {
       const matchesSearch = normalizedSearch.length === 0 ||
         `${activity.title} ${activity.publicCode}`.toLocaleLowerCase().includes(normalizedSearch);
@@ -173,6 +208,29 @@ function OpsContent() {
   const totalPages = Math.max(1, Math.ceil(filteredActivities.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const paginatedActivities = filteredActivities.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  useEffect(() => {
+    if (query.data === undefined) return;
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages, query.data]);
+
+  if (!allowed) {
+    return (
+      <EmptyState
+        title="没有运营权限"
+        description="当前账号不能访问 Ops。"
+      />
+    );
+  }
+  if (query.isPending) return <p className="auth-loading">正在加载活动…</p>;
+  if (query.error !== null) {
+    return (
+      <ErrorState
+        description="活动列表暂时无法加载。"
+        onRetry={() => { void query.refetch(); }}
+      />
+    );
+  }
 
   function actionLink(row: RiskRow, item: RiskItem) {
     const activityId = row.activity.id;

@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const useQueryMock = vi.hoisted(() => vi.fn());
 const useSessionMock = vi.hoisted(() => vi.fn());
+const useSearchMock = vi.hoisted(() => vi.fn());
+const navigateMock = vi.hoisted(() => vi.fn());
 const access = vi.hoisted(() => ({ analytics: true }));
 
 vi.mock("@tanstack/react-query", () => ({ useQuery: useQueryMock }));
@@ -24,6 +26,8 @@ vi.mock("@tanstack/react-router", () => ({
     const path = to.replace(/\$([A-Za-z]+)/g, (_, key: string) => params?.[key] ?? `$${key}`);
     return <a href={`${path}${hash === undefined ? "" : `#${hash}`}`} {...rest}>{children}</a>;
   },
+  useSearch: useSearchMock,
+  useNavigate: () => navigateMock,
 }));
 vi.mock("../api/ops.js", () => ({
   fetchOperationsRisks: vi.fn(),
@@ -108,12 +112,18 @@ function mockQueries(riskOverride?: { data?: unknown; error?: unknown; isPending
 describe("OpsPage risk board", () => {
   beforeEach(() => {
     access.analytics = true;
+    navigateMock.mockReset();
+    useSearchMock.mockReturnValue({ q: "", status: "", risk: false, page: 1 });
     useSessionMock.mockReturnValue({
       session: {
         actor: { permissions: ["studio.manage", "registration.review"], roles: ["staff"] },
       },
     });
     mockQueries();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("summarizes risk and renders the activity rows with reasons and jumps", () => {
@@ -177,5 +187,30 @@ describe("OpsPage risk board", () => {
     const archivedRow = screen.getByRole("row", { name: /旧活动/ });
     expect(archivedRow).toHaveTextContent("已归档");
     expect(archivedRow).toHaveTextContent("—");
+  });
+
+  it("drives filters and pagination from the URL", () => {
+    useSearchMock.mockReturnValue({ q: "春季", status: "active", risk: true, page: 1 });
+    render(<OpsPage />);
+
+    expect(screen.getByLabelText("搜索活动")).toHaveValue("春季");
+    expect(screen.getByLabelText("只看有风险")).toBeChecked();
+    expect(screen.getByRole("link", { name: "春季赛" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "秋季赛" })).not.toBeInTheDocument();
+  });
+
+  it("writes the debounced search and risk filter to the URL", async () => {
+    vi.useFakeTimers();
+    render(<OpsPage />);
+
+    fireEvent.change(screen.getByLabelText("搜索活动"), { target: { value: "夏季" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350);
+    });
+    expect(navigateMock).toHaveBeenCalledWith({ search: { q: "夏季" }, replace: true });
+
+    navigateMock.mockClear();
+    fireEvent.click(screen.getByLabelText("只看有风险"));
+    expect(navigateMock).toHaveBeenCalledWith({ search: { q: "夏季", risk: true }, replace: true });
   });
 });

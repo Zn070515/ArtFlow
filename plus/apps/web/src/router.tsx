@@ -4,6 +4,13 @@ import type { ErrorRouteComponent, RouteComponent } from "@tanstack/react-router
 import { RootLayout } from "./routes/__root.js";
 import { RouteError, RoutePending } from "./components/shell/RouteError.js";
 
+const activityStatuses = new Set(["draft", "active", "closed", "archived"]);
+
+function pageSearch(value: unknown): number | undefined {
+  const raw = typeof value === "string" ? Number(value) : value;
+  return typeof raw === "number" && Number.isInteger(raw) && raw > 1 ? raw : undefined;
+}
+
 const rootRoute = createRootRoute({ component: RootLayout });
 
 const indexRoute = createRoute({
@@ -132,6 +139,16 @@ const joinActivityRoute = createRoute({
 const opsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/ops",
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...(typeof search.q === "string" && search.q !== "" ? { q: search.q } : {}),
+    ...(typeof search.status === "string" && activityStatuses.has(search.status)
+      ? { status: search.status }
+      : {}),
+    ...(search.risk === true || search.risk === "true" || search.risk === "1"
+      ? { risk: true }
+      : {}),
+    ...(pageSearch(search.page) === undefined ? {} : { page: pageSearch(search.page) }),
+  }),
   component: lazyRouteComponent(() => import("./routes/ops.js"), "OpsPage"),
 });
 
@@ -219,8 +236,6 @@ const supplementRoute = createRoute({
   component: lazyRouteComponent(() => import("./routes/supplement.js"), "SupplementPage"),
 });
 
-const workspaceStatuses = new Set(["draft", "active", "closed", "archived"]);
-
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/workspace",
@@ -233,7 +248,7 @@ const workspaceRoute = createRoute({
     // Omit defaults so plain /workspace links stay clean and remain optional.
     return {
       ...(typeof search.q === "string" && search.q !== "" ? { q: search.q } : {}),
-      ...(typeof search.status === "string" && workspaceStatuses.has(search.status)
+      ...(typeof search.status === "string" && activityStatuses.has(search.status)
         ? { status: search.status }
         : {}),
       ...(page > 1 ? { page } : {}),
