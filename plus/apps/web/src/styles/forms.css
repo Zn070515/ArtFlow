@@ -277,6 +277,50 @@
   font-size: 0.86rem;
 }
 
+.form-error-summary {
+  margin: 0 0 1.1rem;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 55%, transparent);
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface-raised));
+}
+
+.form-error-summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.form-error-summary__title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.form-error-summary ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.form-error-summary a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.form-error-banner {
+  margin: 0 0 1rem;
+}
+
+@media (max-width: 640px) {
+  .form-error-summary a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 767px) {
   .form-actions {
     flex-direction: column;

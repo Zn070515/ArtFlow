@@ -106,6 +106,12 @@ test("mobile participant registration form stays usable end to end", async ({ pa
   expect(result.horizontalOverflow, "/join/E2E-MOBILE-REG scrolls horizontally").toBe(false);
   expect(result.undersized, "/join/E2E-MOBILE-REG has controls shorter than 44px").toEqual([]);
   await expect(page.locator('input[type="file"]').first()).toHaveAttribute("accept", /mp3/);
+
+  await page.getByRole("button", { name: "提交报名" }).click();
+  await expect(page.getByRole("alert", { name: "表单错误摘要" })).toBeVisible();
+  const withErrors = await measure(page, touchTargetFloor);
+  expect(withErrors.horizontalOverflow, "error summary scrolls horizontally").toBe(false);
+  expect(withErrors.undersized, "error summary has controls shorter than 44px").toEqual([]);
 });
 
 test("mobile login and join forms meet the touch target floor", async ({ page }) => {

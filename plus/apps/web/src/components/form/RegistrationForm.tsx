@@ -52,24 +52,31 @@ interface MissingQuestion {
   readonly type: "text" | "file";
 }
 
-function firstMissingQuestion(
+function missingQuestions(
   detail: RegistrationDetail,
   answers: Readonly<Record<string, string>>,
-): MissingQuestion | null {
+): MissingQuestion[] {
+  const missing: MissingQuestion[] = [];
   for (const question of detail.questionnaire.questions) {
     if (!question.required || question.type === "notice") continue;
     if (question.type === "file") {
       const material = detail.materials.find((item) => item.questionKey === question.key);
       if (material === undefined || !material.contentReady) {
-        return { key: question.key, label: question.label, type: "file" };
+        missing.push({ key: question.key, label: question.label, type: "file" });
       }
       continue;
     }
     if ((answers[question.key] ?? "").trim() === "") {
-      return { key: question.key, label: question.label, type: "text" };
+      missing.push({ key: question.key, label: question.label, type: "text" });
     }
   }
-  return null;
+  return missing;
+}
+
+function missingMessage(question: MissingQuestion): string {
+  return question.type === "file"
+    ? `请上传「${question.label}」`
+    : `请填写「${question.label}」`;
 }
 
 export function RegistrationForm({
@@ -96,6 +103,8 @@ export function RegistrationForm({
   } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const lastId = useRef(detail.registration.id);
   const saving = useRef(false);
   const uploadJobs = useRef(new Map<string, ResumableUploadJob>());
@@ -181,17 +190,35 @@ export function RegistrationForm({
     };
   }, [answers, detail, editable]);
 
+  function focusQuestion(key: string): void {
+    const field = document.getElementById(`question-${key}`);
+    field?.scrollIntoView?.({ block: "center" });
+    field?.focus();
+  }
+
+  function clearFieldError(key: string): void {
+    setFieldErrors((current) => {
+      if (current[key] === undefined) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+
   async function submit(): Promise<void> {
-    // Validate locally first so the participant sees a Chinese label and the
-    // focus lands on the missing field, never an internal question key.
-    const missing = firstMissingQuestion(detail, answers);
-    if (missing !== null) {
-      setError(missing.type === "file" ? `请上传「${missing.label}」` : `请填写「${missing.label}」`);
-      const field = document.getElementById(`question-${missing.key}`);
-      field?.scrollIntoView?.({ block: "center" });
-      field?.focus();
+    // Validate all required fields before touching the server. GOV.UK style:
+    // one summary at the top, the same message next to each field, focus on
+    // the summary rather than silently jumping to the first invalid control.
+    const missing = missingQuestions(detail, answers);
+    if (missing.length > 0) {
+      setFieldErrors(
+        Object.fromEntries(missing.map((question) => [question.key, missingMessage(question)])),
+      );
+      setError(null);
+      requestAnimationFrame(() => summaryRef.current?.focus());
       return;
     }
+    setFieldErrors({});
     const current = await save();
     if (current === null) return;
     setBusy(true);
@@ -278,6 +305,7 @@ export function RegistrationForm({
           setMessage("已取消上传");
         } else {
           setMessage("材料已上传");
+          clearFieldError(questionKey);
           onChanged();
         }
       } catch (caught) {
@@ -342,6 +370,37 @@ export function RegistrationForm({
       {detail.registration.reviewNote?.trim() ? (
         <p className="review-note">审核意见：{detail.registration.reviewNote}</p>
       ) : null}
+      {error === null ? null : (
+        <p className="ui-field__error form-error-banner" role="alert">{error}</p>
+      )}
+      {Object.keys(fieldErrors).length === 0 ? null : (
+        <div
+          className="form-error-summary"
+          role="alert"
+          aria-label="表单错误摘要"
+          tabIndex={-1}
+          ref={summaryRef}
+        >
+          <h2 className="form-error-summary__title">请检查以下问题</h2>
+          <ul>
+            {detail.questionnaire.questions
+              .filter((question) => fieldErrors[question.key] !== undefined)
+              .map((question) => (
+                <li key={question.key}>
+                  <a
+                    href={`#question-${question.key}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      focusQuestion(question.key);
+                    }}
+                  >
+                    {fieldErrors[question.key]}
+                  </a>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
       <p className="ui-field__hint">带 * 的为必填项</p>
       <div className="registration-question-grid">
         {detail.questionnaire.questions.map((question) => {
@@ -354,6 +413,7 @@ export function RegistrationForm({
                 disabled={!editable}
                 busy={fileBusy === question.key}
                 progress={fileProgress[question.key]}
+                error={fieldErrors[question.key]}
                 uploadState={
                   uploadState !== null && uploadState.questionKey === question.key
                     ? uploadState
@@ -374,17 +434,16 @@ export function RegistrationForm({
               question={question}
               value={answers[question.key] ?? ""}
               disabled={!editable || busy}
-              onChange={(value) => setAnswers((current) => ({ ...current, [question.key]: value }))}
+              error={fieldErrors[question.key]}
+              onChange={(value) => {
+                setAnswers((current) => ({ ...current, [question.key]: value }));
+                if (value.trim() !== "") clearFieldError(question.key);
+              }}
             />
           );
         })}
       </div>
       {message === null ? null : <p className="form-success" aria-live="polite">{message}</p>}
-      {error === null ? null : (
-        <p className="ui-field__error" role="alert">
-          {error}
-        </p>
-      )}
       {editable ? (
         <div className="form-actions registration-actions">
           <Button variant="secondary" disabled={busy} onClick={() => void save()}>

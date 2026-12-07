@@ -23,6 +23,7 @@ export function FileMetadataField({
   disabled,
   busy,
   progress,
+  error,
   uploadState,
   onPause,
   onResume,
@@ -34,6 +35,7 @@ export function FileMetadataField({
   readonly disabled: boolean;
   readonly busy: boolean;
   readonly progress?: number | null;
+  readonly error?: string;
   readonly uploadState: FileUploadState | null;
   readonly onPause: () => void;
   readonly onResume: () => void;
@@ -52,7 +54,9 @@ export function FileMetadataField({
           : `正在上传… ${formatProgress(percent)}`;
 
   return (
-    <div className="field question question-file question-full-row">
+    <div
+      className={`field question question-file question-full-row${error === undefined ? "" : " ui-field--error"}`}
+    >
       <span className="question-label">
         {question.label}
         {question.required ? <em className="required-mark"> *</em> : null}
@@ -66,12 +70,19 @@ export function FileMetadataField({
         disabled={disabled || busy}
         aria-label={question.label}
         aria-required={question.required}
+        aria-invalid={error === undefined ? undefined : true}
+        aria-describedby={error === undefined ? undefined : `${inputId}-error`}
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (file !== undefined) onFile(file);
           event.target.value = "";
         }}
       />
+      {error === undefined ? null : (
+        <p id={`${inputId}-error`} className="ui-field__error" role="alert">
+          {error}
+        </p>
+      )}
       {busy ? (
         <>
           <div className="file-upload-actions">

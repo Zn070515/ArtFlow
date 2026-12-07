@@ -6,11 +6,13 @@ export function QuestionField({
   value,
   onChange,
   disabled,
+  error,
 }: {
   readonly question: RegistrationQuestion;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly disabled: boolean;
+  readonly error?: string;
 }) {
   if (question.type === "notice") {
     return (
@@ -28,6 +30,7 @@ export function QuestionField({
       rows={2}
       value={value}
       disabled={disabled}
+      error={error}
       aria-required={question.required}
       onChange={(event) => onChange(event.target.value)}
     />
