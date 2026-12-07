@@ -115,7 +115,8 @@
 - 已补：`Cmd/Ctrl+K` 命令面板，覆盖工作区跳转、新建活动与活动搜索
   （`plus/apps/web/src/components/shell/CommandPalette.tsx`）；活动列表复用
   `/api/activities?limit=500`，暂不接独立后端搜索。
-- 缺口三：多错误时只有第一条被聚焦，没有摘要列表。
+- 已补：提交时校验全部必填项，顶部错误摘要列出每一条并链接到字段；字段旁
+  显示同一文案，焦点落在摘要（`RegistrationForm.tsx`）。
 
 ### 2.4 上传与媒体
 
@@ -242,7 +243,7 @@
 | G5 | outbox 有重试/死信/重建，待发布数量可见 | 缺全局死信/最老年龄/阻塞投影指标；无 doctor | `plus/apps/api/src/routes/system.ts` | P0 |
 | G6 | `Cmd/Ctrl+K` 命令面板已落地 | 导航与活动搜索统一入口 | `plus/apps/web/src/components/shell/CommandPalette.tsx` | 已完成 |
 | G7 | 上传失败后需重选文件 | 无断点续传 | `RegistrationForm.tsx:197-230` | P1 |
-| G8 | 多错误只聚焦第一条 | 无错误摘要列表 | `RegistrationForm.tsx:166` | P1 |
+| G8 | 全部缺失项置顶摘要，字段链接与内联错误已落地 | 错误摘要 + 焦点管理 | `RegistrationForm.tsx` | 已完成 |
 | G9 | 有定稿/重开/发布 | 阶段感弱，缺只读阶段条 | Ops/Workspace | P1 |
 | G10 | `command_receipt` 无限增长 | 无保留/归档策略 | `plus/packages/db/src/command-receipt.ts` | P1 |
 | G11 | 已发布 outbox 行保留用于重建 | 无归档/分区策略 | `plus/packages/db/src/outbox.ts` | P2 |
@@ -313,7 +314,7 @@
 | --- | --- | --- | --- |
 | 命令面板 | `Cmd/Ctrl+K` 导航 + 活动搜索（客户端过滤），已落地 | M | 已完成 |
 | 断点续传 | tus 子集 + `tus-js-client`；服务端、参与者客户端、清扫与指标均已落地（迁移 0054、契约测试、刷新续传 E2E），见 [spike](../specs/2026-12-07-resumable-material-upload.md) | L | 已完成 |
-| 错误摘要 | GOV.UK 模式，置顶列表 + 字段链接 + 聚焦 | S | 无 |
+| 错误摘要 | GOV.UK 模式，置顶列表 + 字段链接 + 聚焦，已落地 | S | 已完成 |
 | 阶段指示条 | 只读阶段条，不改状态机 | M | 明确阶段映射 |
 | 回执保留 | 90 天清理已完成 receipt，保留 audit | S | 明确重试窗口 |
 
