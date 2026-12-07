@@ -17,11 +17,16 @@ interface Timer {
 export class Metrics {
   private readonly counters = new Map<string, number>();
   private readonly timers = new Map<string, Timer>();
+  private readonly gauges = new Map<string, number>();
   private readonly startedAt = Date.now();
 
   inc(name: string, values: Readonly<Record<string, string>> = {}, amount = 1): void {
     const key = `${name}|${labels(values)}`;
     this.counters.set(key, (this.counters.get(key) ?? 0) + amount);
+  }
+
+  setGauge(name: string, value: number): void {
+    this.gauges.set(name, value);
   }
 
   observe(name: string, values: Readonly<Record<string, string>>, seconds: number): void {
@@ -43,6 +48,9 @@ export class Metrics {
       const suffix = labelText === undefined || labelText === "" ? "" : `{${labelText}}`;
       lines.push(`${name}_count${suffix} ${timer.count}`);
       lines.push(`${name}_sum${suffix} ${timer.sum}`);
+    }
+    for (const [name, value] of this.gauges) {
+      lines.push(`${name} ${value}`);
     }
     const memory = process.memoryUsage();
     lines.push(`artflow_process_resident_memory_bytes ${memory.rss}`);

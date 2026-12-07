@@ -323,27 +323,46 @@ export interface OutboxRelayHealth {
   readonly headSequence: number;
   readonly publishedHeadSequence: number;
   readonly pendingCount: number;
+  readonly deadLetterCount: number;
+  readonly oldestPendingAgeSeconds: number;
+  readonly blockedProjectionCount: number;
 }
 
 /** Read-only operational signal for verifying that the separate relay is alive. */
 export async function getOutboxRelayHealth(
   db: Kysely<Database>,
 ): Promise<OutboxRelayHealth> {
-  const row = await sql<{
-    head: string | null;
-    published_head: string | null;
-    pending: string;
-  }>`
-    select
-      max(id) as head,
-      max(id) filter (where published_at is not null) as published_head,
-      count(*) filter (where published_at is null and dead_lettered_at is null) as pending
-    from outbox
-  `.execute(db);
+  const [row, blocked] = await Promise.all([
+    sql<{
+      head: string | null;
+      published_head: string | null;
+      pending: string;
+      dead_letters: string;
+      oldest_age_seconds: string | null;
+    }>`
+      select
+        max(id) as head,
+        max(id) filter (where published_at is not null) as published_head,
+        count(*) filter (where published_at is null and dead_lettered_at is null) as pending,
+        count(*) filter (where dead_lettered_at is not null) as dead_letters,
+        extract(epoch from now() - min(created_at) filter (
+          where published_at is null and dead_lettered_at is null
+        )) as oldest_age_seconds
+      from outbox
+    `.execute(db),
+    db
+      .selectFrom("execution_projection")
+      .select((expression) => expression.fn.countAll<number>().as("count"))
+      .where("status", "=", "blocked")
+      .executeTakeFirst(),
+  ]);
   const value = row.rows[0];
   return {
     headSequence: Number(value?.head ?? 0),
     publishedHeadSequence: Number(value?.published_head ?? 0),
     pendingCount: Number(value?.pending ?? 0),
+    deadLetterCount: Number(value?.dead_letters ?? 0),
+    oldestPendingAgeSeconds: Math.max(0, Number(value?.oldest_age_seconds ?? 0)),
+    blockedProjectionCount: Number(blocked?.count ?? 0),
   };
 }

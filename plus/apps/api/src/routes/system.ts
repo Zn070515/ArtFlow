@@ -1,6 +1,6 @@
 import type { ApiContext } from "../http/context.js";
 import { PackInstantiateBodySchema, errorResponse } from "@artflow-plus/contracts";
-import { checkReady } from "@artflow-plus/db";
+import { checkReady, getOutboxRelayHealth } from "@artflow-plus/db";
 import { DomainError, instantiateActivityPack } from "@artflow-plus/domain";
 import { timingSafeEqual } from "node:crypto";
 import { PackParams } from "../http/schemas.js";
@@ -28,6 +28,17 @@ export function registerSystemRoutes(ctx: ApiContext): void {
     if (left.length !== right.length || !timingSafeEqual(left, right)) {
       // Do not reveal that the endpoint exists to an unauthenticated caller.
       return reply.status(404).send();
+    }
+    // Queue gauges are read on scrape, not on a timer: metrics scrapes are
+    // already periodic and a failed query must not take metrics down.
+    try {
+      const queue = await getOutboxRelayHealth(db);
+      metrics.setGauge("artflow_outbox_pending", queue.pendingCount);
+      metrics.setGauge("artflow_outbox_oldest_age_seconds", queue.oldestPendingAgeSeconds);
+      metrics.setGauge("artflow_outbox_dead_letters", queue.deadLetterCount);
+      metrics.setGauge("artflow_projection_blocked", queue.blockedProjectionCount);
+    } catch {
+      // Keep the HTTP and process metrics available if the queue read fails.
     }
     reply.type("text/plain; version=0.0.4; charset=utf-8");
     return metrics.render();
