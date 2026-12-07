@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const useQueryMock = vi.hoisted(() => vi.fn());
+const useSearchMock = vi.hoisted(() => vi.fn());
+const navigateMock = vi.hoisted(() => vi.fn());
 const useSessionMock = vi.hoisted(() => vi.fn());
 const fetchWorkspaceActivitiesMock = vi.hoisted(() => vi.fn());
 const hasWorkspaceAccessMock = vi.hoisted(() => vi.fn());
@@ -24,6 +26,8 @@ vi.mock("@tanstack/react-router", () => ({
     return <a href={href} {...props}>{children}</a>;
   },
   useParams: () => ({ activityId: "activity-1" }),
+  useSearch: useSearchMock,
+  useNavigate: () => navigateMock,
 }));
 vi.mock("../api/workspace.js", () => ({ fetchWorkspaceActivities: fetchWorkspaceActivitiesMock }));
 vi.mock("../auth/RequireSession.js", () => ({
@@ -64,6 +68,8 @@ const activities = [
 
 describe("WorkspacePage", () => {
   beforeEach(() => {
+    navigateMock.mockReset();
+    useSearchMock.mockReturnValue({ q: "", status: "", page: 1 });
     useSessionMock.mockReturnValue({ session: { actor: { permissions: ["*"], roles: ["staff"] } } });
     hasWorkspaceAccessMock.mockReturnValue(true);
     hasOpsAccessMock.mockReturnValue(true);
@@ -106,26 +112,36 @@ describe("WorkspacePage", () => {
     expect(screen.getByText(/共 2 个活动/)).toBeInTheDocument();
   });
 
-  it("debounces the search before requesting a filtered page", async () => {
+  it("debounces the search before writing it to the URL", async () => {
     vi.useFakeTimers();
     render(<WorkspacePage />);
 
     fireEvent.change(screen.getByRole("searchbox", { name: "搜索活动" }), {
       target: { value: "夏季" },
     });
+    expect(navigateMock).not.toHaveBeenCalled();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(350);
     });
 
-    const activityCalls = useQueryMock.mock.calls
-      .map((call) => call[0] as { queryKey: readonly unknown[] })
-      .filter((options) => options.queryKey[0] === "workspace-activities");
-    expect(activityCalls.at(-1)?.queryKey).toEqual([
-      "workspace-activities",
-      1,
-      "夏季",
-      "",
-    ]);
+    expect(navigateMock).toHaveBeenCalledTimes(1);
+    const options = navigateMock.mock.calls[0]?.[0] as {
+      search: Record<string, unknown>;
+      replace: boolean;
+    };
+    expect(options.replace).toBe(true);
+    expect(options.search).toEqual({ q: "夏季" });
+  });
+
+  it("drives the query from the URL search state", () => {
+    useSearchMock.mockReturnValue({ q: "夏季", status: "active", page: 1 });
+    render(<WorkspacePage />);
+
+    const call = useQueryMock.mock.calls
+      .map((entry) => entry[0] as { readonly queryKey: readonly unknown[] })
+      .find((options) => options.queryKey[0] === "workspace-activities");
+    expect(call?.queryKey).toEqual(["workspace-activities", 1, "夏季", "active"]);
+    expect(screen.getByRole("searchbox", { name: "搜索活动" })).toHaveValue("夏季");
   });
 
   it("does not request analytics without analytics permission", () => {

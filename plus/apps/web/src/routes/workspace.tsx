@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { fetchOperationsRisks } from "../api/ops.js";
@@ -31,6 +31,14 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 
 const PAGE_SIZE = 12;
 
+function workspaceSearch(q: string, status: string, page: number) {
+  return {
+    ...(q === "" ? {} : { q }),
+    ...(status === "" ? {} : { status }),
+    ...(page === 1 ? {} : { page }),
+  };
+}
+
 const statusLabels: Readonly<Record<string, string>> = {
   draft: "草稿",
   active: "进行中",
@@ -51,11 +59,27 @@ function WorkspaceContent() {
   const { session } = useSession();
   const allowed = hasWorkspaceAccess(session);
   const canReadAnalytics = hasAnalyticsAccess(session);
-  const [searchInput, setSearchInput] = useState("");
+  const urlSearch = useSearch({ from: "/workspace" });
+  const navigate = useNavigate({ from: "/workspace" });
+  const urlQuery = urlSearch.q ?? "";
+  const [searchInput, setSearchInput] = useState(urlQuery);
   const search = useDebouncedValue(searchInput, 300);
-  const [statusFilter, setStatusFilter] = useState("");
-  const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [search, statusFilter]);
+  const statusFilter = urlSearch.status ?? "";
+  const page = urlSearch.page ?? 1;
+
+  // The URL is the source of truth for the applied filter. The input stays
+  // local so typing remains instant; only the debounced value is committed.
+  useEffect(() => {
+    setSearchInput(urlQuery);
+  }, [urlQuery]);
+
+  useEffect(() => {
+    if (search === urlQuery) return;
+    void navigate({
+      search: workspaceSearch(search, statusFilter, 1),
+      replace: true,
+    });
+  }, [search, urlQuery, statusFilter, navigate]);
   const query = useQuery({
     queryKey: ["workspace-activities", page, search, statusFilter],
     queryFn: () => fetchWorkspaceActivities({
@@ -76,8 +100,12 @@ function WorkspaceContent() {
   const currentPage = Math.min(page, totalPages);
   const paginatedActivities = activities;
   useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
+    if (query.data === undefined || page <= totalPages) return;
+    void navigate({
+      search: workspaceSearch(search, statusFilter, totalPages),
+      replace: true,
+    });
+  }, [query.data, page, totalPages, navigate]);
   const analyticsIds = paginatedActivities.map((activity) => activity.id);
   const analyticsQuery = useQuery({
     queryKey: ["workspace-analytics", analyticsIds],
@@ -195,7 +223,13 @@ function WorkspaceContent() {
             <Select
               label="按状态筛选"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) => {
+                const status = event.target.value;
+                void navigate({
+                  search: workspaceSearch(search, status, 1),
+                  replace: true,
+                });
+              }}
             >
               <option value="">全部状态</option>
               {Object.entries(statusLabels).map(([status, label]) => (
@@ -228,7 +262,16 @@ function WorkspaceContent() {
               })}
             </div>
           )}
-          <ConsolePagination page={currentPage} totalPages={totalPages} onPageChange={setPage} />
+          <ConsolePagination
+            page={currentPage}
+            totalPages={totalPages}
+            onPageChange={(next) => {
+              void navigate({
+                search: workspaceSearch(search, statusFilter, next),
+                replace: true,
+              });
+            }}
+          />
         </>
       )}
     </section>
