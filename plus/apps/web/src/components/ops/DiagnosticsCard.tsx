@@ -110,6 +110,8 @@ export function DiagnosticsCard({
           <span>死信 {outbox.data?.deadLetterCount ?? "—"}</span>
           <span>最老待发布 {outbox.data?.oldestPendingAgeSeconds ?? "—"}s</span>
           <span>阻塞投影 {outbox.data?.blockedProjectionCount ?? "—"}</span>
+          <span>上传中 {outbox.data?.uploads?.activeCount ?? "—"}</span>
+          <span>最老上传 {outbox.data?.uploads?.oldestActiveAgeSeconds ?? "—"}s</span>
           <span>事件头 {events.data?.headCursor ?? "—"}</span>
         </div>
         {executionState === undefined ? null : (

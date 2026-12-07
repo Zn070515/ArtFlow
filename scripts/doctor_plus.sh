@@ -44,8 +44,12 @@ age_warn="${ARTFLOW_DOCTOR_AGE_WARN:-300}"
 age_fail="${ARTFLOW_DOCTOR_AGE_FAIL:-3600}"
 disk_warn_kb="${ARTFLOW_DOCTOR_DISK_WARN_KB:-5242880}"
 disk_fail_kb="${ARTFLOW_DOCTOR_DISK_FAIL_KB:-1048576}"
+upload_warn="${ARTFLOW_DOCTOR_UPLOAD_WARN:-20}"
+upload_age_warn="${ARTFLOW_DOCTOR_UPLOAD_AGE_WARN:-3600}"
+expired_upload_warn="${ARTFLOW_DOCTOR_EXPIRED_UPLOAD_WARN:-100}"
 
-for value in "$pending_warn" "$age_warn" "$age_fail" "$disk_warn_kb" "$disk_fail_kb"; do
+for value in "$pending_warn" "$age_warn" "$age_fail" "$disk_warn_kb" "$disk_fail_kb" \
+    "$upload_warn" "$upload_age_warn" "$expired_upload_warn"; do
     [[ "$value" =~ ^[0-9]+$ ]] || {
         printf 'Doctor: thresholds must be non-negative integers.\n' >&2
         exit 64
@@ -157,6 +161,38 @@ else
             warn "$blocked execution projection(s) are blocked"
         else
             ok 'blocked projections: 0'
+        fi
+    fi
+
+    upload_active="$(db_query "select count(*) from material_upload_session where status in ('receiving', 'finalizing')")"
+    upload_oldest="$(db_query "select coalesce(floor(extract(epoch from now() - min(created_at)))::bigint, 0) from material_upload_session where status in ('receiving', 'finalizing')")"
+    upload_expired="$(db_query "select count(*) from material_upload_session where status = 'expired'")"
+
+    for value in "$upload_active" "$upload_oldest" "$upload_expired"; do
+        if [[ ! "$value" =~ ^[0-9]+$ ]]; then
+            fail 'upload session statistics query returned a non-numeric value'
+            break
+        fi
+    done
+    if [[ "$upload_active" =~ ^[0-9]+$ ]]; then
+        if (( upload_active >= upload_warn )); then
+            warn "upload sessions active: $upload_active (threshold $upload_warn)"
+        else
+            ok "upload sessions active: $upload_active"
+        fi
+    fi
+    if [[ "$upload_oldest" =~ ^[0-9]+$ ]]; then
+        if (( upload_oldest >= upload_age_warn )); then
+            warn "oldest active upload is ${upload_oldest}s old (threshold ${upload_age_warn}s)"
+        else
+            ok "oldest active upload: ${upload_oldest}s"
+        fi
+    fi
+    if [[ "$upload_expired" =~ ^[0-9]+$ ]]; then
+        if (( upload_expired >= expired_upload_warn )); then
+            warn "expired upload sessions awaiting sweep: $upload_expired"
+        else
+            ok "expired upload sessions awaiting sweep: $upload_expired"
         fi
     fi
 

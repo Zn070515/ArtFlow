@@ -1,6 +1,10 @@
 import type { ApiContext } from "../http/context.js";
 import { PackInstantiateBodySchema, errorResponse } from "@artflow-plus/contracts";
-import { checkReady, getOutboxRelayHealth } from "@artflow-plus/db";
+import {
+  checkReady,
+  getMaterialUploadSessionHealth,
+  getOutboxRelayHealth,
+} from "@artflow-plus/db";
 import { DomainError, instantiateActivityPack } from "@artflow-plus/domain";
 import { timingSafeEqual } from "node:crypto";
 import { PackParams } from "../http/schemas.js";
@@ -32,11 +36,17 @@ export function registerSystemRoutes(ctx: ApiContext): void {
     // Queue gauges are read on scrape, not on a timer: metrics scrapes are
     // already periodic and a failed query must not take metrics down.
     try {
-      const queue = await getOutboxRelayHealth(db);
+      const [queue, uploads] = await Promise.all([
+        getOutboxRelayHealth(db),
+        getMaterialUploadSessionHealth(db),
+      ]);
       metrics.setGauge("artflow_outbox_pending", queue.pendingCount);
       metrics.setGauge("artflow_outbox_oldest_age_seconds", queue.oldestPendingAgeSeconds);
       metrics.setGauge("artflow_outbox_dead_letters", queue.deadLetterCount);
       metrics.setGauge("artflow_projection_blocked", queue.blockedProjectionCount);
+      metrics.setGauge("artflow_upload_sessions_active", uploads.activeCount);
+      metrics.setGauge("artflow_upload_oldest_age_seconds", uploads.oldestActiveAgeSeconds);
+      metrics.setGauge("artflow_upload_received_bytes", uploads.receivedBytes);
     } catch {
       // Keep the HTTP and process metrics available if the queue read fails.
     }

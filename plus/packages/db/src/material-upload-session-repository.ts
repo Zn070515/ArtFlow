@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 
 import type { Database, MaterialUploadSessionRow } from "./types.js";
 
@@ -137,4 +137,34 @@ export async function deleteMaterialUploadSession(
   id: string,
 ): Promise<void> {
   await trx.deleteFrom("material_upload_session").where("id", "=", id).execute();
+}
+
+export interface MaterialUploadSessionHealth {
+  readonly activeCount: number;
+  readonly oldestActiveAgeSeconds: number;
+  readonly receivedBytes: number;
+}
+
+export async function getMaterialUploadSessionHealth(
+  db: Kysely<Database>,
+): Promise<MaterialUploadSessionHealth> {
+  const result = await sql<{
+    active: string;
+    oldest_age_seconds: string | null;
+    received_bytes: string | null;
+  }>`
+    select
+      count(*) filter (where status in ('receiving', 'finalizing')) as active,
+      extract(epoch from now() - min(created_at) filter (
+        where status in ('receiving', 'finalizing')
+      )) as oldest_age_seconds,
+      sum(received_bytes) filter (where status in ('receiving', 'finalizing')) as received_bytes
+    from material_upload_session
+  `.execute(db);
+  const row = result.rows[0];
+  return {
+    activeCount: Number(row?.active ?? 0),
+    oldestActiveAgeSeconds: Math.max(0, Number(row?.oldest_age_seconds ?? 0)),
+    receivedBytes: Number(row?.received_bytes ?? 0),
+  };
 }

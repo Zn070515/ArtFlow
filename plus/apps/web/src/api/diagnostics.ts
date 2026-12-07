@@ -33,6 +33,11 @@ export interface OutboxHealthView {
   readonly deadLetterCount: number;
   readonly oldestPendingAgeSeconds: number;
   readonly blockedProjectionCount: number;
+  readonly uploads?: {
+    readonly activeCount: number;
+    readonly oldestActiveAgeSeconds: number;
+    readonly receivedBytes: number;
+  };
 }
 
 export function fetchEvents(

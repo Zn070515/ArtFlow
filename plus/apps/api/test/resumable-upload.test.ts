@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,6 +16,7 @@ import type { Database } from "@artflow-plus/db";
 import type { ActorContext } from "@artflow-plus/domain";
 import {
   createLocalMaterialStorage,
+  sweepExpiredMaterialUploadSessions,
   type MaterialStorage,
   type RuntimeDeps,
 } from "@artflow-plus/runtime";
@@ -23,7 +24,7 @@ import type { FastifyInstance } from "fastify";
 import type { Kysely } from "kysely";
 import { Client } from "pg";
 import { Upload } from "tus-js-client";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { buildApp } from "../src/app.js";
 
@@ -226,6 +227,22 @@ describe.skipIf(!connectionString)("resumable material upload", () => {
       answers: { name: "Owner" },
       revision: 1,
     });
+  });
+
+  beforeEach(async () => {
+    if (!connectionString) return;
+    const active = await db
+      .selectFrom("material_upload_session")
+      .select("temp_path")
+      .where("actor_id", "=", owner.actorId)
+      .where("status", "in", ["receiving", "finalizing"])
+      .execute();
+    await db
+      .deleteFrom("material_upload_session")
+      .where("actor_id", "=", owner.actorId)
+      .where("status", "in", ["receiving", "finalizing"])
+      .execute();
+    for (const row of active) await rm(row.temp_path, { force: true }).catch(() => undefined);
   });
 
   afterAll(async () => {
@@ -451,6 +468,58 @@ describe.skipIf(!connectionString)("resumable material upload", () => {
     expect(head.statusCode).toBe(404);
     const retry = await createSession(ownerApp, materialId);
     expect(retry).not.toBe(uploadId);
+  });
+
+  it("sweeps an expired session and its staging file", async () => {
+    const materialId = await createStagingMaterial();
+    const uploadId = await createSession(ownerApp, materialId);
+    const row = await db
+      .selectFrom("material_upload_session")
+      .select("temp_path")
+      .where("id", "=", uploadId)
+      .executeTakeFirstOrThrow();
+    await expect(stat(row.temp_path)).resolves.toMatchObject({ size: 0 });
+
+    await db
+      .updateTable("material_upload_session")
+      .set({ expires_at: new Date(Date.now() - 1000) })
+      .where("id", "=", uploadId)
+      .execute();
+
+    const result = await sweepExpiredMaterialUploadSessions(db, { expiredGraceMs: 0 });
+    expect(result.expired).toBeGreaterThanOrEqual(1);
+    expect(
+      await db
+        .selectFrom("material_upload_session")
+        .select("id")
+        .where("id", "=", uploadId)
+        .executeTakeFirst(),
+    ).toBeUndefined();
+    await expect(stat(row.temp_path)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("limits active uploads per actor", async () => {
+    await db
+      .deleteFrom("material_upload_session")
+      .where("actor_id", "=", owner.actorId)
+      .where("status", "in", ["receiving", "finalizing"])
+      .execute();
+    for (let index = 0; index < 3; index += 1) {
+      const materialId = await createStagingMaterial();
+      await createSession(ownerApp, materialId);
+    }
+    const fourth = await createStagingMaterial();
+    const response = await ownerApp.inject({
+      method: "POST",
+      url: sessionUrl(fourth),
+      headers: { "tus-resumable": "1.0.0", "upload-length": "1024" },
+    });
+    expect(response.statusCode).toBe(409);
+    await db
+      .deleteFrom("material_upload_session")
+      .where("actor_id", "=", owner.actorId)
+      .where("status", "in", ["receiving", "finalizing"])
+      .execute();
   });
 
   it("completes a chunked upload through tus-js-client", async () => {
