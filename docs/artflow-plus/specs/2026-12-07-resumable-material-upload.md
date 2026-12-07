@@ -1,6 +1,6 @@
 # 2026-12-07 可续传材料上传 spike
 
-- **Status**: Phase 1 implemented（服务端）/ Phase 2 pending（客户端）
+- **Status**: Phase 1–2 implemented（服务端 + 参与者客户端）/ Phase 3 pending（清扫与运维）
 - **Date**: 2026-12-07
 - **Scope**: 参与者材料上传（最大 800 MiB）；不改变审核、问卷、名单与发布语义
 - **Method**: 阅读现有上传路径与存储实现，对照 tus 1.0 规范、`tus-js-client` API、`@tus/server` 的 Fastify 集成方式；未做浏览器带宽基准测试
@@ -25,6 +25,19 @@
 - 契约测试：`apps/api/test/resumable-upload.test.ts`，含真实 `tus-js-client`
   分片上传；断言重复 offset、越界、越权、过期、签名失败与最终 material。
 - Consumer Graph：三个动态 URL 路由已在 `tools/contracts/api-only.json` 声明。
+
+### Phase 2 实施记录
+
+- 读模型：`listMaterialsForRegistration` 在没有 current 材料时返回 24 小时内最新的
+  staging 行；刷新后 material id 保持稳定，才能续传。已有 current 材料时仍只显示
+  current，替换中的 staging 不提前暴露。
+- 客户端：`apps/web/src/api/resumableUpload.ts` 按需加载 `tus-js-client`；
+  小文件拆成四片、上限 8 MiB；fingerprint 绑定 activity + question + 文件；
+  自动优先恢复最近一次上传；恢复 404/410 时自动新建 session；旧 API 回退单次 PUT。
+- UI：上传中显示百分比、暂停/继续、取消；刷新后显示“字节尚未保存”，重新选择同一
+  文件会继续上次上传；离开页面时 `abort(false)` 保留服务端会话。
+- E2E：`registration-loop.spec.ts` 上传 900 KiB，首片成功后阻断后续 PATCH，
+  刷新并重新选择同一文件，验证从服务端 offset 继续，再完成提交。
 
 ## 1. 现状与问题
 
@@ -144,8 +157,8 @@ create table material_upload_session (
   material_id varchar(100) not null references material(id) on delete cascade,
   activity_id varchar(100) not null references activity(id) on delete cascade,
   actor_id varchar(100) not null,
-  expected_bytes bigint not null check (expected_bytes >= 0 and expected_bytes <= 838860800),
-  received_bytes bigint not null default 0 check (received_bytes >= 0 and received_bytes <= expected_bytes),
+  expected_bytes integer not null check (expected_bytes > 0 and expected_bytes <= 838860800),
+  received_bytes integer not null default 0 check (received_bytes >= 0 and received_bytes <= expected_bytes),
   temp_path text not null,
   status varchar(20) not null default 'receiving'
     check (status in ('receiving', 'finalizing', 'completed', 'failed', 'expired')),
@@ -194,40 +207,41 @@ finalize（相同 commandId），但不允许再追加分片。
 
 ```ts
 const upload = new Upload(file, {
-  endpoint: `${apiBase}/api/activities/${activityId}/materials/${materialId}/uploads`,
-  chunkSize: 8 * 1024 * 1024,
+  endpoint: `/api/activities/${activityId}/materials/${materialId}/uploads`,
+  // 小文件拆四片便于续传；800 MiB 时封顶 8 MiB。
+  chunkSize: Math.min(8 * 1024 * 1024, Math.max(256 * 1024, Math.ceil(file.size / 4))),
   retryDelays: [0, 1000, 3000, 5000, 10000],
   headers: { "x-csrf-token": csrf, "x-artflow-visitor": visitor },
-  fingerprint: (file) => `${file.name}|${file.size}|${file.lastModified}|${file.type}`,
+  fingerprint: () => `${activityId}|${questionKey}|${file.name}|${file.size}|${file.lastModified}|${file.type}`,
   removeFingerprintOnSuccess: true,
   onProgress: (sent, total) => setPercent(Math.round((sent / total) * 100)),
-  onSuccess: () => refreshMaterial(),
-  onError: (error) => showUploadError(error),
 });
 const previous = await upload.findPreviousUploads();
 if (previous.length > 0) upload.resumeFromPreviousUpload(previous[0]);
 upload.start();
 ```
 
-- 页面刷新后，用户重新选择同一文件；`fingerprint` 命中 localStorage 里的上传 URL，
-  自动从服务端 offset 继续。
+- 读模型在有 staging、无 current 材料时返回 staging 行，刷新后 material id 不变；
+  重新选择同名/同大小/同类型的文件会复用该 material。
+- `fingerprint` 绑定 activity + question + 文件，避免跨活动误续传。
+- 恢复时优先最近一次上传；若 URL 已过期（404/410），自动新建 session 重传。
 - 提供“暂停/继续”和“取消”两个动作；取消调用 `abort(true)` 终止服务端会话。
 - 组件卸载时调用 `abort(false)`，保留服务端会话供下次续传。
 - 上传完成后由现有 `onChanged()` 刷新报名详情，材料 `contentReady` 变为 true。
-- 旧 API 没有新端点时（滚动升级）：`POST` 返回 `404`，自动回退到现有
-  `uploadMaterialContent` 单次 PUT。
+- 旧 API 没有新端点时（滚动升级）：创建请求返回 `404/405/501` 且尚未拿到上传
+  URL，自动回退到现有 `uploadMaterialContent` 单次 PUT，此时不显示暂停按钮。
 
 ## 7. 安全边界
 
 - 每个分片请求都重新校验 actor 与材料归属；不信任创建时的会话缓存。
 - 复用现有 CSRF 与 visitor 头；错误、过期、越权都返回 `404`，不区分存在性。
 - 会话只能由创建它的 actor 使用；staff 兜底规则与 `attachMaterialContent` 一致。
-- 每个 actor 最多 3 个活跃会话；每个材料最多 1 个活跃会话。
+- 当前强制每个材料最多 1 个活跃会话；actor 级并发上限留给 Phase 3。
 - `Upload-Metadata` 只作为客户端提示，不参与材料 metadata；服务端以 `material` 行为准。
 - 分片请求体上限、单请求超时和速率限制独立于 800 MiB 整体上传。
 - 临时文件目录权限与应用一致；过期清理同时删除行和文件，防止孤儿。
 
-## 8. 可观测性
+## 8. 可观测性（Phase 3）
 
 - `artflow_upload_sessions_active`、`artflow_upload_sessions_expired_total`、
   `artflow_upload_bytes_received_total`。
