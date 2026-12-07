@@ -29,7 +29,8 @@
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "tus-js-client": "^4.3.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

@@ -8,6 +8,10 @@ import {
   uploadMaterialMetadata,
   type RegistrationDetail,
 } from "../../api/registrations.js";
+import {
+  startResumableUpload,
+  type ResumableUploadJob,
+} from "../../api/resumableUpload.js";
 import { label, REGISTRATION_STATUS_LABELS } from "../format/labels.js";
 import { Button } from "../ui/Button.js";
 import { FileMetadataField } from "./FileMetadataField.js";
@@ -84,10 +88,24 @@ export function RegistrationForm({
   const [busy, setBusy] = useState(false);
   const [fileBusy, setFileBusy] = useState<string | null>(null);
   const [fileProgress, setFileProgress] = useState<Record<string, number | undefined>>({});
+  const [uploadState, setUploadState] = useState<{
+    readonly questionKey: string;
+    readonly paused: boolean;
+    readonly resumed: boolean;
+    readonly resumable: boolean;
+  } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lastId = useRef(detail.registration.id);
   const saving = useRef(false);
+  const uploadJobs = useRef(new Map<string, ResumableUploadJob>());
+
+  // Leaving the page must not keep an upload running in memory. `preserve`
+  // stops the requests but leaves the server session and fingerprint intact.
+  useEffect(() => () => {
+    for (const job of uploadJobs.current.values()) job.preserve();
+    uploadJobs.current.clear();
+  }, []);
 
   useEffect(() => {
     setRevision(detail.registration.revision);
@@ -195,38 +213,110 @@ export function RegistrationForm({
   }
 
   async function upload(questionKey: string, file: File): Promise<void> {
+    const previous = uploadJobs.current.get(questionKey);
+    if (previous !== undefined) await previous.cancel();
     setFileBusy(questionKey);
     setFileProgress((current) => ({ ...current, [questionKey]: 0 }));
     setError(null);
     try {
-      const material = await uploadMaterialMetadata(
-        detail.activity.id,
-        detail.registration.id,
-        crypto.randomUUID(),
-        {
-          questionKey,
-          originalName: file.name,
-          contentType: file.type || "application/octet-stream",
-          byteLength: file.size,
-        },
+      const staging = detail.materials.find(
+        (material) => material.questionKey === questionKey && !material.contentReady,
       );
-      // Metadata is only a staging row; the bytes must land before the slot
-      // becomes current. A failed content write leaves the old file untouched.
-      await uploadMaterialContent(
-        detail.activity.id,
-        material.id,
-        crypto.randomUUID(),
+      const contentType = file.type || "application/octet-stream";
+      // A reloading participant sees the unfinished staging row, so reusing
+      // its id lets the saved tus URL resume instead of starting over.
+      const materialId =
+        staging !== undefined &&
+        staging.originalName === file.name &&
+        staging.byteLength === file.size &&
+        staging.contentType === contentType
+          ? staging.id
+          : (await uploadMaterialMetadata(
+            detail.activity.id,
+            detail.registration.id,
+            crypto.randomUUID(),
+            {
+              questionKey,
+              originalName: file.name,
+              contentType,
+              byteLength: file.size,
+            },
+          )).id;
+      const job = await startResumableUpload({
+        activityId: detail.activity.id,
+        questionKey,
+        materialId,
         file,
-        (percent) => setFileProgress((current) => ({ ...current, [questionKey]: percent })),
-      );
-      setMessage("材料已上传");
-      onChanged();
+        onProgress: (percent) =>
+          setFileProgress((current) => ({ ...current, [questionKey]: percent })),
+        onStateChange: (state) =>
+          setUploadState((current) =>
+            current !== null && current.questionKey === questionKey
+              ? { ...current, ...state }
+              : current,
+          ),
+        fallback: async (onProgress) => {
+          await uploadMaterialContent(
+            detail.activity.id,
+            materialId,
+            crypto.randomUUID(),
+            file,
+            onProgress,
+          );
+        },
+      });
+      uploadJobs.current.set(questionKey, job);
+      setUploadState({
+        questionKey,
+        paused: false,
+        resumed: job.resumed,
+        resumable: job.resumable,
+      });
+      try {
+        await job.done;
+        if (job.cancelled) {
+          setMessage("已取消上传");
+        } else {
+          setMessage("材料已上传");
+          onChanged();
+        }
+      } catch (caught) {
+        setError(`上传失败，请重新选择文件重试：${messageFor(caught)}`);
+      }
     } catch (caught) {
       setError(`上传失败，请重新选择文件重试：${messageFor(caught)}`);
     } finally {
+      uploadJobs.current.delete(questionKey);
+      setUploadState(null);
       setFileBusy(null);
       setFileProgress((current) => ({ ...current, [questionKey]: undefined }));
     }
+  }
+
+  function pauseUpload(questionKey: string): void {
+    const job = uploadJobs.current.get(questionKey);
+    if (job === undefined || !job.resumable) return;
+    job.pause();
+    setUploadState((current) =>
+      current !== null && current.questionKey === questionKey
+        ? { ...current, paused: true }
+        : current,
+    );
+  }
+
+  function resumeUpload(questionKey: string): void {
+    const job = uploadJobs.current.get(questionKey);
+    if (job === undefined || !job.resumable) return;
+    job.resume();
+    setUploadState((current) =>
+      current !== null && current.questionKey === questionKey
+        ? { ...current, paused: false }
+        : current,
+    );
+  }
+
+  function cancelUpload(questionKey: string): void {
+    void uploadJobs.current.get(questionKey)?.cancel();
   }
 
   return (
@@ -264,6 +354,14 @@ export function RegistrationForm({
                 disabled={!editable}
                 busy={fileBusy === question.key}
                 progress={fileProgress[question.key]}
+                uploadState={
+                  uploadState !== null && uploadState.questionKey === question.key
+                    ? uploadState
+                    : null
+                }
+                onPause={() => pauseUpload(question.key)}
+                onResume={() => resumeUpload(question.key)}
+                onCancel={() => cancelUpload(question.key)}
                 onFile={(file) => {
                   void upload(question.key, file);
                 }}

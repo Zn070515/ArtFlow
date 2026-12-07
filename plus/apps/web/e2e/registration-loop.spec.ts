@@ -1,4 +1,23 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/** 900 KiB gives four 256 KiB chunks, enough to interrupt after one chunk. */
+async function selectDemoFile(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement | null;
+    if (input === null) throw new Error("file input is missing");
+    const bytes = new Uint8Array(900 * 1024);
+    bytes.set([0x49, 0x44, 0x33]);
+    const file = new File([bytes], "demo.mp3", {
+      type: "audio/mpeg",
+      // Stable across the reload so the tus fingerprint matches.
+      lastModified: 1_730_000_000_000,
+    });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
 
 test("participant submits and Ops approves the registration", async ({ browser }) => {
   const participantContext = await browser.newContext();
@@ -30,11 +49,37 @@ test("participant submits and Ops approves the registration", async ({ browser }
     await participant.getByRole("button", { name: "保存草稿" }).click();
     await expect(participant.getByText("草稿已保存")).toBeVisible();
 
-    await participant.locator('input[type="file"]').setInputFiles({
-      name: "demo.mp3",
-      mimeType: "audio/mpeg",
-      buffer: Buffer.from("ID3-e2e-demo"),
+    // Upload one chunk, block the rest, reload, then reselect the same file.
+    // The session must resume from the server offset instead of restarting.
+    const uploadPattern = "**/api/activities/*/materials/*/uploads/*";
+    let patchAttempts = 0;
+    await participant.route(uploadPattern, async (route) => {
+      if (route.request().method() !== "PATCH") {
+        await route.continue();
+        return;
+      }
+      patchAttempts += 1;
+      if (patchAttempts === 1) {
+        await route.continue();
+        return;
+      }
+      await route.abort("failed");
     });
+    const firstChunk = participant.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        new URL(response.url()).pathname.includes("/uploads/") &&
+        response.status() === 204,
+    );
+    await selectDemoFile(participant);
+    await firstChunk;
+    await expect.poll(() => patchAttempts).toBeGreaterThan(1);
+
+    await participant.reload();
+    await participant.unroute(uploadPattern);
+    await expect(participant.getByText(/字节尚未保存/)).toBeVisible({ timeout: 15_000 });
+    await selectDemoFile(participant);
+    await expect(participant.getByText("材料已上传")).toBeVisible({ timeout: 30_000 });
     await expect(participant.getByText(/demo\.mp3/)).toBeVisible();
     await participant.getByRole("button", { name: "提交报名" }).click();
     await expect(participant.getByText(/报名已提交/)).toBeVisible();

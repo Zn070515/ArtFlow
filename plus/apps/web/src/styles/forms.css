@@ -217,11 +217,19 @@
   font-style: normal;
 }
 
-.question-file input[type="file"] {
+.question-file input.ui-input[type="file"] {
   display: block;
   margin-top: 10px;
   color: var(--bone-dim);
   font-size: 0.86rem;
+}
+
+.file-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .file-meta {
