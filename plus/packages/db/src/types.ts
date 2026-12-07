@@ -451,6 +451,21 @@ export interface MaterialCheckRow {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface MaterialUploadSessionRow {
+  id: string;
+  material_id: string;
+  activity_id: string;
+  actor_id: string;
+  expected_bytes: number;
+  received_bytes: ColumnType<number, number | undefined, number>;
+  temp_path: string;
+  status: ColumnType<string, string | undefined, string>;
+  last_error: string | null;
+  expires_at: ColumnType<Date, Date | string, Date | string>;
+  created_at: ColumnType<Date, Date | string | undefined, never>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface NotificationCursorRow {
   channel: string;
   last_outbox_id: ColumnType<number, number | undefined, number>;
@@ -955,6 +970,7 @@ export interface Database {
   local_session: LocalSessionRow;
   material: MaterialRow;
   material_check: MaterialCheckRow;
+  material_upload_session: MaterialUploadSessionRow;
   notification_cursor: NotificationCursorRow;
   notification_delivery: NotificationDeliveryRow;
   outbox: OutboxRow;

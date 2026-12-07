@@ -54,6 +54,7 @@ import { migration as m0050_archive_orphan } from "./migrations/0050_archive_orp
 import { migration as m0051_audit_indexes } from "./migrations/0051_audit_indexes.js";
 import { migration as m0052_material_upload_sequence } from "./migrations/0052_material_upload_sequence.js";
 import { migration as m0053_analytics_indexes } from "./migrations/0053_analytics_indexes.js";
+import { migration as m0054_material_upload_session } from "./migrations/0054_material_upload_session.js";
 
 import type { Database } from "./types.js";
 
@@ -111,6 +112,7 @@ const migrations: Record<string, Migration> = {
   "0051_audit_indexes": m0051_audit_indexes,
   "0052_material_upload_sequence": m0052_material_upload_sequence,
   "0053_analytics_indexes": m0053_analytics_indexes,
+  "0054_material_upload_session": m0054_material_upload_session,
 };
 
 /** Every migration this binary knows about, in application order. */

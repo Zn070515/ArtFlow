@@ -40,6 +40,7 @@ export * from "./live-service.js";
 export * from "./mode-guard.js";
 export * from "./rehearsal-service.js";
 export * from "./material-service.js";
+export * from "./material-upload-session-service.js";
 export * from "./score-service.js";
 export * from "./resolution-service.js";
 export * from "./voting-ticket-service.js";

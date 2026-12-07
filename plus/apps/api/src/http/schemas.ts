@@ -303,6 +303,15 @@ export const MaterialParams = Type.Object(
   { additionalProperties: false },
 );
 
+export const MaterialUploadParams = Type.Object(
+  {
+    id: Type.String({ minLength: 1 }),
+    materialId: Type.String({ minLength: 1 }),
+    uploadId: Type.String({ minLength: 1, maxLength: 100 }),
+  },
+  { additionalProperties: false },
+);
+
 export const RegistrationMaterialParams = Type.Object(
   {
     id: Type.String({ minLength: 1 }),

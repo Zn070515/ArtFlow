@@ -45,3 +45,24 @@ export async function receiveUpload(stream: Readable, maxBytes: number): Promise
 export async function removeUpload(upload: ReceivedUpload): Promise<void> {
   await rm(upload.path, { force: true }).catch(() => undefined);
 }
+
+/**
+ * Buffers one resumable-upload chunk. The ceiling is the server's chunk limit,
+ * not the 800 MiB material ceiling, so a single PATCH stays bounded in memory.
+ */
+export async function readBoundedBody(stream: Readable, maxBytes: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of stream) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string | Uint8Array);
+    size += buffer.byteLength;
+    if (size > maxBytes) {
+      throw new DomainError(
+        "PAYLOAD_TOO_LARGE",
+        `The upload chunk exceeds the ${maxBytes}-byte limit.`,
+      );
+    }
+    chunks.push(buffer);
+  }
+  return Buffer.concat(chunks, size);
+}
