@@ -65,7 +65,7 @@ describe("ReviewPanel", () => {
     const onReviewed = vi.fn();
     render(<ReviewPanel detail={detail("submitted")} onReviewed={onReviewed} />);
 
-    fireEvent.change(screen.getByLabelText("审核意见"), { target: { value: "请补充伴奏" } });
+    fireEvent.change(screen.getByLabelText(/审核意见/), { target: { value: "请补充伴奏" } });
 
     fireEvent.click(screen.getByRole("button", { name: "批准" }));
     expect(reviewRegistrationMock).toHaveBeenLastCalledWith(
