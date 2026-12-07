@@ -77,6 +77,11 @@ test("key surfaces have no serious or critical accessibility violations", async 
   await assertNoBlockingViolations(page, "command palette");
   await page.keyboard.press("Escape");
 
+  await page.goto("/join/E2E-MOBILE-REG");
+  await page.getByRole("button", { name: "提交报名" }).click();
+  await expect(page.getByRole("alert", { name: "表单错误摘要" })).toBeVisible();
+  await assertNoBlockingViolations(page, "registration error summary");
+
   for (const surface of authenticatedSurfaces) {
     await page.goto(surface.path);
     // .console-page renders before RequireSession and the page query resolve;
