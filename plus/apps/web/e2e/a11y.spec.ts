@@ -72,6 +72,11 @@ test("key surfaces have no serious or critical accessibility violations", async 
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/workspace$/);
 
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "命令面板" })).toBeVisible();
+  await assertNoBlockingViolations(page, "command palette");
+  await page.keyboard.press("Escape");
+
   for (const surface of authenticatedSurfaces) {
     await page.goto(surface.path);
     // .console-page renders before RequireSession and the page query resolve;

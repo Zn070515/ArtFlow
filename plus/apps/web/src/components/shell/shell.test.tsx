@@ -13,6 +13,10 @@ vi.mock("@tanstack/react-router", () => ({
     </a>
   ),
   useLocation: locationMock,
+  useNavigate: () => vi.fn(),
+}));
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: () => ({ data: [], isFetching: false }),
 }));
 
 vi.mock("../../auth/SessionProvider.js", () => ({
