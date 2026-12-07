@@ -96,7 +96,7 @@ export function MaterialsReviewPanel({
       </ul>
       {canManage ? (
         <Input
-          label="材料审核意见"
+          label="材料审核意见（参与者可见）"
           value={note}
           onChange={(event) => setNote(event.target.value)}
           placeholder="需补充时建议写明原因"

@@ -793,6 +793,8 @@ dbIt("serves metrics only when the deployment opted in with a token", async () =
     });
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain("artflow_http_requests_total");
+    expect(response.body).toContain("artflow_outbox_pending");
+    expect(response.body).toContain("artflow_outbox_dead_letters");
   } finally {
     if (saved === undefined) delete process.env.ARTFLOW_PLUS_METRICS_TOKEN;
     else process.env.ARTFLOW_PLUS_METRICS_TOKEN = saved;

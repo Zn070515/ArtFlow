@@ -219,9 +219,26 @@ const supplementRoute = createRoute({
   component: lazyRouteComponent(() => import("./routes/supplement.js"), "SupplementPage"),
 });
 
+const workspaceStatuses = new Set(["draft", "active", "closed", "archived"]);
+
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/workspace",
+  // Keep the organizer's list state in the URL so refresh, back/forward and a
+  // shared link all land on the same filtered page.
+  validateSearch: (search: Record<string, unknown>) => {
+    const rawPage = typeof search.page === "string" ? Number(search.page) : search.page;
+    const page =
+      typeof rawPage === "number" && Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+    // Omit defaults so plain /workspace links stay clean and remain optional.
+    return {
+      ...(typeof search.q === "string" && search.q !== "" ? { q: search.q } : {}),
+      ...(typeof search.status === "string" && workspaceStatuses.has(search.status)
+        ? { status: search.status }
+        : {}),
+      ...(page > 1 ? { page } : {}),
+    };
+  },
   component: lazyRouteComponent(() => import("./routes/workspace.js"), "WorkspacePage"),
 });
 

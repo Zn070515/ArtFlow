@@ -53,6 +53,9 @@ describe("DiagnosticsCard", () => {
       headSequence: 42,
       publishedHeadSequence: 40,
       pendingCount: 2,
+      deadLetterCount: 0,
+      oldestPendingAgeSeconds: 12,
+      blockedProjectionCount: 0,
     });
   });
 
@@ -60,6 +63,9 @@ describe("DiagnosticsCard", () => {
     renderCard();
     expect(await screen.findByTestId("diagnostics-card")).toBeInTheDocument();
     expect(await screen.findByText("待发布 2")).toBeInTheDocument();
+    expect(await screen.findByText("死信 0")).toBeInTheDocument();
+    expect(await screen.findByText("最老待发布 12s")).toBeInTheDocument();
+    expect(await screen.findByText("阻塞投影 0")).toBeInTheDocument();
     expect(await screen.findByText("投影落后")).toBeInTheDocument();
     expect((await screen.findAllByTestId("diagnostic-event-row"))[0]).toHaveTextContent("#42 · RoundLocked · competition · formal");
   });

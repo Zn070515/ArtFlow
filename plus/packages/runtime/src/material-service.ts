@@ -128,16 +128,69 @@ function bytesIn(bytes: Uint8Array, offset: number, values: readonly number[]): 
   return values.every((value, index) => bytes[offset + index] === value);
 }
 
-function purposeCategory(purpose: string): string {
+type MaterialCategory = "audio" | "video" | "image" | "document";
+
+const EXTENSION_CATEGORIES: Readonly<Record<string, MaterialCategory>> = {
+  ".aac": "audio",
+  ".flac": "audio",
+  ".m4a": "audio",
+  ".mp3": "audio",
+  ".oga": "audio",
+  ".ogg": "audio",
+  ".opus": "audio",
+  ".wav": "audio",
+  ".avi": "video",
+  ".m4v": "video",
+  ".mkv": "video",
+  ".mov": "video",
+  ".mp4": "video",
+  ".webm": "video",
+  ".gif": "image",
+  ".jpeg": "image",
+  ".jpg": "image",
+  ".png": "image",
+  ".webp": "image",
+  ".doc": "document",
+  ".docx": "document",
+  ".pdf": "document",
+  ".ppt": "document",
+  ".pptx": "document",
+  ".xls": "document",
+  ".xlsx": "document",
+};
+
+function categoryFromExtension(extension: string): MaterialCategory | null {
+  return EXTENSION_CATEGORIES[extension.toLowerCase()] ?? null;
+}
+
+function purposeCategory(purpose: string): MaterialCategory | null {
   if (purpose === "accompaniment" || purpose.includes("audio")) return "audio";
   if (purpose === "work" || purpose.includes("video")) return "video";
   if (purpose === "photo" || purpose.includes("image")) return "image";
   if (purpose === "pdf" || purpose.includes("document")) return "document";
-  return purpose;
+  return null;
 }
 
-function matchesPurpose(bytes: Uint8Array, purpose: string): boolean {
-  const category = purposeCategory(purpose);
+/**
+ * The slot's extension list is the participant-facing contract. A mixed slot
+ * such as [".mp4", ".jpg"] must accept both categories; purpose alone would
+ * reject the JPEG. Purpose is only a fallback for slots whose extensions we
+ * cannot classify.
+ */
+function allowedCategories(slot: QuestionnaireFileSlot): ReadonlySet<MaterialCategory> {
+  const categories = new Set<MaterialCategory>();
+  for (const extension of slot.accepts) {
+    const category = categoryFromExtension(extension);
+    if (category !== null) categories.add(category);
+  }
+  if (categories.size === 0) {
+    const fallback = purposeCategory(slot.purpose);
+    if (fallback !== null) categories.add(fallback);
+  }
+  return categories;
+}
+
+function matchesCategory(bytes: Uint8Array, category: MaterialCategory): boolean {
   if (category === "audio") {
     return bytesAt(bytes, 0, "ID3") ||
       (bytes[0] === 0xff && bytes[1] !== undefined && (bytes[1] & 0xe0) === 0xe0) ||
@@ -157,10 +210,26 @@ function matchesPurpose(bytes: Uint8Array, purpose: string): boolean {
       bytesAt(bytes, 0, "GIF8") ||
       (bytesAt(bytes, 0, "RIFF") && bytesAt(bytes, 8, "WEBP"));
   }
-  if (category === "document") {
-    return bytesAt(bytes, 0, "%PDF") || bytesIn(bytes, 0, [0x50, 0x4b, 0x03, 0x04]);
+  // PDF, OOXML (ZIP) and legacy Office (OLE) all count as documents.
+  return bytesAt(bytes, 0, "%PDF") ||
+    bytesIn(bytes, 0, [0x50, 0x4b, 0x03, 0x04]) ||
+    bytesIn(bytes, 0, [0xd0, 0xcf, 0x11, 0xe0]);
+}
+
+/**
+ * Fails closed: a slot with no classifiable extension and no known purpose is
+ * rejected instead of accepting every file. Exported for the content-rule tests.
+ */
+export function matchesSlotContent(
+  bytes: Uint8Array,
+  slot: QuestionnaireFileSlot,
+): boolean {
+  const categories = allowedCategories(slot);
+  if (categories.size === 0) return false;
+  for (const category of categories) {
+    if (matchesCategory(bytes, category)) return true;
   }
-  return true;
+  return false;
 }
 
 export interface UploadMaterialInput {
@@ -352,7 +421,7 @@ export async function attachMaterialContent(
           registration.questionnaireHash,
         );
         const slot = fileSlotFor(questionnaire, material.questionKey);
-        if (!matchesPurpose(header, slot.purpose)) {
+        if (!matchesSlotContent(header, slot)) {
           throw new DomainError(
             "MATERIAL_NOT_ALLOWED",
             "The material content does not match the released purpose.",

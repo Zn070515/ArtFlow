@@ -22,6 +22,28 @@ test("organizer enters the workspace and continues an activity", async ({ page }
   await expect(page).toHaveURL(/\/workspace$/);
 });
 
+test("keeps workspace filters in the URL across reloads", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("用户名").fill("e2e-ops");
+  await page.getByLabel("密码").fill("e2e-ops-password");
+  await page.getByRole("button", { name: "登录" }).click();
+  await expect(page).toHaveURL(/\/workspace$/);
+
+  const search = page.getByRole("searchbox", { name: "搜索活动" });
+  await search.fill("E2E");
+  await expect(page).toHaveURL(/[?&]q=E2E/);
+
+  await page.getByLabel("按状态筛选").selectOption("active");
+  await expect(page).toHaveURL(/[?&]status=active/);
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "活动工作台" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "搜索活动" })).toHaveValue("E2E");
+  await expect(page.getByLabel("按状态筛选")).toHaveValue("active");
+  await expect(page).toHaveURL(/[?&]q=E2E/);
+  await expect(page).toHaveURL(/[?&]status=active/);
+});
+
 test("keeps activity identity visible while analytics recovers", async ({ page }) => {
   const analyticsPath = "**/api/activities/*/operations/analytics";
   let failAnalytics = true;

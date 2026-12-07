@@ -107,6 +107,9 @@ export function DiagnosticsCard({
           <span>outbox 头 {outbox.data?.headSequence ?? "—"}</span>
           <span>已发布 {outbox.data?.publishedHeadSequence ?? "—"}</span>
           <span>待发布 {outbox.data?.pendingCount ?? "—"}</span>
+          <span>死信 {outbox.data?.deadLetterCount ?? "—"}</span>
+          <span>最老待发布 {outbox.data?.oldestPendingAgeSeconds ?? "—"}s</span>
+          <span>阻塞投影 {outbox.data?.blockedProjectionCount ?? "—"}</span>
           <span>事件头 {events.data?.headCursor ?? "—"}</span>
         </div>
         {executionState === undefined ? null : (

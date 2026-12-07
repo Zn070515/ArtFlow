@@ -40,7 +40,7 @@ export function ReviewPanel({
       {detail.registration.status === "submitted" ? (
         <>
           <Textarea
-            label="审核意见"
+            label="审核意见（参与者可见）"
             rows={3}
             value={note}
             onChange={(event) => setNote(event.target.value)}
@@ -83,7 +83,7 @@ export function ReviewPanel({
       <ConfirmDialog
         open={rejectOpen}
         title="确认拒绝这份报名？"
-        description="拒绝后参与者不能继续编辑；如需恢复，需要重新打开报名。审核意见会一并记录。"
+        description="拒绝后参与者不能继续编辑；如需恢复，需要重新打开报名。审核意见会一并记录，并展示给参与者。"
         confirmLabel="确认拒绝"
         danger
         onCancel={() => setRejectOpen(false)}

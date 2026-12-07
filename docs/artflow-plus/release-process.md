@@ -12,6 +12,9 @@ builds the four digest-pinned images from that exact commit.
    S3 bucket and prefixes, SMTP/OIDC settings, and the digest source registry.
 3. Review `docs/artflow-plus/roadmap.md` and the ADR index for the changes that
    belong to the version.
+4. Run `bash scripts/doctor_plus.sh` against the current deployment and keep the
+   output with the release record. A `FAIL` (database, disk, backup age or queue
+   backlog) blocks the upgrade.
 
 ## Upgrade compatibility
 
@@ -45,6 +48,8 @@ them with provenance and attestations. Pin the resulting `@sha256:` digests in
 ## After publishing
 
 - Verify `/readyz` and a public read against the released stack.
+- Run `bash scripts/doctor_plus.sh` again and compare the queue, disk and backup
+  lines with the pre-upgrade run.
 - Record the release digest set and the rollback digest set in the deployment
   record.
 - Never move or delete a published tag; corrections are a new version.

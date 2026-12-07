@@ -101,7 +101,7 @@ export function RegistrationTable({
                 <th scope="col">参与者</th>
                 <th scope="col">曲目 / 作品</th>
                 <th scope="col">状态</th>
-                <th scope="col">审核意见</th>
+                <th scope="col">审核意见（参与者可见）</th>
               </tr>
             </thead>
             <tbody>
@@ -122,7 +122,7 @@ export function RegistrationTable({
                       {label(REGISTRATION_STATUS_LABELS, registration.status)}
                     </Badge>
                   </td>
-                  <td data-label="审核意见">{registration.reviewNote ?? "—"}</td>
+                  <td data-label="审核意见（参与者可见）">{registration.reviewNote ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

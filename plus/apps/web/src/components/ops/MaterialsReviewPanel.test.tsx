@@ -63,7 +63,7 @@ describe("MaterialsReviewPanel", () => {
     reviewMaterialMock.mockResolvedValue({ ...detail.materials[0], status: "needs_supplement" });
     renderPanel();
     await screen.findByTestId("materials-review-panel");
-    fireEvent.change(screen.getByLabelText("材料审核意见"), { target: { value: "请重新上传" } });
+    fireEvent.change(screen.getByLabelText(/材料审核意见/), { target: { value: "请重新上传" } });
     fireEvent.click(screen.getByRole("button", { name: "需补充" }));
     await waitFor(() => expect(reviewMaterialMock).toHaveBeenCalledWith(
       "activity-1",

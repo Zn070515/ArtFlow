@@ -51,6 +51,21 @@ backups/artflow-plus/<UTC时间>-<release-sha>/
 
 备份目录应按部署方的保存期限复制到独立存储。复制完成后保留 `manifest.json` 与三个文件的原始关系，不要只上传其中一个文件。
 
+## 日常体检
+
+`scripts/doctor_plus.sh` 是只读检查，不会删除容器、卷或数据：
+
+```powershell
+bash scripts/doctor_plus.sh
+```
+
+它检查四个 Plus 服务是否运行、数据库是否可连接、outbox 待发布/死信/最老事件年龄、
+阻塞投影数量、临时上传残留、磁盘余量、最新备份年龄。设置
+`ARTFLOW_DOCTOR_HEALTH_URL`（例如 `http://127.0.0.1:8080/readyz`）后会额外探测
+readiness。阈值可用 `ARTFLOW_DOCTOR_PENDING_WARN`、`ARTFLOW_DOCTOR_AGE_WARN`、
+`ARTFLOW_DOCTOR_AGE_FAIL`、`ARTFLOW_DOCTOR_DISK_WARN_KB`、
+`ARTFLOW_DOCTOR_DISK_FAIL_KB` 调整。任何 `FAIL` 会以非零状态退出。
+
 ## 隔离恢复验证
 
 选择一个完整备份目录执行：

@@ -30,6 +30,9 @@ export interface OutboxHealthView {
   readonly headSequence: number;
   readonly publishedHeadSequence: number;
   readonly pendingCount: number;
+  readonly deadLetterCount: number;
+  readonly oldestPendingAgeSeconds: number;
+  readonly blockedProjectionCount: number;
 }
 
 export function fetchEvents(
