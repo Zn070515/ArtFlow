@@ -117,6 +117,8 @@
   `/api/activities?limit=500`，暂不接独立后端搜索。
 - 已补：提交时校验全部必填项，顶部错误摘要列出每一条并链接到字段；字段旁
   显示同一文案，焦点落在摘要（`RegistrationForm.tsx`）。
+- 已补：Ops 的搜索、状态、仅风险与页码也写入 URL；刷新、后退和分享链接保持
+  同一筛选（`plus/apps/web/src/routes/ops.tsx`）。
 
 ### 2.4 上传与媒体
 
