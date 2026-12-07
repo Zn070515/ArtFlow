@@ -26,6 +26,10 @@ describe("FileMetadataField", () => {
         }}
         disabled={false}
         busy={false}
+        uploadState={null}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        onCancel={vi.fn()}
         onFile={vi.fn()}
       />,
     );
@@ -49,11 +53,43 @@ describe("FileMetadataField", () => {
         disabled={false}
         busy
         progress={42}
+        uploadState={{ paused: false, resumed: false, resumable: true }}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        onCancel={vi.fn()}
         onFile={vi.fn()}
       />,
     );
 
     expect(screen.getByText("正在上传… 42%")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "音频材料上传进度" })).toHaveAttribute("value", "42");
+    expect(screen.getByRole("button", { name: "暂停" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "取消" })).toBeInTheDocument();
+  });
+
+  it("shows a paused upload and offers resume", () => {
+    render(
+      <FileMetadataField
+        question={{
+          key: "audio",
+          label: "音频材料",
+          type: "file",
+          required: true,
+          file: { slot: "audio", purpose: "audio", accepts: [".mp3"], maxBytes: 1024 },
+        }}
+        material={undefined}
+        disabled={false}
+        busy
+        progress={42}
+        uploadState={{ paused: true, resumed: true, resumable: true }}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        onCancel={vi.fn()}
+        onFile={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("已暂停 · 42%")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "继续" })).toBeInTheDocument();
   });
 });

@@ -17,7 +17,7 @@ import {
   listActivities,
   listActivitiesPage,
   listApprovedRegistrations,
-  listMaterials,
+  listMaterialsForRegistration,
   listRegistrations,
 } from "@artflow-plus/db";
 import { canActFor, DomainError, hasPermission } from "@artflow-plus/domain";
@@ -257,7 +257,7 @@ export async function getRegistrationDetail(
     throw new DomainError("RELEASE_SNAPSHOT_INCOMPLETE", "The release has no questionnaire snapshot.");
   }
   const questionnaire = plan.artifact as CompiledQuestionnaireArtifact;
-  const materials = await listMaterials(db, registrationId);
+  const materials = await listMaterialsForRegistration(db, registrationId);
   return {
     activity: {
       id: activity.id,

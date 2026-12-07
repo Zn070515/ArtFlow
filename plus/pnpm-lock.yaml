@@ -281,6 +281,9 @@ importers:
       three:
         specifier: 0.187.0
         version: 0.187.0
+      tus-js-client:
+        specifier: ^4.3.1
+        version: 4.3.1
     devDependencies:
       '@axe-core/playwright':
         specifier: 4.14.0

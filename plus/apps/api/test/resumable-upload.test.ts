@@ -247,6 +247,22 @@ describe.skipIf(!connectionString)("resumable material upload", () => {
     expect(response.headers["tus-max-size"]).toBe(String(800 * 1024 * 1024));
   });
 
+  it("shows the unfinished staging material to the participant", async () => {
+    const materialId = await createStagingMaterial();
+    await createSession(ownerApp, materialId);
+    const response = await ownerApp.inject({
+      method: "GET",
+      url: `/api/activities/${activityId}/registrations/${registrationId}`,
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json() as {
+      materials: { id: string; contentReady: boolean }[];
+    };
+    expect(body.materials).toContainEqual(
+      expect.objectContaining({ id: materialId, contentReady: false }),
+    );
+  });
+
   it("creates a session and reports its offset", async () => {
     const materialId = await createStagingMaterial();
     const uploadId = await createSession(ownerApp, materialId);

@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 
 import type { Database, MaterialRow } from "./types.js";
 
@@ -185,6 +185,39 @@ export async function listMaterials(
 ): Promise<readonly StoredMaterial[]> {
   const rows = await db.selectFrom("material").selectAll().where("registration_id", "=", registrationId).where("current", "=", true).orderBy("question_key").execute();
   return rows.map(material);
+}
+
+/**
+ * The participant edit view needs the newest staging row when a slot has no
+ * current material yet. Showing it keeps the material id stable across a page
+ * reload, so a resumable upload can continue where it stopped. When a current
+ * material exists, the staging replacement stays hidden until it is adopted.
+ */
+export async function listMaterialsForRegistration(
+  db: Kysely<Database>,
+  registrationId: string,
+): Promise<readonly StoredMaterial[]> {
+  const result = await sql<Selectable<MaterialRow>>`
+    select distinct on (m.question_key) m.*
+    from material m
+    where m.registration_id = ${registrationId}
+      and (
+        m.current = true
+        or (
+          m.content_ready = false
+          and m.created_at >= now() - interval '24 hours'
+          and not exists (
+            select 1
+            from material c
+            where c.registration_id = m.registration_id
+              and c.question_key = m.question_key
+              and c.current = true
+          )
+        )
+      )
+    order by m.question_key, m.current desc, m.upload_seq desc, m.created_at desc
+  `.execute(db);
+  return result.rows.map(material);
 }
 
 export async function updateMaterialReview(

@@ -3,12 +3,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const submitRegistrationMock = vi.hoisted(() => vi.fn());
 const saveAnswerMock = vi.hoisted(() => vi.fn());
+const uploadMetadataMock = vi.hoisted(() => vi.fn());
+const startResumableUploadMock = vi.hoisted(() => vi.fn());
 
 vi.mock("../../api/registrations.js", () => ({
   saveAnswer: saveAnswerMock,
   submitRegistration: submitRegistrationMock,
   uploadMaterialContent: vi.fn(),
-  uploadMaterialMetadata: vi.fn(),
+  uploadMaterialMetadata: uploadMetadataMock,
+}));
+vi.mock("../../api/resumableUpload.js", () => ({
+  startResumableUpload: startResumableUploadMock,
 }));
 
 import type { RegistrationDetail } from "../../api/registrations.js";
@@ -93,6 +98,43 @@ describe("RegistrationForm", () => {
       "name",
       "Alice",
     );
+  });
+
+  it("pauses, resumes and cancels a resumable upload", async () => {
+    uploadMetadataMock.mockResolvedValue({ id: "material-1" });
+    let resolveDone: () => void = () => undefined;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const job = {
+      done,
+      resumed: false,
+      resumable: true,
+      cancelled: false,
+      pause: vi.fn(),
+      resume: vi.fn(),
+      cancel: vi.fn(async () => {
+        job.cancelled = true;
+        resolveDone();
+      }),
+      preserve: vi.fn(),
+    };
+    startResumableUploadMock.mockResolvedValue(job);
+    render(<RegistrationForm detail={detail} onChanged={vi.fn()} />);
+
+    const file = new File(["ID3-demo"], "demo.mp3", { type: "audio/mpeg" });
+    fireEvent.change(screen.getByLabelText("音频"), { target: { files: [file] } });
+
+    fireEvent.click(await screen.findByRole("button", { name: "暂停" }));
+    expect(job.pause).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("已暂停 · 0%")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "继续" }));
+    expect(job.resume).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    expect(await screen.findByText("已取消上传")).toBeInTheDocument();
+    expect(job.cancel).toHaveBeenCalledTimes(1);
   });
 
   it("names the missing field in Chinese instead of exposing its schema key", async () => {
