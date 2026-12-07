@@ -112,7 +112,9 @@
   （`RegistrationForm.tsx:166-176`）。
 - 缺口一：Workspace 的搜索、状态、页码都在 `useState`
   （`plus/apps/web/src/routes/workspace.tsx:54-58`），刷新、后退、分享都会丢。
-- 缺口二：没有命令面板；控制台导航仍靠侧栏与链接。
+- 已补：`Cmd/Ctrl+K` 命令面板，覆盖工作区跳转、新建活动与活动搜索
+  （`plus/apps/web/src/components/shell/CommandPalette.tsx`）；活动列表复用
+  `/api/activities?limit=500`，暂不接独立后端搜索。
 - 缺口三：多错误时只有第一条被聚焦，没有摘要列表。
 
 ### 2.4 上传与媒体
@@ -238,7 +240,7 @@
 | G3 | Workspace 筛选用 `useState` | 刷新/后退/分享丢状态 | `plus/apps/web/src/routes/workspace.tsx:54` | P0 |
 | G4 | 审核意见会展示给参与者 | 标签未说明可见性，易被当内部备注 | `RegistrationForm.tsx:252`、`ReviewPanel.tsx:43` | P0 |
 | G5 | outbox 有重试/死信/重建，待发布数量可见 | 缺全局死信/最老年龄/阻塞投影指标；无 doctor | `plus/apps/api/src/routes/system.ts` | P0 |
-| G6 | 无命令面板 | 导航与操作入口分散 | — | P1 |
+| G6 | `Cmd/Ctrl+K` 命令面板已落地 | 导航与活动搜索统一入口 | `plus/apps/web/src/components/shell/CommandPalette.tsx` | 已完成 |
 | G7 | 上传失败后需重选文件 | 无断点续传 | `RegistrationForm.tsx:197-230` | P1 |
 | G8 | 多错误只聚焦第一条 | 无错误摘要列表 | `RegistrationForm.tsx:166` | P1 |
 | G9 | 有定稿/重开/发布 | 阶段感弱，缺只读阶段条 | Ops/Workspace | P1 |
@@ -309,7 +311,7 @@
 
 | 项 | 做法 | 成本 | 前置条件 |
 | --- | --- | --- | --- |
-| 命令面板 | `Cmd/Ctrl+K`，先做导航与最近活动，不接后端搜索 | M | 无 |
+| 命令面板 | `Cmd/Ctrl+K` 导航 + 活动搜索（客户端过滤），已落地 | M | 已完成 |
 | 断点续传 | tus 子集 + `tus-js-client`；服务端、参与者客户端、清扫与指标均已落地（迁移 0054、契约测试、刷新续传 E2E），见 [spike](../specs/2026-12-07-resumable-material-upload.md) | L | 已完成 |
 | 错误摘要 | GOV.UK 模式，置顶列表 + 字段链接 + 聚焦 | S | 无 |
 | 阶段指示条 | 只读阶段条，不改状态机 | M | 明确阶段映射 |
