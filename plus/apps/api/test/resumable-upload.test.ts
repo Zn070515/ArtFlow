@@ -345,6 +345,63 @@ describe.skipIf(!connectionString)("resumable material upload", () => {
     expect(head.statusCode).toBe(404);
   });
 
+  it("keeps a completed session readable after its TTL", async () => {
+    const materialId = await createStagingMaterial();
+    const uploadId = await createSession(ownerApp, materialId);
+    const response = await patchChunk(ownerApp, materialId, uploadId, 0, audioBytes(1024));
+    expect(response.statusCode).toBe(204);
+    expect(await sessionStatus(uploadId)).toBe("completed");
+
+    await db
+      .updateTable("material_upload_session")
+      .set({ expires_at: new Date(Date.now() - 1000) })
+      .where("id", "=", uploadId)
+      .execute();
+    const head = await ownerApp.inject({
+      method: "HEAD",
+      url: sessionUrl(materialId, uploadId),
+      headers: { "tus-resumable": "1.0.0" },
+    });
+    expect(head.statusCode).toBe(204);
+    expect(head.headers["upload-offset"]).toBe("1024");
+    expect(await sessionStatus(uploadId)).toBe("completed");
+  });
+
+  it("does not delete a finalizing session", async () => {
+    const materialId = await createStagingMaterial();
+    const uploadId = await createSession(ownerApp, materialId);
+    await db
+      .updateTable("material_upload_session")
+      .set({ status: "finalizing", received_bytes: 1024 })
+      .where("id", "=", uploadId)
+      .execute();
+
+    const create = await ownerApp.inject({
+      method: "POST",
+      url: sessionUrl(materialId),
+      headers: { "tus-resumable": "1.0.0", "upload-length": "1024" },
+    });
+    expect(create.statusCode).toBe(409);
+
+    const terminate = await ownerApp.inject({
+      method: "DELETE",
+      url: sessionUrl(materialId, uploadId),
+      headers: { "tus-resumable": "1.0.0" },
+    });
+    expect(terminate.statusCode).toBe(409);
+    expect(await sessionStatus(uploadId)).toBe("finalizing");
+  });
+
+  it("returns 404 when terminating an unknown session", async () => {
+    const materialId = await createStagingMaterial();
+    const response = await ownerApp.inject({
+      method: "DELETE",
+      url: sessionUrl(materialId, `upload-${randomUUID()}`),
+      headers: { "tus-resumable": "1.0.0" },
+    });
+    expect(response.statusCode).toBe(404);
+  });
+
   it("marks an expired session and refuses to resume it", async () => {
     const materialId = await createStagingMaterial();
     const uploadId = await createSession(ownerApp, materialId);

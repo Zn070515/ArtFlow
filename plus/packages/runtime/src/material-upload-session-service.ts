@@ -139,10 +139,16 @@ export async function createMaterialUploadSession(
           if (existing.actorId !== actor.actorId) {
             throw new DomainError("INVALID_TRANSITION", "Another actor is uploading this material.");
           }
-          // Only an in-progress session can be reused. A failed/finalizing one
-          // must not look complete to a fresh tus POST, so discard it.
           if (existing.status === "receiving") return view(existing);
+          // Never delete a finalizing session's staging file: the finalize
+          // command may be reading it right now. The caller can HEAD and wait,
+          // or retry after the finalize resolves.
+          if (existing.status === "finalizing") {
+            throw new DomainError("INVALID_TRANSITION", "This upload is still being finalized.");
+          }
         }
+        // Expired or failed sessions have no in-flight finalize; their staging
+        // file is safe to remove before a fresh session takes their place.
         await deleteMaterialUploadSession(trx, existing.id);
         await safeRemove(existing.tempPath);
       }
@@ -214,12 +220,16 @@ export async function readMaterialUploadSession(
     ) {
       return { kind: "not-found" } as const;
     }
+    // A completed upload stays completed after the TTL: expiring it would make
+    // a successful material look like a missing session. Finalizing is also
+    // checked first so a slow finalize is not expired while it is reading the
+    // staging file.
+    if (session.status === "completed" || session.status === "finalizing") {
+      return { kind: "state", offset: session.expectedBytes } as const;
+    }
     if (isExpired(session, Date.now())) {
       await updateMaterialUploadSessionStatus(trx, session.id, "expired");
       return { kind: "expired", tempPath: session.tempPath } as const;
-    }
-    if (session.status === "completed" || session.status === "finalizing") {
-      return { kind: "state", offset: session.expectedBytes } as const;
     }
     // A failed finalize is terminal for this session. Returning its offset
     // would make a client treat a missing material as uploaded; force a new
@@ -297,26 +307,38 @@ export async function appendMaterialUploadChunk(
     ) {
       return { kind: "not-found" } as const;
     }
-    if (isExpired(session, Date.now())) {
-      await updateMaterialUploadSessionStatus(trx, session.id, "expired");
-      return { kind: "expired", tempPath: session.tempPath } as const;
-    }
+    // Terminal states are checked before expiry: a completed upload must stay
+    // readable after the TTL, and a finalizing session must not have its
+    // staging file deleted while the finalize command is reading it.
     if (session.status === "completed") {
       return { kind: "completed", offset: session.expectedBytes } as const;
     }
-    if (session.status !== "receiving" && session.status !== "finalizing" && session.status !== "failed") {
-      return { kind: "conflict", offset: session.receivedBytes } as const;
-    }
-    if (session.receivedBytes === session.expectedBytes) {
+    if (session.status === "finalizing") {
       // A retry after a finalize crash: an empty PATCH re-runs the idempotent
       // command instead of appending another chunk.
-      if (input.bytes.byteLength === 0) {
-        await updateMaterialUploadSessionStatus(trx, session.id, "finalizing");
+      if (session.receivedBytes === session.expectedBytes && input.bytes.byteLength === 0) {
         return { kind: "finalize", session } as const;
       }
       return { kind: "conflict", offset: session.receivedBytes } as const;
     }
-    if (session.status === "failed" || session.status === "finalizing") {
+    if (isExpired(session, Date.now())) {
+      await updateMaterialUploadSessionStatus(trx, session.id, "expired");
+      return { kind: "expired", tempPath: session.tempPath } as const;
+    }
+    if (session.status === "failed") {
+      if (session.receivedBytes === session.expectedBytes && input.bytes.byteLength === 0) {
+        return { kind: "finalize", session } as const;
+      }
+      return { kind: "conflict", offset: session.receivedBytes } as const;
+    }
+    if (session.status !== "receiving") {
+      return { kind: "conflict", offset: session.receivedBytes } as const;
+    }
+    if (session.receivedBytes === session.expectedBytes) {
+      if (input.bytes.byteLength === 0) {
+        await updateMaterialUploadSessionStatus(trx, session.id, "finalizing");
+        return { kind: "finalize", session } as const;
+      }
       return { kind: "conflict", offset: session.receivedBytes } as const;
     }
     if (input.offset !== session.receivedBytes) {
@@ -401,23 +423,29 @@ async function finalizeMaterialUploadSession(
   }
 }
 
+export type TerminateUploadSessionResult = "terminated" | "not-found" | "finalizing";
+
 export async function terminateMaterialUploadSession(
   db: Kysely<Database>,
   deps: RuntimeDeps,
   input: { readonly activityId: string; readonly uploadId: string },
-): Promise<void> {
+): Promise<TerminateUploadSessionResult> {
   const actor = runtimeActor(deps);
-  const session = await db.transaction().execute(async (trx) => {
+  const result = await db.transaction().execute(async (trx) => {
     const found = await getMaterialUploadSessionForUpdate(trx, input.uploadId);
     if (
       found === null ||
       found.activityId !== input.activityId ||
       (found.actorId !== actor.actorId && !staffMayManage(deps))
     ) {
-      return null;
+      return { kind: "not-found" } as const;
     }
+    // Deleting the staging file while `attachMaterialContent` reads it would
+    // turn a valid finalize into ENOENT.
+    if (found.status === "finalizing") return { kind: "finalizing" } as const;
     await deleteMaterialUploadSession(trx, found.id);
-    return found;
+    return { kind: "terminated", tempPath: found.tempPath } as const;
   });
-  if (session !== null) await safeRemove(session.tempPath);
+  if (result.kind === "terminated") await safeRemove(result.tempPath);
+  return result.kind;
 }

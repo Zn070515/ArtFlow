@@ -126,6 +126,10 @@ PUT  /api/activities/:id/materials/:materialId/content             raw stream ->
 ### 3.4 过期
 
 - 默认 24 小时；`expires_at` 写入会话行。
+- TTL 只让 `receiving` 会话过期。`completed` 会话保持可读，避免一次成功上传
+  在 24 小时后表现成“会话不存在”。
+- `finalizing` 期间不删除会话或临时文件；`DELETE` 返回 `409`，防止 finalize
+  读取临时文件时被删成 ENOENT。
 - 过期会话在 `POST`/`HEAD` 时按需清理，worker 再做有界清扫。
 - 不实现 tus `expiration` 扩展的 `Upload-Expires` 头；过期直接 `404`，
   客户端提示重新选择文件。这样协议面更小，也不会承诺未实现的行为。
