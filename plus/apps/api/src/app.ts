@@ -247,6 +247,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     "application/octet-stream",
     (_request, payload, done) => done(null, payload),
   );
+  // Resumable uploads use the tus media type; the route reads one bounded
+  // chunk, so the 800 MiB single-request parser is not needed here.
+  app.addContentTypeParser(
+    "application/offset+octet-stream",
+    (_request, payload, done) => done(null, payload),
+  );
   const requestStarted = new WeakMap<object, bigint>();
   app.addHook("onRequest", async (request) => {
     requestStarted.set(request, process.hrtime.bigint());

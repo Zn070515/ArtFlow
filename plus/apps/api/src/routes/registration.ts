@@ -1,11 +1,17 @@
 import type { ApiContext } from "../http/context.js";
 import { DomainError, MAX_MATERIAL_UPLOAD_BYTES } from "@artflow-plus/domain";
-import { attachMaterialContent, finalizeRoster, getMyRegistration, getRegistrationDetail, getRosterForReview, issueSupplementGrant, listRegistrationsForReview, readMaterialContent, readMaterialForActor, reopenRoster, reviewMaterial, reviewRegistration, saveRegistrationAnswer, startRegistration, submitRegistration, uploadMaterial } from "@artflow-plus/runtime";
-import { ActivityParams, AnswerBody, MaterialBody, MaterialParams, RegistrationBody, RegistrationMaterialParams, RegistrationParams, ReopenRosterBody, ReviewMaterialBody, ReviewRegistrationBody, SubmitBody } from "../http/schemas.js";
+import { appendMaterialUploadChunk, attachMaterialContent, createMaterialUploadSession, finalizeRoster, getMyRegistration, getRegistrationDetail, getRosterForReview, issueSupplementGrant, listRegistrationsForReview, MAX_MATERIAL_UPLOAD_CHUNK_BYTES, readMaterialContent, readMaterialForActor, readMaterialUploadSession, reopenRoster, reviewMaterial, reviewRegistration, saveRegistrationAnswer, startRegistration, submitRegistration, terminateMaterialUploadSession, uploadMaterial } from "@artflow-plus/runtime";
+import { ActivityParams, AnswerBody, MaterialBody, MaterialParams, MaterialUploadParams, RegistrationBody, RegistrationMaterialParams, RegistrationParams, ReopenRosterBody, ReviewMaterialBody, ReviewRegistrationBody, SubmitBody } from "../http/schemas.js";
 import { requireIdempotency } from "../http/helpers.js";
 import { parseRange } from "../http/range.js";
-import { receiveUpload, removeUpload } from "../http/upload.js";
+import { readBoundedBody, receiveUpload, removeUpload } from "../http/upload.js";
 import type { Readable } from "node:stream";
+
+const TUS_VERSION = "1.0.0";
+
+function uploadLocation(activityId: string, materialId: string, uploadId: string): string {
+  return `/api/activities/${encodeURIComponent(activityId)}/materials/${encodeURIComponent(materialId)}/uploads/${encodeURIComponent(uploadId)}`;
+}
 
 export function registerRegistrationRoutes(ctx: ApiContext): void {
   const {
@@ -332,6 +338,135 @@ export function registerRegistrationRoutes(ctx: ApiContext): void {
       } finally {
         await removeUpload(upload);
       }
+    },
+  );
+
+  // tus 1.0 subset: creation, HEAD offset, sequential PATCH, termination.
+  // The client is tus-js-client; the server deliberately implements only the
+  // surface ArtFlow needs (no parallel chunks, checksum or concatenation).
+  app.options(
+    "/api/activities/:id/materials/:materialId/uploads",
+    { schema: { params: MaterialParams } },
+    async (_request, reply) => {
+      reply
+        .header("tus-resumable", TUS_VERSION)
+        .header("tus-version", TUS_VERSION)
+        .header("tus-extension", "creation,termination")
+        .header("tus-max-size", String(MAX_MATERIAL_UPLOAD_BYTES))
+        .header("cache-control", "no-store");
+      return reply.status(204).send();
+    },
+  );
+
+  app.post(
+    "/api/activities/:id/materials/:materialId/uploads",
+    { schema: { params: MaterialParams } },
+    async (request, reply) => {
+      if (request.headers["tus-resumable"] !== TUS_VERSION) {
+        throw new DomainError("INVALID_INPUT", "Tus-Resumable must be 1.0.0.");
+      }
+      const { id, materialId } = request.params as { id: string; materialId: string };
+      const rawLength = request.headers["upload-length"];
+      const byteLength = Number(Array.isArray(rawLength) ? rawLength[0] : rawLength);
+      if (!Number.isSafeInteger(byteLength) || byteLength < 1) {
+        throw new DomainError("INVALID_INPUT", "Upload-Length must be a positive integer.");
+      }
+      const session = await createMaterialUploadSession(db, await requestDeps(request), {
+        activityId: id,
+        materialId,
+        byteLength,
+      });
+      reply
+        .header("tus-resumable", TUS_VERSION)
+        .header("location", uploadLocation(id, materialId, session.id))
+        .header("upload-offset", String(session.offset))
+        .header("cache-control", "no-store");
+      return reply.status(201).send();
+    },
+  );
+
+  app.head(
+    "/api/activities/:id/materials/:materialId/uploads/:uploadId",
+    { schema: { params: MaterialUploadParams } },
+    async (request, reply) => {
+      if (request.headers["tus-resumable"] !== TUS_VERSION) {
+        throw new DomainError("INVALID_INPUT", "Tus-Resumable must be 1.0.0.");
+      }
+      const { id, uploadId } = request.params as { id: string; uploadId: string };
+      const state = await readMaterialUploadSession(db, await requestDeps(request), {
+        activityId: id,
+        uploadId,
+      });
+      reply
+        .header("tus-resumable", TUS_VERSION)
+        .header("upload-offset", String(state.offset))
+        .header("upload-length", String(state.byteLength))
+        .header("cache-control", "no-store");
+      return reply.status(204).send();
+    },
+  );
+
+  app.patch(
+    "/api/activities/:id/materials/:materialId/uploads/:uploadId",
+    { schema: { params: MaterialUploadParams } },
+    async (request, reply) => {
+      if (request.headers["tus-resumable"] !== TUS_VERSION) {
+        throw new DomainError("INVALID_INPUT", "Tus-Resumable must be 1.0.0.");
+      }
+      const contentType = String(request.headers["content-type"] ?? "").split(";")[0]?.trim();
+      if (contentType !== "application/offset+octet-stream") {
+        throw new DomainError("INVALID_INPUT", "PATCH requires application/offset+octet-stream.");
+      }
+      const rawOffset = request.headers["upload-offset"];
+      const offset = Number(Array.isArray(rawOffset) ? rawOffset[0] : rawOffset);
+      if (!Number.isSafeInteger(offset) || offset < 0) {
+        throw new DomainError("INVALID_INPUT", "Upload-Offset must be a non-negative integer.");
+      }
+      const body = request.body;
+      if (body === null || typeof body !== "object" || !("pipe" in body)) {
+        throw new DomainError("INVALID_INPUT", "Upload chunks must be sent as application/offset+octet-stream.");
+      }
+      const { id, uploadId } = request.params as { id: string; uploadId: string };
+      const bytes = await readBoundedBody(body as Readable, MAX_MATERIAL_UPLOAD_CHUNK_BYTES);
+      try {
+        const result = await appendMaterialUploadChunk(db, await requestDeps(request), {
+          activityId: id,
+          uploadId,
+          offset,
+          bytes,
+        });
+        return reply
+          .header("tus-resumable", TUS_VERSION)
+          .header("upload-offset", String(result.offset))
+          .status(204)
+          .send();
+      } catch (error) {
+        if (error instanceof DomainError) {
+          const details = error.details;
+          const current =
+            typeof details === "object" && details !== null && "offset" in details
+              ? (details as { offset?: unknown }).offset
+              : undefined;
+          if (typeof current === "number") reply.header("upload-offset", String(current));
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.delete(
+    "/api/activities/:id/materials/:materialId/uploads/:uploadId",
+    { schema: { params: MaterialUploadParams } },
+    async (request, reply) => {
+      if (request.headers["tus-resumable"] !== TUS_VERSION) {
+        throw new DomainError("INVALID_INPUT", "Tus-Resumable must be 1.0.0.");
+      }
+      const { id, uploadId } = request.params as { id: string; uploadId: string };
+      await terminateMaterialUploadSession(db, await requestDeps(request), {
+        activityId: id,
+        uploadId,
+      });
+      return reply.header("tus-resumable", TUS_VERSION).status(204).send();
     },
   );
 

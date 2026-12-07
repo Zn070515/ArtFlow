@@ -35,6 +35,21 @@
       "method": "PUT",
       "path": "/api/activities/:id/materials/:materialId/content",
       "reason": "The participant upload uses XMLHttpRequest to report progress events; the static scanner only recognizes apiFetch path literals."
+    },
+    {
+      "method": "POST",
+      "path": "/api/activities/:id/materials/:materialId/uploads",
+      "reason": "The tus client builds the endpoint from runtime identifiers and follows the server's Location header; the static scanner cannot see the resulting URL."
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/activities/:id/materials/:materialId/uploads/:uploadId",
+      "reason": "tus-js-client follows the Location header and sends PATCH chunks to that URL; the path is not a static apiFetch literal."
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/activities/:id/materials/:materialId/uploads/:uploadId",
+      "reason": "tus-js-client terminates the upload through the Location header; the path is not a static apiFetch literal."
     }
   ]
 }

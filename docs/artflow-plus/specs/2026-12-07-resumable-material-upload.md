@@ -1,6 +1,6 @@
 # 2026-12-07 可续传材料上传 spike
 
-- **Status**: spike complete / implementation proposed
+- **Status**: Phase 1 implemented（服务端）/ Phase 2 pending（客户端）
 - **Date**: 2026-12-07
 - **Scope**: 参与者材料上传（最大 800 MiB）；不改变审核、问卷、名单与发布语义
 - **Method**: 阅读现有上传路径与存储实现，对照 tus 1.0 规范、`tus-js-client` API、`@tus/server` 的 Fastify 集成方式；未做浏览器带宽基准测试
@@ -12,6 +12,19 @@
 3. 不复用单个 `PUT /content` 做 `Content-Range`：浏览器端要自己处理断点、重试、页面刷新后的 URL 存储，等于重写一个更差的 tus 客户端。
 4. 新增一张 `material_upload_session` 表；分片只写临时文件，**最终仍通过现有 `attachMaterialContent` 命令**完成存储采用、审计与投影，保持单写路径。
 5. 客户端按需加载 `tus-js-client`，不进入首屏预算；服务端不支持新端点时自动回退到现有单次 PUT。
+
+### Phase 1 实施记录
+
+- 迁移 `0054_material_upload_session`：会话表、状态约束、单活跃会话唯一索引、
+  过期索引。
+- 会话仓库：`packages/db/src/material-upload-session-repository.ts`。
+- 服务端：`packages/runtime/src/material-upload-session-service.ts`，实现创建、
+  HEAD 对账、顺序追加、finalize、终止。
+- HTTP：`apps/api/src/routes/registration.ts` 的 `OPTIONS/POST/HEAD/PATCH/DELETE`；
+  `application/offset+octet-stream` 解析器；单分片 16 MiB 上限。
+- 契约测试：`apps/api/test/resumable-upload.test.ts`，含真实 `tus-js-client`
+  分片上传；断言重复 offset、越界、越权、过期、签名失败与最终 material。
+- Consumer Graph：三个动态 URL 路由已在 `tools/contracts/api-only.json` 声明。
 
 ## 1. 现状与问题
 
@@ -268,7 +281,7 @@ upload.start();
 必须用真实的 `tus-js-client` 对真实 Fastify 实例跑一遍，避免“服务端自测通过但
 客户端不兼容”。
 
-### 9.7 反膨胀决定
+### 9.7 反膨胀决定（anti-bloat）
 
 - 扩展 `materials`，不新建 capability。
 - 一张表、四个路由、一个按需加载的客户端模块；复用现有进度组件与错误文案。
