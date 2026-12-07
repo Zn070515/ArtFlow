@@ -67,6 +67,34 @@ describe("FileMetadataField", () => {
     expect(screen.getByRole("button", { name: "取消" })).toBeInTheDocument();
   });
 
+  it("shows a field error and marks the input invalid", () => {
+    render(
+      <FileMetadataField
+        question={{
+          key: "audio",
+          label: "音频材料",
+          type: "file",
+          required: true,
+          file: { slot: "audio", purpose: "audio", accepts: [".mp3"], maxBytes: 1024 },
+        }}
+        material={undefined}
+        disabled={false}
+        busy={false}
+        error="请上传「音频材料」"
+        uploadState={null}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        onCancel={vi.fn()}
+        onFile={vi.fn()}
+      />,
+    );
+
+    const input = screen.getByLabelText("音频材料");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAttribute("aria-describedby", "question-audio-error");
+    expect(screen.getByText("请上传「音频材料」")).toHaveClass("ui-field__error");
+  });
+
   it("shows a paused upload and offers resume", () => {
     render(
       <FileMetadataField

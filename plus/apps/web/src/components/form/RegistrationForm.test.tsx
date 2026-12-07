@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const submitRegistrationMock = vi.hoisted(() => vi.fn());
@@ -137,14 +137,32 @@ describe("RegistrationForm", () => {
     expect(job.cancel).toHaveBeenCalledTimes(1);
   });
 
-  it("names the missing field in Chinese instead of exposing its schema key", async () => {
+  it("summarises every missing field, focuses the summary and links to each field", async () => {
     render(<RegistrationForm detail={detail} onChanged={vi.fn()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "提交报名" }));
 
-    expect(await screen.findByText("请填写「姓名」")).toBeInTheDocument();
+    const summary = await screen.findByRole("alert", { name: "表单错误摘要" });
+    expect(summary).toHaveTextContent("请检查以下问题");
+    expect(summary).toHaveTextContent("请填写「姓名」");
+    expect(summary).toHaveTextContent("请填写「曲目」");
+    expect(summary).toHaveTextContent("请上传「音频」");
     expect(screen.queryByText(/Required question/)).toBeNull();
-    expect(document.activeElement).toHaveAttribute("id", "question-name");
+    await waitFor(() => expect(summary).toHaveFocus());
     expect(submitRegistrationMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("link", { name: "请填写「姓名」" }));
+    expect(document.getElementById("question-name")).toHaveFocus();
+  });
+
+  it("clears a field error once the answer is filled", async () => {
+    render(<RegistrationForm detail={detail} onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "提交报名" }));
+    await screen.findByRole("alert", { name: "表单错误摘要" });
+
+    fireEvent.change(screen.getByLabelText(/姓名/), { target: { value: "Alice" } });
+
+    expect(screen.queryByRole("link", { name: "请填写「姓名」" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "请填写「曲目」" })).toBeInTheDocument();
   });
 });

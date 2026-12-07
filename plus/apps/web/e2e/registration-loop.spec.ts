@@ -42,6 +42,14 @@ test("participant submits and Ops approves the registration", async ({ browser }
       participant.getByRole("heading", { name: "2026 院十佳报名", exact: true }),
     ).toBeVisible();
 
+    await participant.getByRole("button", { name: "提交报名" }).click();
+    const summary = participant.getByRole("alert", { name: "表单错误摘要" });
+    await expect(summary).toBeVisible();
+    await expect(summary).toBeFocused();
+    await expect(summary.getByRole("link", { name: "请填写「姓名」" })).toBeVisible();
+    await summary.getByRole("link", { name: "请填写「姓名」" }).click();
+    await expect(participant.locator("#question-name")).toBeFocused();
+
     const textboxes = participant.getByRole("textbox");
     await textboxes.nth(0).fill("Alice");
     await textboxes.nth(1).fill("夜空中最亮的星");
