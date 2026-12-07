@@ -160,7 +160,7 @@ describe("CSV serialization", () => {
   it("quotes cells, doubles quotes, and neutralizes formula leads", () => {
     expect(serializeCsv(table)).toBe(
       [
-        '"name","note"',
+        '\uFEFF"name","note"',
         "\"'=HYPERLINK(\"\"http://evil\"\")\",\"plain\"",
         '"Alice","say ""hi"""',
         "\"'@SUM(A1)\",\"'+1\"",
@@ -170,6 +170,6 @@ describe("CSV serialization", () => {
   });
 
   it("always ends with a newline, including empty data", () => {
-    expect(serializeCsv({ ...table, rows: [] })).toBe('"name","note"\n');
+    expect(serializeCsv({ ...table, rows: [] })).toBe('\uFEFF"name","note"\n');
   });
 });

@@ -475,7 +475,9 @@ export async function streamActivityCsv(
   const title = plainText(activity.title);
 
   async function* lines(): AsyncGenerator<string> {
-    yield `${headers.map(cell).join(",")}\n`;
+    // Excel on Windows treats a BOM-less UTF-8 CSV as the system code page and
+    // garbles Chinese names. The BOM is part of the file, not a cell value.
+    yield `\uFEFF${headers.map(cell).join(",")}\n`;
     let rowCount = 0;
     for await (const row of exportRows(db, input.kind, input.activityId)) {
       rowCount += 1;
@@ -507,6 +509,6 @@ export function serializeCsv(table: ExportTable): string {
     table.headers.map(cell).join(","),
     ...table.rows.map((row) => row.map(cell).join(",")),
   ];
-  return `${lines.join("\n")}\n`;
+  return `\uFEFF${lines.join("\n")}\n`;
 }
 
