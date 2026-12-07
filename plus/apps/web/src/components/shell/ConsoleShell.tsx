@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canManageAccounts, hasLiveAccess, hasOpsAccess, hasStudioAccess, hasWorkspaceAccess, useSession } from "../../auth/SessionProvider.js";
 import { useTheme } from "../../theme/ThemeProvider.js";
 import { AmbientBackdrop } from "./AmbientBackdrop.js";
+import { CommandPalette } from "./CommandPalette.js";
 
 interface ConsoleNavItem {
   readonly label: string;
@@ -20,6 +21,7 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
   const { session, logout } = useSession();
   const { theme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const items: readonly ConsoleNavItem[] = [
     { label: "工作台", to: "/workspace", prefix: "/workspace", visible: hasWorkspaceAccess(session) },
@@ -55,6 +57,16 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      setPaletteOpen(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -125,6 +137,16 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
           {contextLabel}
         </span>
         <div className="console-topbar-actions">
+          <button
+            className="console-command-trigger"
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="打开命令面板"
+            title="Ctrl/⌘ K"
+          >
+            <span className="console-command-trigger__label">搜索</span>
+            <kbd aria-hidden="true">⌘K</kbd>
+          </button>
           {session === null ? (
             <Link to="/login" search={{ next: pathname }} className="console-account-link">
               登录
@@ -202,6 +224,7 @@ export function ConsoleShell({ children }: { readonly children: ReactNode }) {
           <div className="console-page">{children}</div>
         </main>
       </div>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }
