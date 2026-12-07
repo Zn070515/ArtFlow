@@ -1,7 +1,7 @@
 import type { ApiContext } from "../http/context.js";
 import { ActivityAnalyticsParamsSchema, ActivityAnalyticsResponseSchema, CloseActivityBodySchema, CloseExecutionBodySchema, RenameActivityBodySchema, StartExecutionBodySchema, errorResponse } from "@artflow-plus/contracts";
 import { Type } from "@sinclair/typebox";
-import { getOutboxRelayHealth } from "@artflow-plus/db";
+import { getMaterialUploadSessionHealth, getOutboxRelayHealth } from "@artflow-plus/db";
 import { DomainError, instantiateActivityPack } from "@artflow-plus/domain";
 import type { ActivityDefinitionPackage, ExecutionMode } from "@artflow-plus/domain";
 import { activateActivity, appendRuntimeFact, closeActivity, closeExecution, compileDefinition, createActivity, duplicateActivity, getActivity, getActivityAnalytics, getExecutionState, getStudioState, listActivitiesForReview, listActivitiesForReviewPage, listEvents, listExecutions, MAX_COVER_UPLOAD_BYTES, releaseDefinitionCommand, renameActivity, saveActivityCover, startExecution, updateActivityPublicProfile } from "@artflow-plus/runtime";
@@ -153,7 +153,11 @@ export function registerActivityRoutes(ctx: ApiContext): void {
   );
 
   app.get("/api/operations/outbox", { config: { access: "operations" } }, async () => {
-    return getOutboxRelayHealth(db);
+    const [outbox, uploads] = await Promise.all([
+      getOutboxRelayHealth(db),
+      getMaterialUploadSessionHealth(db),
+    ]);
+    return { ...outbox, uploads };
   });
 
   app.post(

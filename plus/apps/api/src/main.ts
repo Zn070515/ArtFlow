@@ -1,5 +1,5 @@
 import { closeDb, createDb, migrate } from "@artflow-plus/db";
-import { assertReleaseProvenance, PostgresRateLimiter, relayOutboxOnce, startRelayLoop } from "@artflow-plus/runtime";
+import { assertReleaseProvenance, PostgresRateLimiter, relayOutboxOnce, startRelayLoop, sweepExpiredMaterialUploadSessions } from "@artflow-plus/runtime";
 
 import { buildApp } from "./app.js";
 
@@ -49,8 +49,21 @@ async function main(): Promise<void> {
       })
     : null;
 
+  // The API owns the staging temp files, so cleanup runs here rather than in
+  // the worker container. A multi-replica deployment needs a shared temp
+  // directory for this to see every replica's files.
+  const configuredSweepMs = Number(process.env.ARTFLOW_PLUS_UPLOAD_SWEEP_INTERVAL_MS ?? 600_000);
+  const uploadSweep = startRelayLoop(() => sweepExpiredMaterialUploadSessions(db), {
+    intervalMs:
+      Number.isFinite(configuredSweepMs) && configuredSweepMs >= 1_000
+        ? configuredSweepMs
+        : 600_000,
+    onError: (error) => console.error("material upload sweep:", error),
+  });
+
   const shutdown = async (): Promise<void> => {
     inlineRelay?.();
+    uploadSweep();
     await app.close();
     await closeDb(db);
   };

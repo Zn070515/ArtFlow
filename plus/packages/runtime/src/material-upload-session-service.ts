@@ -27,6 +27,7 @@ import { runtimeActor, type RuntimeDeps } from "./deps.js";
 
 /** One PATCH is bounded; the client's chunk size is a hint, not a trust boundary. */
 export const MAX_MATERIAL_UPLOAD_CHUNK_BYTES = 16 * 1024 * 1024;
+export const MAX_ACTIVE_MATERIAL_UPLOADS_PER_ACTOR = 3;
 const UPLOAD_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface MaterialUploadSessionView {
@@ -151,6 +152,19 @@ export async function createMaterialUploadSession(
         // file is safe to remove before a fresh session takes their place.
         await deleteMaterialUploadSession(trx, existing.id);
         await safeRemove(existing.tempPath);
+      }
+
+      const active = await trx
+        .selectFrom("material_upload_session")
+        .select((expression) => expression.fn.countAll<number>().as("count"))
+        .where("actor_id", "=", actor.actorId)
+        .where("status", "in", ["receiving", "finalizing"])
+        .executeTakeFirst();
+      if (Number(active?.count ?? 0) >= MAX_ACTIVE_MATERIAL_UPLOADS_PER_ACTOR) {
+        throw new DomainError(
+          "INVALID_TRANSITION",
+          `At most ${MAX_ACTIVE_MATERIAL_UPLOADS_PER_ACTOR} uploads may be active at once.`,
+        );
       }
 
       const id = `upload-${randomUUID()}`;

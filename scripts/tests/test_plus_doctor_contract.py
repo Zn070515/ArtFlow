@@ -23,6 +23,12 @@ def test_doctor_covers_runtime_queue_disk_and_backup() -> None:
     assert "dead_lettered_at" in script
     assert "execution_projection" in script
     assert "status = 'blocked'" in script
+    assert "material_upload_session" in script
+    assert "upload sessions active" in script
+    assert "oldest active upload" in script
+    assert "ARTFLOW_DOCTOR_UPLOAD_WARN" in script
+    assert "ARTFLOW_DOCTOR_UPLOAD_AGE_WARN" in script
+    assert "ARTFLOW_DOCTOR_EXPIRED_UPLOAD_WARN" in script
     assert "df -Pk" in script
     assert "manifest.json" in script
     assert "ARTFLOW_DOCTOR_HEALTH_URL" in script

@@ -1,6 +1,6 @@
 # 2026-12-07 可续传材料上传 spike
 
-- **Status**: Phase 1–2 implemented（服务端 + 参与者客户端）/ Phase 3 pending（清扫与运维）
+- **Status**: implemented（服务端 + 参与者客户端 + 清扫/指标）
 - **Date**: 2026-12-07
 - **Scope**: 参与者材料上传（最大 800 MiB）；不改变审核、问卷、名单与发布语义
 - **Method**: 阅读现有上传路径与存储实现，对照 tus 1.0 规范、`tus-js-client` API、`@tus/server` 的 Fastify 集成方式；未做浏览器带宽基准测试
@@ -38,6 +38,22 @@
   文件会继续上次上传；离开页面时 `abort(false)` 保留服务端会话。
 - E2E：`registration-loop.spec.ts` 上传 900 KiB，首片成功后阻断后续 PATCH，
   刷新并重新选择同一文件，验证从服务端 offset 继续，再完成提交。
+
+### Phase 3 实施记录
+
+- 清扫：`sweepExpiredMaterialUploadSessions` 由 API 进程每 10 分钟执行一次
+  （`ARTFLOW_PLUS_UPLOAD_SWEEP_INTERVAL_MS`）；`receiving` 超过 TTL、`finalizing`
+  卡住超过 2 小时的会话标记过期并删除临时文件；过期行 1 小时后、完成/失败行
+  7 天后回收。清扫在 API 而不是 worker，因为临时文件在 API 容器的 `/tmp`。
+  多副本部署需要共享临时目录，代码注释与本文都记录了这一点。
+- 指标：`/metrics` 增加 `artflow_upload_sessions_active`、
+  `artflow_upload_oldest_age_seconds`、`artflow_upload_received_bytes`；
+  `/api/operations/outbox` 返回 `uploads` 汇总，Ops 高级诊断显示上传中数量与
+  最老年龄。
+- 体检：`doctor_plus.sh` 检查活跃会话数、最老活跃会话、待清扫过期会话，阈值可
+  通过 `ARTFLOW_DOCTOR_UPLOAD_*` 调整。
+- 并发：每个 actor 最多 3 个活跃上传会话，超过返回 409。
+- 测试：API 增加清扫、actor 上限、指标断言；doctor 契约测试覆盖新增检查。
 
 ## 1. 现状与问题
 
@@ -236,12 +252,12 @@ upload.start();
 - 每个分片请求都重新校验 actor 与材料归属；不信任创建时的会话缓存。
 - 复用现有 CSRF 与 visitor 头；错误、过期、越权都返回 `404`，不区分存在性。
 - 会话只能由创建它的 actor 使用；staff 兜底规则与 `attachMaterialContent` 一致。
-- 当前强制每个材料最多 1 个活跃会话；actor 级并发上限留给 Phase 3。
+- 每个材料最多 1 个活跃会话；每个 actor 最多 3 个活跃会话。
 - `Upload-Metadata` 只作为客户端提示，不参与材料 metadata；服务端以 `material` 行为准。
 - 分片请求体上限、单请求超时和速率限制独立于 800 MiB 整体上传。
 - 临时文件目录权限与应用一致；过期清理同时删除行和文件，防止孤儿。
 
-## 8. 可观测性（Phase 3）
+## 8. 可观测性
 
 - `artflow_upload_sessions_active`、`artflow_upload_sessions_expired_total`、
   `artflow_upload_bytes_received_total`。
@@ -291,6 +307,8 @@ upload.start();
 | 会话过期 | `404`，客户端提示重新选择文件 |
 | 并发 PATCH | 行锁串行化，只有一个成功，另一个 `409` |
 | 新上传取代旧上传 | 旧 finalize 返回 stale，新内容不被覆盖 |
+| 过期清扫 | 活跃会话标记过期，临时文件删除，过期行随后回收 |
+| actor 超过 3 个活跃会话 | 新 POST 返回 `409`，已有会话不受影响 |
 
 ### 9.6 为什么现有测试不够
 
