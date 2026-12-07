@@ -462,10 +462,16 @@ export function registerRegistrationRoutes(ctx: ApiContext): void {
         throw new DomainError("INVALID_INPUT", "Tus-Resumable must be 1.0.0.");
       }
       const { id, uploadId } = request.params as { id: string; uploadId: string };
-      await terminateMaterialUploadSession(db, await requestDeps(request), {
+      const result = await terminateMaterialUploadSession(db, await requestDeps(request), {
         activityId: id,
         uploadId,
       });
+      if (result === "not-found") {
+        throw new DomainError("NOT_FOUND", "The upload session was not found.");
+      }
+      if (result === "finalizing") {
+        throw new DomainError("INVALID_TRANSITION", "This upload is still being finalized.");
+      }
       return reply.header("tus-resumable", TUS_VERSION).status(204).send();
     },
   );
