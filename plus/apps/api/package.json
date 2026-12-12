@@ -19,7 +19,7 @@
     "@artflow-plus/domain": "workspace:*",
     "@artflow-plus/realtime": "workspace:*",
     "@artflow-plus/runtime": "workspace:*",
-    "@fastify/swagger": "9.9.4",
+    "@fastify/swagger": "9.9.5",
     "@sinclair/typebox": "0.34.52",
     "fastify": "5.12.8",
     "kysely": "0.29.8"
